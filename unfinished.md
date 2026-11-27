@@ -17,7 +17,10 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   X-MAC-02 will check it in CI.
 - **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
 - TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". Every
-  test run so far ran on Linux only.
+  test run so far ran on Linux only. Platform-specific code that has never run: `taskkill`
+  tree-kill, `attrib +h` on staging folders (X-WIN-03), Windows path rules in commit, native
+  sharp in the worker on Windows and macOS.
+- M1 tests that need Windows or macOS and were not run: X-WIN-01, X-WIN-03, X-WIN-07, X-MAC-03.
 
 ## Needs your review
 
