@@ -38,7 +38,7 @@ function inside(dir: string, file: string): boolean {
 }
 
 /** A runner's outputs must be non-empty files inside its staging folder. */
-export async function checkOutputs(stagingDir: string, outputs: string[]): Promise<void> {
+export async function checkOutputs(stagingDir: string, outputs: string[], allowEmpty = false): Promise<void> {
   for (const out of outputs) {
     if (!inside(stagingDir, out))
       throw new ConvertError('internal', `Output outside the staging folder: ${out}`);
@@ -51,7 +51,7 @@ export async function checkOutputs(stagingDir: string, outputs: string[]): Promi
         `The converter reported an output that does not exist: ${out}`,
       );
     }
-    if (size === 0)
+    if (size === 0 && !allowEmpty)
       throw new ConvertError('internal', `The converter produced an empty file: ${out}`);
   }
 }
@@ -121,10 +121,12 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
       }
       try {
         await checkInputs(msg.request.inputs);
+        // A cancel that arrived while the inputs were being checked must not start the engine.
+        if (controller.signal.aborted) return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
         const r = await runner.run(msg.request, ctx);
         if (controller.signal.aborted)
           return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
-        await checkOutputs(msg.request.stagingDir, r.outputs);
+        await checkOutputs(msg.request.stagingDir, r.outputs, r.allowEmpty === true);
         if (r.outputs.length === 0 && !r.skipped) {
           throw new ConvertError('internal', 'The converter finished without producing a file.');
         }

@@ -20,26 +20,47 @@ export async function runSoffice(
   const outDir = join(o.stagingDir, '.lo-out');
   await mkdir(outDir, { recursive: true });
   ctx.progress(null);
-  const result = await runEngine(
-    ctx,
-    soffice,
-    sofficeConvertArgs({
-      profileDir,
-      filter: o.filter,
-      outDir,
-      input: o.input,
-      platform: process.platform,
-      ...(o.inFilter ? { inFilter: o.inFilter } : {}),
-    }),
-    {
-      timeoutMs: ctx.engines.officeTimeoutMs ?? DEFAULT_OFFICE_TIMEOUT_MS,
-      errorCode: 'engine-failed',
-      // soffice exits 1 for a document it cannot open; the output check below decides.
-      allowExitCodes: [0, 1],
-      captureStdout: true,
-    },
+  let result: Awaited<ReturnType<typeof runEngine>>;
+  try {
+    result = await runEngine(
+      ctx,
+      soffice,
+      sofficeConvertArgs({
+        profileDir,
+        filter: o.filter,
+        outDir,
+        input: o.input,
+        platform: process.platform,
+        ...(o.inFilter ? { inFilter: o.inFilter } : {}),
+      }),
+      {
+        timeoutMs: ctx.engines.officeTimeoutMs ?? DEFAULT_OFFICE_TIMEOUT_MS,
+        errorCode: 'engine-failed',
+        // soffice exits 1 for a document it cannot open; the output check below decides.
+        allowExitCodes: [0, 1],
+        captureStdout: true,
+      },
+    );
+  } catch (err) {
+    // A document damaged badly enough makes LibreOffice abort ("Unspecified Application Error").
+    if (
+      err instanceof ConvertError &&
+      err.code === 'engine-failed' &&
+      /Unspecified Application Error|could not be loaded/i.test(err.message)
+    ) {
+      throw new ConvertError(
+        'input-corrupt',
+        'LibreOffice could not open this document. It may be damaged or in an unsupported variant.',
+      );
+    }
+    throw err;
+  }
+  // Only a file with the target's extension counts: on a failed export LibreOffice can leave
+  // its own temporary file (lu*.tmp) behind in the folder.
+  const ext = `.${o.filter.split(':')[0]}`;
+  const produced = (await readdir(outDir)).filter(
+    (n) => !n.startsWith('.') && n.toLowerCase().endsWith(ext),
   );
-  const produced = (await readdir(outDir)).filter((n) => !n.startsWith('.'));
   const first = produced[0];
   if (!first) {
     // LibreOffice reports an unreadable document as "source file could not be loaded".

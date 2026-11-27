@@ -82,6 +82,8 @@ export interface RunResult {
   skipped?: 'already-optimal';
   /** Several outputs keep their own file names (e.g. one CSV per sheet) instead of `<stem>-001`. */
   keepNames?: boolean;
+  /** An empty output is the honest result (text of a scanned PDF). */
+  allowEmpty?: boolean;
 }
 
 export interface ConverterRunner {

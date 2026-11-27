@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../tests/helpers/temp.ts';
@@ -18,13 +19,17 @@ function setup(runners: ConverterRunner[]) {
   return { loop, posted, exits };
 }
 
+// The worker checks that inputs exist and are not empty before any runner starts.
+const INPUT = join(mkdtempSync(join(tmpdir(), 'duckvert-loop-')), 'in.png');
+writeFileSync(INPUT, 'png bytes');
+
 const run = (stagingDir: string, converterId = 'r', jobId = 'j1'): RunMessage => ({
   type: 'run',
   jobId,
   converterId,
   request: {
     op: 'convert',
-    inputs: [{ path: '/in.png', format: 'png' }],
+    inputs: [{ path: INPUT, format: 'png' }],
     to: 'jpg',
     options: {},
     stagingDir,
@@ -82,6 +87,9 @@ test('U-WRK-08 a second run while one is active is refused', async () => {
   ]);
   s.loop.handle(run('/s', 'r', 'j1'));
   s.loop.handle(run('/s', 'r', 'j2'));
+  // The runner starts after the input check; wait until it holds its release handle.
+  while (result(s.posted).length === 0) await new Promise((r) => setTimeout(r, 1));
+  await new Promise((r) => setTimeout(r, 20));
   const refused = result(s.posted)[0];
   assert.equal(refused?.jobId, 'j2');
   assert.equal(refused?.ok, false);
@@ -91,6 +99,13 @@ test('U-WRK-08 a second run while one is active is refused', async () => {
 });
 
 test('U-WRK-09 cancel aborts the signal, replies cancelled and exits', async () => {
+  const early = setup([{ id: 'r', run: async () => assert.fail('runner must not start after an early cancel') }]);
+  early.loop.handle(run('/s'));
+  early.loop.handle({ type: 'cancel', jobId: 'j1' });
+  await early.loop.idle();
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(result(early.posted).length, 1);
+
   let aborted = false;
   const s = setup([
     {
@@ -105,6 +120,8 @@ test('U-WRK-09 cancel aborts the signal, replies cancelled and exits', async () 
     },
   ]);
   s.loop.handle(run('/s'));
+  // Let the input check finish so the runner is running when the cancel arrives.
+  await new Promise((r) => setTimeout(r, 20));
   s.loop.handle({ type: 'cancel', jobId: 'j1' });
   assert.equal(aborted, true);
   assert.deepEqual(result(s.posted), [
@@ -142,4 +159,29 @@ test('U-WRK-11 an unknown converterId gives unsupported-route', async () => {
   await s.loop.idle();
   const r = result(s.posted)[0];
   assert.ok(r && !r.ok && r.error.code === 'unsupported-route');
+});
+
+test('U-WRK-12 a missing or empty input fails before the runner starts', async (t) => {
+  const dir = await tempDir(t);
+  let ran = false;
+  const runner: ConverterRunner = {
+    id: 'r',
+    run: async () => {
+      ran = true;
+      return { outputs: [], warnings: [] };
+    },
+  };
+  const empty = join(dir, 'empty.png');
+  writeFileSync(empty, '');
+  for (const [path, code] of [
+    [join(dir, 'missing.png'), 'input-unreadable'],
+    [empty, 'input-corrupt'],
+  ] as const) {
+    const s = setup([runner]);
+    s.loop.handle({ ...run(dir), request: { ...run(dir).request, inputs: [{ path, format: 'png' }] } });
+    await s.loop.idle();
+    const r = result(s.posted)[0];
+    assert.ok(r && !r.ok && r.error.code === code, path);
+  }
+  assert.equal(ran, false);
 });

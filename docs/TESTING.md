@@ -287,6 +287,7 @@ All with `fakeWorker` and mock timers.
 | U-WRK-09 | On `cancel` the worker aborts the signal, kills children and replies `cancelled` |
 | U-WRK-10 | A runner returning an output outside its staging folder, a missing file, or an empty file is turned into `internal` |
 | U-WRK-11 | Unknown `converterId` → `unsupported-route` |
+| U-WRK-12 | A missing input fails with `input-unreadable` and an empty one with `input-corrupt`, before the runner starts |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
 
