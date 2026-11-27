@@ -1,0 +1,91 @@
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
+import { addFiles, launch } from './app.ts';
+
+function bigFiles(dir: string, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const p = join(dir, `big${i}.png`);
+    copyFileSync(join(GENERATED_FIXTURES_DIR, 'huge-8000.png'), p);
+    return p;
+  });
+}
+
+function engineProcessesFor(dir: string): string[] {
+  if (process.platform !== 'linux') return [];
+  const out: string[] = [];
+  for (const p of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) {
+    try {
+      const cmd = readFileSync(`/proc/${p}/cmdline`, 'utf8');
+      if (cmd.includes(dir) && !cmd.includes('playwright'))
+        out.push(`${p} ${cmd.replaceAll('\0', ' ').slice(0, 120)}`);
+    } catch {
+      // Gone.
+    }
+  }
+  return out;
+}
+
+const partials = (dir: string) =>
+  readdirSync(dir).filter((n) => n.startsWith('.duckvert-partial-'));
+
+test('I-PIP-04 killing the app mid-batch leaves no staging folders after the next start', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-kill-'));
+  const userData = mkdtempSync(join(tmpdir(), 'duckvert-e2e-ud-'));
+  try {
+    const run = await launch({ userData });
+    await addFiles(run, bigFiles(dir, 8));
+    await run.page.getByLabel('Convert all to').selectOption('bmp');
+    await run.page.getByRole('button', { name: 'Start' }).click();
+    await expect.poll(() => partials(dir).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    run.app.process().kill('SIGKILL');
+    await new Promise((r) => setTimeout(r, 500));
+    // Engines started by the dead app's workers must not keep running.
+    await expect.poll(() => engineProcessesFor(dir), { timeout: 5_000 }).toEqual([]);
+    const second = await launch({ userData });
+    await expect(second.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
+    await expect.poll(() => partials(dir), { timeout: 10_000 }).toEqual([]);
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.bmp'))) {
+      expect(f).toMatch(/^big\d+\.bmp$/);
+    }
+    await second.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(userData, { recursive: true, force: true });
+  }
+});
+
+test('E-APP-05 closing the window during a batch asks first; confirming cancels and cleans up', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-close-'));
+  try {
+    const run = await launch();
+    await addFiles(run, bigFiles(dir, 6));
+    await run.page.getByLabel('Convert all to').selectOption('bmp');
+    await run.page.getByRole('button', { name: 'Start' }).click();
+    await expect.poll(() => partials(dir).length, { timeout: 20_000 }).toBeGreaterThan(0);
+    // First answer "Keep converting", then "Stop and quit".
+    await run.app.evaluate(({ dialog }) => {
+      const answers = [1, 0];
+      const g = globalThis as unknown as { __asked: number };
+      g.__asked = 0;
+      dialog.showMessageBoxSync = (() => {
+        g.__asked++;
+        return answers.shift() ?? 0;
+      }) as typeof dialog.showMessageBoxSync;
+    });
+    await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await run.page.waitForTimeout(300);
+    expect(
+      await run.app.evaluate(() => (globalThis as unknown as { __asked: number }).__asked),
+    ).toBe(1);
+    expect(run.app.windows()).toHaveLength(1);
+    const closed = run.app.waitForEvent('close');
+    await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.close());
+    await closed;
+    expect(partials(dir)).toEqual([]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
