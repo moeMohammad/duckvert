@@ -161,3 +161,80 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 ** 3) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
+
+// ---------- video and audio ----------
+
+export const VIDEO_HEIGHTS = [1080, 720, 480, 360, 240] as const;
+export const AUDIO_SHARE_LADDER = [128, 96, 64, 48] as const;
+const CONTAINER_OVERHEAD = 0.97;
+
+/** Bits per pixel per frame below which a codec visibly falls apart. */
+export function bppThreshold(codec: string): number {
+  return codec === 'h264' || codec === 'mpeg4' ? 0.04 : 0.03;
+}
+
+export interface VideoBudget {
+  totalKbps: number;
+  audioKbps: number;
+  videoKbps: number;
+}
+
+/**
+ * Split a size limit into video and audio bitrates. Audio gets at most 20% of the total,
+ * snapped down to 128/96/64/48 kbps (48 is the floor).
+ */
+export function videoBudget(
+  maxBytes: number,
+  durationS: number,
+  chosenAudioKbps: number,
+  hasAudio: boolean,
+): VideoBudget {
+  if (!(durationS > 0)) throw new RangeError('duration must be positive');
+  const totalKbps = ((maxBytes * 8) / durationS / 1000) * CONTAINER_OVERHEAD;
+  if (!hasAudio) return { totalKbps, audioKbps: 0, videoKbps: totalKbps };
+  const cap = Math.min(chosenAudioKbps, totalKbps * 0.2);
+  const audioKbps =
+    AUDIO_SHARE_LADDER.find((k) => k <= cap) ??
+    AUDIO_SHARE_LADDER[AUDIO_SHARE_LADDER.length - 1] ??
+    48;
+  return { totalKbps, audioKbps, videoKbps: totalKbps - audioKbps };
+}
+
+/**
+ * Highest height on the ladder (never above the source) whose bits-per-pixel stay above the
+ * codec's threshold; never below 240 unless the source is smaller.
+ */
+export function pickHeight(
+  videoKbps: number,
+  srcWidth: number,
+  srcHeight: number,
+  fps: number,
+  codec: string,
+): number {
+  const ladder = [srcHeight, ...VIDEO_HEIGHTS.filter((h) => h < srcHeight)];
+  const threshold = bppThreshold(codec);
+  for (const h of ladder) {
+    const w = (h * srcWidth) / srcHeight;
+    const bpp = (videoKbps * 1000) / (w * h * Math.max(1, fps));
+    if (bpp >= threshold) return h;
+  }
+  return Math.min(srcHeight, 240);
+}
+
+/** The one correction after an encode that came out too big. */
+export function correctedKbps(kbps: number, maxBytes: number, actualBytes: number): number {
+  return ((kbps * maxBytes) / actualBytes) * CONTAINER_OVERHEAD;
+}
+
+/** Bitrate for an audio-only size limit, snapped down to the codec's ladder, with a floor. */
+export function audioKbpsFor(
+  maxBytes: number,
+  durationS: number,
+  ladder: readonly number[],
+  floor: number,
+): number {
+  if (!(durationS > 0)) throw new RangeError('duration must be positive');
+  const kbps = ((maxBytes * 8) / durationS / 1000) * 0.98;
+  const fit = ladder.find((k) => k <= kbps);
+  return Math.max(floor, fit ?? floor);
+}
