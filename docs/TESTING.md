@@ -467,6 +467,7 @@ assigned in that order, plus:
 | U-XLS-31 | A cell at `XFD1048576` in an otherwise small sheet fails with `too-large` instead of allocating |
 | U-XLS-32 | Seeded fuzz, 200 sheets of random strings, numbers, booleans and nulls: `readXlsx(writeXlsx(s))` equals `s` after trimming trailing nulls |
 | U-XLS-33 | Strings containing `&`, `<`, `>`, quotes, control characters, emoji and leading/trailing spaces survive a round trip |
+| U-XLS-34 | A real workbook saved by Excel for iOS (`tests/fixtures/local/excel-ios.xlsx`, git-ignored because it holds names) reads with no warnings, and every cell equals the value read from its sheet XML by an independent regex parser; merged ranges, hyperlinks, `x14ac` attributes and styled empty cells are present |
 
 ### 6.18 Data shapes — `src/converters/data/`
 
@@ -652,7 +653,7 @@ absent, except in CI, where it is installed (section 15).
 | I-IMG-13 | Animated source to a still target takes the first frame and adds a warning |
 | I-IMG-14 | Multi-page tiff takes the first page and adds a warning |
 | I-IMG-15 | svg rasterises at the DPI option; an svg without dimensions uses its `viewBox` |
-| I-IMG-16 | heic from a phone decodes to the correct dimensions (tiled image) |
+| I-IMG-16 | heic from a phone decodes to the correct dimensions (tiled image: the 512 px tiles are joined, not just the first one returned) |
 | I-IMG-17 | bmp and ico go through the ffmpeg bridge, and no intermediate file remains |
 | I-IMG-18 | ico output contains the requested sizes; ico input picks the largest image |
 | I-IMG-19 | PNG palette option reduces the colour count to ≤ 256 |
@@ -973,6 +974,7 @@ app's log instead.
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine |
+| K-11 | `npm run app:install` (scripts/install-local.mjs) into a throw-away home: the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and the `~/.local/bin` link exist; a second install replaces the copy; `--uninstall` removes all of it, including a right-click entry that points at this copy, and leaves other files in `~/.local/bin` and another copy's right-click entry alone (Linux) |
 
 ## 14. Manual checks
 
@@ -998,8 +1000,16 @@ What automation cannot judge. Run on each OS before a release; record the result
 
 ## 15. CI, coverage and flaky tests
 
-**Matrix.** Every push and pull request runs on Linux, Windows and macOS (arm64):
-policy → unit → integration → build → end-to-end → packaged-app tests.
+**Matrix.** The workflow runs on Linux, Windows and macOS (arm64): policy → unit →
+integration → build → end-to-end → packaged-app tests. It is started by hand only
+(`workflow_dispatch`): the project's GitHub plan has no build minutes, so pushes do not run
+it, and until someone runs it every result in this plan comes from the development machine.
+
+**Local fixtures.** `tests/fixtures/local/` (git-ignored) holds real files that carry personal
+data and so are never committed: `phone.heic` (a phone photo; it has GPS coordinates) and
+`excel-ios.xlsx` (a workbook saved by Excel for iOS; it has names). `fixture()` looks there
+after the committed and generated folders, and the tests that need them skip with a reason
+when they are absent.
 
 **LibreOffice in CI.** Installed from the runner's package manager before integration
 tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-06`,
@@ -1054,4 +1064,4 @@ A milestone is not done until the tests listed for it exist and pass on all thre
 | M5 | U-CSV, U-ZIP, U-XLS, U-DAT, U-PRT; I-MRK, I-DAT; S-07 |
 | M6 | U-SIZ; I-CMP, I-SIZ; E-CMP; E-CNV-07 |
 | M7 | U-INT, U-SHL; E-APP-03; E-SET-05; X-WIN-04, X-MAC-01, X-MAC-04, X-LNX-03 |
-| M8 | Everything else: E-SET, E-A11Y, E-UI; S-08, S-09, S-12…-15; R-10, R-13; remaining X tests; K-02…-10; P-DOC-02 at zero missing; the manual checks |
+| M8 | Everything else: E-SET, E-A11Y, E-UI; S-08, S-09, S-12…-15; R-10, R-13; remaining X tests; K-02…-11; P-DOC-02 at zero missing; the manual checks |

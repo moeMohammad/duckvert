@@ -382,6 +382,14 @@ without the applications):
 | `gsheets-basic.xlsx` | Google Sheets export | Same as basic |
 | `inline-strings.xlsx` | A script | Inline strings, rows and cells without `r` |
 
+A real workbook from the user, saved by **Excel for iOS** (`AppVersion` 16.0300), is kept in
+`tests/fixtures/local/excel-ios.xlsx`, git-ignored because it lists people's names. It has
+shared strings only (no inline strings), numbers, eleven merged ranges, hyperlinks with
+`TargetMode="External"` relationships, `x14ac:dyDescent` row attributes under
+`mc:Ignorable`, `spans`, and rows of styled cells with no value. The reader returns every
+value exactly as the sheet XML holds it, with no warnings (U-XLS-34). Hyperlinks are not read;
+the cell text is the visible text.
+
 Each fixture has an expected-values JSON file beside it. Integration test (skipped when
 LibreOffice is absent): a file from `writeXlsx` converts to CSV through LibreOffice and the
 values match. Manual check at M5: a written file opens in Excel without a repair prompt.

@@ -698,6 +698,68 @@ test(
   },
 );
 
+// A real workbook saved by Excel. It holds personal data, so it lives in the git-ignored
+// tests/fixtures/local folder and the test skips without it. The expected values come from the
+// sheet XML itself, read here with a few regular expressions, not from the reader under test.
+function xmlText(s: string): string {
+  return s
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&amp;/g, '&');
+}
+
+test('U-XLS-34 a workbook saved by Excel (local fixture) reads to the values in its XML', {
+  skip: hasFixture('excel-ios.xlsx')
+    ? false
+    : 'needs tests/fixtures/local/excel-ios.xlsx, a workbook saved by Excel (git-ignored)',
+}, async (t) => {
+  const file = fixture('excel-ios.xlsx');
+  const zip = await openZip(file);
+  t.after(() => zip.close());
+  const sst = [
+    ...(await zip.read('xl/sharedStrings.xml')).toString('utf8').matchAll(/<si>(.*?)<\/si>/gs),
+  ].map((m) =>
+    [...(m[1] ?? '').matchAll(/<t(?: [^>]*)?>(.*?)<\/t>/gs)]
+      .map((x) => xmlText(x[1] ?? ''))
+      .join(''),
+  );
+  const sheetXml = (await zip.read('xl/worksheets/sheet1.xml')).toString('utf8');
+  const expected = new Map<string, Cell>();
+  for (const m of sheetXml.matchAll(/<c r="([A-Z]+\d+)"([^>]*?)(?:\/>|>(.*?)<\/c>)/gs)) {
+    const v = /<v>(.*?)<\/v>/s.exec(m[3] ?? '')?.[1];
+    if (v === undefined) continue;
+    const type = /\bt="(\w+)"/.exec(m[2] ?? '')?.[1];
+    expected.set(
+      m[1] ?? '',
+      type === 's'
+        ? (sst[Number(v)] ?? '')
+        : type === 'str'
+          ? xmlText(v)
+          : type === 'b'
+            ? v === '1'
+            : Number(v),
+    );
+  }
+  assert.ok(expected.size > 50, `only ${expected.size} cells found in the XML`);
+  const { sheets, warnings } = await readXlsx(file, { sheet: 'all' });
+  assert.deepEqual(warnings, []);
+  const rows = sheets[0]?.rows ?? [];
+  const got = new Map<string, Cell>();
+  rows.forEach((row, r) => {
+    row.forEach((cell, c) => {
+      if (cell !== null) got.set(`${columnLetters(c)}${r + 1}`, cell);
+    });
+  });
+  assert.deepEqual(got, expected);
+  // Spot checks written by hand from the workbook.
+  assert.deepEqual(rows[0], ['Group ID', 'Members Names', 'Members IDs', 'Project', 'Data']);
+  assert.equal(rows[1]?.[0], 1);
+  assert.equal(typeof rows[1]?.[2], 'number');
+});
+
 // --- TESTING.md 6.17 additions ---------------------------------------------------------------
 
 test('U-XLS-30 a part with a DOCTYPE is rejected', async (t) => {

@@ -194,8 +194,10 @@ notarization, macOS Intel, Linux ARM, native Windows ARM.
 
 | Item | Why it matters | Default until decided |
 |---|---|---|
-| Licence | The bundled ffmpeg build is GPL. Sharing installers publicly requires a GPL-compatible licence for the app | Private use, no licence file |
 | Where releases live | Needed for the CI release step | Build artifacts only, no publishing |
+
+Decided: Duckvert is licensed under the GNU General Public License, version 3 or later
+(`LICENSE`), the same licence as the bundled ffmpeg build.
 
 ## 14. Version 1 is done when
 

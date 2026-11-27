@@ -170,8 +170,10 @@ Node and loads no conversion library.
 | `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (X-ALL-01, K-02) |
 | `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
-| `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`. Run after every change (see AGENTS.md) |
+| `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`. `app:install` runs it after every change (see AGENTS.md) |
 | `npm run dist` | Installer for the current platform into `dist/` |
+| `npm run app:install` | Build, package with `electron-builder --dir`, then `scripts/install-local.mjs` installs it for the current user: Linux `~/.local/opt/duckvert`, a desktop entry (`$XDG_DATA_HOME/applications/duckvert.desktop`, Exec with `%F`, the readable MIME types from the shell-integration catalogue), hicolor icons, a `~/.local/bin/duckvert` link if that folder exists and the name is free; macOS `~/Applications/Duckvert.app`. The new copy is swapped in by rename, so a running instance keeps working. Agents run it after every change (AGENTS.md) |
+| `npm run app:uninstall` | Remove what `app:install` wrote, plus the right-click entries (section 16) whose command points at that copy |
 
 `postinstall` downloads the Electron binary, then runs `engines:fetch` (skipped when the
 binaries exist and match the lock file; `DUCKVERT_SKIP_ENGINES=1` skips it entirely).
@@ -1117,8 +1119,8 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci` | push, pull request | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
-| `release` | tag `v*` | the same checks, then `npm run dist`, upload installers as artifacts |
+| `ci` | manual (`workflow_dispatch`); the GitHub plan has no build minutes, so pushes do not start it | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
+| `release` | manual (`workflow_dispatch`) | the same checks, then `npm run dist`, upload installers as artifacts |
 
 ## 22. Confirm by running
 
@@ -1150,7 +1152,16 @@ Confirmed (removed from the table below):
   entry in `package.json`). It reads and writes every format the app needs (libvips 8.18,
   libheif with AV1, resvg for SVG). The whole image suite passes on it
   (`npm run test:integration:wasm`). It is slower than native; a batch of 1,000 small PNGs
-  still converts in seconds. Windows and macOS keep the native build.
+  still converts in seconds. Windows and macOS keep the native build. The user approved this
+  fallback on 2026-11-28.
+- M8, Linux, with a real iPhone 17 Pro Max photo (4032 × 3024, 48 HEVC tiles of 512 px in a
+  "Tile Grid" stream group, plus smaller grids for the thumbnail and gain map): the bundled
+  ffmpeg 9.0 decodes it, but **only through its default stream selection**, which inserts an
+  `xstack` filter for the grid and applies the rotation (the output is 3024 × 4032). With
+  `-map 0:v:0` it returned the first 512 × 512 tile, and mapping the group (`-map 0:g:0`)
+  selects the tiles as separate streams. The HEIC bridge (`src/converters/lib/bridge.ts`)
+  therefore leaves out `-map` for HEIC and drops audio, subtitle and data streams instead.
+  No decoder package is needed. The photo is a local fixture (TESTING.md section 15).
 
 | Claim | Milestone |
 |---|---|
@@ -1158,7 +1169,6 @@ Confirmed (removed from the table below):
 | sharp's native build works in the worker on Windows and macOS (it crashes on Linux) | M1, CI |
 | The darwin-arm64 ffmpeg build (Martin Riedl 9.1) runs on Apple Silicon and is signed well enough to execute from the app bundle. Its codec list names all required encoders; it has not been run | M0 (CI) |
 | `node --test` runs tests that load sharp | M1 |
-| The bundled ffmpeg decodes HEIC, including tiled images from phones; otherwise HEIC needs a decoder package | M1 |
 | The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
 | `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |
 | The LibreOffice dmg mounts without an interactive licence prompt, and the copied app runs when fetched by the app (no quarantine attribute) | M3 |

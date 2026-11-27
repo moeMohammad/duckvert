@@ -84,7 +84,19 @@ export function engineEntries(root = ROOT, platformKey = `${process.platform}-${
 }
 
 export function renderLicences(packages, engines, version) {
-  const lines = [`Duckvert ${version}: third-party software`, '', 'Engines', '======='];
+  const lines = [
+    `Duckvert ${version}`,
+    '',
+    'Duckvert is free software under the GNU General Public License, version 3 or later',
+    '(GPL-3.0-or-later), the same licence as the ffmpeg build it ships. The full text is the',
+    "FFmpeg entry's licence below.",
+    '',
+    'Third-party software',
+    '====================',
+    '',
+    'Engines',
+    '=======',
+  ];
   const block = (e) => {
     lines.push(
       '',

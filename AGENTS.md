@@ -10,8 +10,9 @@ compresses files locally: images, video, audio, Office documents, PDFs, and text
 **Status: in development.** M0 (scaffold), M1 (core pipeline with images), M2 (video,
 audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
 file size) and M7 (right-click integration) are done on Linux. M8 (polish and release) is built
-and tested on Linux; its release checklist waits for Windows and macOS. CI on Windows and macOS
-has not run yet. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
+and tested on Linux; its release checklist waits for Windows and macOS. There is no CI: the
+user's GitHub plan has no build minutes, so the workflows only run when started by hand and
+nothing has run on Windows or macOS. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
 be done or verified. When a milestone is finished, update the "Current milestone" line there
 and this paragraph.
 
@@ -44,8 +45,10 @@ npm run test:integration  # converter tests against real engines
 npm run test:e2e          # Playwright against the built app
 npm run test:packaged     # checks on the electron-builder output (after --dir or dist)
 npm run fixtures          # generate test fixtures into tests/fixtures/generated
-npm run build             # production build — run after every change
+npm run build             # production build (app:install runs it)
 npm run dist              # installer for the current platform
+npm run app:install       # build and install the app for this user (menus, launcher)
+npm run app:uninstall     # remove that installed copy
 ```
 
 Use npm. Do not introduce pnpm, yarn or bun.
@@ -72,11 +75,16 @@ until all three are done, whether it came from a roadmap item or from a request 
 
    Search the docs for the old name or value; the same fact often appears in more than one file.
 
-2. **Rebuild the app on this machine.** Run `npm run build` and confirm it succeeds. Do not
-   leave the working tree in a state that does not build. If the build fails, fix it before
-   reporting the work as done; if it cannot be fixed, say so and show the error.
+2. **Rebuild and reinstall the app on this machine.** Run `npm run app:install` and confirm it
+   succeeds. It runs `npm run build`, packages the app and installs it for the current user,
+   so the installed Duckvert in the app launcher and menus always matches the code (on Linux
+   in `~/.local/opt/duckvert`; on macOS in `~/Applications`). There is no CI to do this
+   elsewhere. Do not leave the working tree in a state that does not build. If the build or
+   install fails, fix it before reporting the work as done; if it cannot be fixed, say so and
+   show the error. Tell the user to restart Duckvert if it was running. (On Windows, where
+   there is no per-user install script, run `npm run build`.)
 
-3. **Report what was done.** Say which docs were updated and that the build passed. If a
+3. **Report what was done.** Say which docs were updated and that the build and install passed. If a
    step was skipped, say which and why.
 
 Anything that cannot be done or verified goes into `unfinished.md` at the repository root,
@@ -136,7 +144,7 @@ The user wants as few third-party packages as possible. Treat every dependency a
 3. Declare its options in the descriptor. Use the key `maxBytes` for a size limit.
 4. Add a fixture (under 100 KB) via `scripts/make-fixtures.mjs` and an integration test.
 5. Update `docs/CONVERSIONS.md`.
-6. Run typecheck, lint, unit and integration tests, then `npm run build`.
+6. Run typecheck, lint, unit and integration tests, then `npm run app:install`.
 
 ## Code style
 
@@ -164,7 +172,7 @@ The user wants as few third-party packages as possible. Treat every dependency a
 ## Definition of done
 
 - Typecheck, lint, unit and integration tests pass locally.
-- The docs are updated and `npm run build` succeeds (see "After every change").
+- The docs are updated and `npm run app:install` succeeds (see "After every change").
 - No dependency was added without the user's approval.
 - New behaviour has tests; a bug fix has a test that failed before the fix.
 - The tests `docs/TESTING.md` section 16 requires for the milestone exist and pass. Report
@@ -185,4 +193,5 @@ The user wants as few third-party packages as possible. Treat every dependency a
   only for your own local, unpushed work. Never force-push, never rewrite pushed history,
   never discard changes you did not make.
 - Do not push unless the user has said to. The remote is `origin` on GitHub, branch `main`.
+  Pushing does not start CI (the workflows are manual only, see `.github/workflows`).
 - Never commit `resources/bin/`, `out/`, `dist/`, downloads or generated fixtures over 100 KB.

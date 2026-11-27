@@ -5,9 +5,9 @@ milestone before the previous one meets its "done when" list.
 
 Current milestone: **M8**. M0–M7 are done on Linux. M8 is built and its tests pass on Linux,
 but its "done when" (SPEC.md section 14) needs Windows and macOS runs and a manual pass on each
-OS. CI on Windows and macOS waits for permission to push; the HEIC routes wait for a phone
-photo; the Excel and Google Sheets XLSX checks wait for files from those programs (see
-`unfinished.md`).
+OS. There is no CI (the GitHub plan has no build minutes; the workflows are manual only), so
+Windows and macOS need a person with those machines. The HEIC routes pass with a real phone
+photo; the Google Sheets and hand-made Excel XLSX checks still wait for files (see `unfinished.md`).
 
 Every milestone also requires the tests listed for it in [TESTING.md](TESTING.md) section 16
 to exist and pass on all three platforms.

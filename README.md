@@ -39,7 +39,15 @@ npm install     # installs dependencies and fetches ffmpeg for your platform
 npm run dev     # start the app
 npm test        # unit tests
 npm run dist    # build an installer for your platform
+npm run app:install    # build and install for your user account (Linux, macOS)
 ```
+
+`npm run app:install` builds the app and installs it for the current user, so Duckvert shows
+in the app launcher and menus like any installed program. On Linux it goes to
+`~/.local/opt/duckvert` with a desktop entry and icons in `~/.local/share` (and a `duckvert`
+command in `~/.local/bin` when that folder exists); on macOS to `~/Applications`. Run it again
+after every change to update the installed copy; restart Duckvert to pick it up.
+`npm run app:uninstall` removes it, with its right-click entry. On Windows, run `npm run dist` and the installer instead.
 
 ## Installing unsigned builds
 
@@ -59,5 +67,10 @@ Settings → About lists every bundled third-party component with its licence.
 ## Third-party engines
 
 ffmpeg (GPL build), libvips via sharp, PDFium, pdf-lib, and LibreOffice (downloaded
-separately, MPL). The bundled ffmpeg build is GPL-licensed; see SPEC.md, "Open items", before
-distributing installers publicly.
+separately, MPL).
+
+## Licence
+
+Duckvert is licensed under the GNU General Public License, version 3 or later (see `LICENSE`),
+the same licence as the bundled ffmpeg build. Anyone who passes installers on must also offer
+the corresponding ffmpeg source (GPL section 6); `out/licenses.txt` names the exact build.

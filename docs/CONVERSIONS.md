@@ -63,7 +63,7 @@ Engine per format:
 |---|---|---|
 | png, jpg, webp, avif, gif, tiff | sharp | sharp |
 | svg | sharp (librsvg) | — |
-| heic | ffmpeg to PNG, then sharp | — |
+| heic | ffmpeg to PNG (its default stream selection joins the tiles of a phone photo and applies the rotation), then sharp | — |
 | bmp | ffmpeg to PNG, then sharp | sharp to PNG, then ffmpeg |
 | ico | ffmpeg to PNG, then sharp | sharp renders PNGs at each size; own ICO writer packs them |
 

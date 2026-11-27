@@ -7,6 +7,7 @@
   "type": "module",
   "main": "out/main/index.js",
   "author": "Duckvert",
+  "license": "GPL-3.0-or-later",
   "engines": {
     "node": ">=24"
   },
@@ -25,6 +26,8 @@
     "fixtures": "node scripts/make-fixtures.mjs",
     "postinstall": "node node_modules/electron/install.js && node scripts/fetch-engines.mjs",
     "dist": "npm run build && electron-builder --publish never",
+    "app:install": "npm run build && electron-builder --dir --publish never && node scripts/install-local.mjs",
+    "app:uninstall": "node scripts/install-local.mjs --uninstall",
     "test:integration:wasm": "node --import ./tests/helpers/force-sharp-wasm.ts --test --test-concurrency=4 --test-timeout=300000 \"tests/integration/**/*.test.ts\"",
     "test:e2e:packaged": "npm run build && electron-builder --dir --publish never -c.directories.output=dist/e2e -c.electronFuses.enableNodeCliInspectArguments=true && playwright test tests/e2e/packaged.spec.ts"
   },

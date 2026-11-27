@@ -94,11 +94,8 @@ test('E-ENG-04 Download installs from the server; the job runs and Settings show
   await expect(row('report.docx')).toContainText('Done', { timeout: 30_000 });
   expect(existsSync(join(dir, 'report.pdf'))).toBe(true);
   await run.page.getByRole('button', { name: 'Settings' }).click();
-  await expect(
-    run.page
-      .getByRole('region', { name: 'Engines' })
-      .or(run.page.locator('section', { hasText: 'Engines' })),
-  ).toContainText('Private copy');
+  // The About section's licence text also says "Engines", so match the section by its heading.
+  await expect(run.page.getByRole('region', { name: 'Engines' })).toContainText('Private copy');
 });
 
 test('E-ENG-05 cancelling the download returns to the dialog and installs nothing', async () => {

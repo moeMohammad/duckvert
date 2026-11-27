@@ -8,7 +8,8 @@
   every agent sees the same thing.
 - Before writing code for a milestone, read the matching sections of
   `docs/IMPLEMENTATION.md` rather than inferring contracts from neighbouring files.
-- After every change: update the affected docs and run `npm run build`. Do not add a
+- After every change: update the affected docs and run `npm run app:install` (it builds,
+  packages and reinstalls the app for this user so it appears in the app menu). Do not add a
   package without asking the user first. Both rules are spelled out in `AGENTS.md`.
 - To see a change working, run the app (`npm run dev`) or the relevant integration test.
   Passing type checks alone does not show that a conversion works.

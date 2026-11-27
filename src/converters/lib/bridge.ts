@@ -12,7 +12,7 @@ function tempName(stagingDir: string, ext: string): string {
   return join(stagingDir, `.bridge-${randomBytes(6).toString('hex')}.${ext}`);
 }
 
-/** Decode the first video stream (or `streamIndex`) of `input` into PNG bytes. */
+/** Decode the main image (or stream `streamIndex`) of `input` into PNG bytes. */
 export async function decodeToPng(
   input: string,
   format: string,
@@ -21,8 +21,15 @@ export async function decodeToPng(
   opts: { streamIndex?: number } = {},
 ): Promise<Buffer> {
   const out = tempName(stagingDir, 'png');
+  // Phone HEIC photos are a grid of 512 px tiles held as a stream group. Only ffmpeg's own
+  // stream selection joins the tiles (it inserts the grid filter) and applies the rotation;
+  // `-map 0:v:0` would return the first tile alone.
   const map =
-    opts.streamIndex === undefined ? ['-map', '0:v:0'] : ['-map', `0:${opts.streamIndex}`];
+    opts.streamIndex !== undefined
+      ? ['-map', `0:${opts.streamIndex}`]
+      : format === 'heic'
+        ? ['-an', '-sn', '-dn']
+        : ['-map', '0:v:0'];
   try {
     await runEngine(
       ctx,

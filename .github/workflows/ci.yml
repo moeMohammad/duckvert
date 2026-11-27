@@ -1,8 +1,9 @@
 name: ci
 
+# Manual only: the account's GitHub plan has no build minutes for a three-OS matrix, so pushes
+# do not start it. Run it from the Actions tab when minutes are available.
 on:
-  push:
-  pull_request:
+  workflow_dispatch:
 
 jobs:
   test:

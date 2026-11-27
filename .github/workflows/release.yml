@@ -1,8 +1,8 @@
 name: release
 
+# Manual only, like ci.yml: no build minutes on the account's plan.
 on:
-  push:
-    tags: ["v*"]
+  workflow_dispatch:
 
 jobs:
   build:

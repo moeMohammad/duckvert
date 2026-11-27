@@ -3,10 +3,13 @@
 What could not be done or verified, and why. Each entry says what is missing and what is
 needed to finish it. Remove an entry when it is resolved.
 
-## Needs a push (CI on Windows and macOS)
+## Windows and macOS (no CI)
 
-The user has not yet allowed pushing to GitHub, so the CI workflow (`.github/workflows/ci.yml`)
-has never run. Everything below was verified on Fedora Linux x64 only.
+There is no CI: the user's GitHub plan has no build minutes, so the workflows in
+`.github/workflows` run only when started by hand and have never run. The app is built and
+installed on the development machine instead (`npm run app:install`). Everything below was
+verified on Fedora Linux x64 only, and needs a Windows PC and an Apple Silicon Mac (or a manual
+workflow run) to finish.
 
 - **M0 "done when": CI passes lint, typecheck, one unit test and one e2e launch test on all
   three OSes; `ffmpeg -version` runs from the fetched binary in CI.** Not run. On Linux all of
@@ -37,7 +40,9 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   skipped in CI because other machines render text differently; re-record with
   `npx playwright test tests/e2e/a11y.spec.ts -g E-UI-02 --update-snapshots` after UI changes.
 
-## M8: manual test pass (needs a person on each OS)
+## M8: manual test pass (needs a person on each OS; deferred by the user)
+
+The user said on 2026-11-28 not to worry about these for now.
 
 ROADMAP M8 lists checks that need hands on a real machine. None were done; on Linux most of
 them have automated stand-ins, named after each item.
@@ -72,7 +77,8 @@ them have automated stand-ins, named after each item.
 - **Older Dolphin.** KDE Frameworks 5 reads service menus from
   `~/.local/share/kservices5/ServiceMenus/`; only the KF6 folder (`kio/servicemenus`) is written.
 - **Removing the app on Linux** (deb, rpm, AppImage) cannot delete files in the user's home, so
-  the entry stays until it is turned off in Settings first. Windows' uninstaller removes it.
+  the entry stays until it is turned off in Settings first. (`npm run app:uninstall` does remove
+  the entry of the copy it installed.) Windows' uninstaller removes it.
 - **"Open With" on Windows** is not offered (see IMPLEMENTATION.md section 16); the right-click
   entry is.
 
@@ -94,7 +100,10 @@ them have automated stand-ins, named after each item.
 
 ## Needs files from Excel and Google Sheets
 
-- **XLSX workbooks saved by Excel and Google Sheets** (`tests/fixtures/xlsx/excel-basic.xlsx`,
+- **A real Excel workbook is tested.** The user supplied one saved by Excel for iOS; it is kept
+  in the git-ignored `tests/fixtures/local/excel-ios.xlsx` (it lists people's names) and
+  U-XLS-34 reads it correctly. No Google Sheets file was found among the files supplied.
+- **The specific XLSX workbooks** (`tests/fixtures/xlsx/excel-basic.xlsx`,
   `excel-1904.xlsx`, `excel-strict.xlsx`, `gsheets-basic.xlsx`; how to make each is in
   `tests/fixtures/xlsx/README.md`). Neither program runs here. U-XLS-26…29 are skipped with
   that reason, and the M5 "done when" item "XLSX fixtures saved by Excel, LibreOffice and
@@ -102,31 +111,9 @@ them have automated stand-ins, named after each item.
 - **An XLSX the app writes opens in Excel** (M5, "checked by hand"). Checked in LibreOffice
   only (I-DAT-04). To check: convert `people.csv` to xlsx and open the result in Excel.
 
-## Needs your review
+## Licence: offering the ffmpeg source
 
-- **Licence before sharing installers.** SPEC section 13 leaves the app's licence open. The
-  installers bundle a GPL ffmpeg build; `out/licenses.txt` (Settings → About) carries ffmpeg's
-  GPL text and points to its source, but sharing the installers publicly still needs your
-  decision on the app's licence and on how you offer the ffmpeg source.
-- **The app icon** (`resources/build/icon.svg`) is a first version drawn for this project;
-  replace it if you have a design.
-
-- **sharp runs as WebAssembly on Linux.** Native sharp crashes inside Electron on Linux
-  (electron/electron#46323, unfixed). The worker therefore makes sharp fall back to its
-  WebAssembly build, `@img/sharp-wasm32`. That package was already installed as part of
-  sharp's own dependency tree (it is in `package-lock.json`); nothing was added to
-  `package.json` and P-DEP-01 is unchanged. You asked to approve dependency changes, so please
-  confirm this is acceptable. The alternatives are a patched sharp build such as
-  `@janhapke/sharp-electron`, which is a new package, or doing the image work in ffmpeg, which
-  would lose quality search, metadata and colour handling. Details are in IMPLEMENTATION.md
-  section 22.
-
-## Needs a file from the user
-
-- **HEIC photo from a phone** (`tests/fixtures/phone.heic`, committed). Nothing on this
-  machine can write HEIC: the bundled ffmpeg has no HEIF muxer, ImageMagick has no HEIC
-  delegate, and sharp's prebuilt libvips reads AVIF only. Until it exists, the 8 HEIC route
-  tests (I-ALL-01…04, 06 for heic → each target, 40 test cases) and I-IMG-16 are skipped with
-  that reason, and the IMPLEMENTATION.md section 22 point "the bundled ffmpeg decodes HEIC,
-  including tiled images from phones" is **unverified**. If ffmpeg turns out not to compose
-  tiled HEIC images, the fallback in section 22 (a decoder package) needs the user's approval.
+Duckvert is now GPL-3.0-or-later (`LICENSE`), like the bundled ffmpeg build. Anyone who shares
+the installers must also offer the corresponding ffmpeg source (GPL section 6), for example by
+putting the FFmpeg source tarball for the pinned version next to the installers. Not done,
+because nothing has been published.

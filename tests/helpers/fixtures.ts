@@ -1,10 +1,12 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { FIXTURES_DIR, GENERATED_FIXTURES_DIR } from './paths.ts';
+import { FIXTURES_DIR, GENERATED_FIXTURES_DIR, LOCAL_FIXTURES_DIR } from './paths.ts';
 
-/** Absolute path of a fixture: committed ones first, then generated ones. */
+const DIRS = [FIXTURES_DIR, GENERATED_FIXTURES_DIR, LOCAL_FIXTURES_DIR];
+
+/** Absolute path of a fixture: committed ones first, then generated, then local (git-ignored). */
 export function fixture(name: string): string {
-  for (const dir of [FIXTURES_DIR, GENERATED_FIXTURES_DIR]) {
+  for (const dir of DIRS) {
     const p = join(dir, name);
     if (existsSync(p)) return p;
   }
@@ -14,5 +16,5 @@ export function fixture(name: string): string {
 }
 
 export function hasFixture(name: string): boolean {
-  return [FIXTURES_DIR, GENERATED_FIXTURES_DIR].some((dir) => existsSync(join(dir, name)));
+  return DIRS.some((dir) => existsSync(join(dir, name)));
 }

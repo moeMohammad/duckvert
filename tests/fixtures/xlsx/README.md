@@ -22,3 +22,7 @@ the library was written. Their tests are skipped while the files are missing:
 | `gsheets-basic.xlsx` | Google Sheets, File → Download → Microsoft Excel | Same as `excel-basic.xlsx` |
 
 Keep each file under 20 KB, and write its `.expected.json` by hand.
+
+A real workbook saved by Excel for iOS is used by U-XLS-34 from `tests/fixtures/local/excel-ios.xlsx`
+(git-ignored: it holds personal data). It does not replace `excel-basic.xlsx`, which needs the
+specific contents listed above.
