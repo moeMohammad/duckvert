@@ -2,9 +2,10 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** in development. See [docs/ROADMAP.md](docs/ROADMAP.md) and [unfinished.md](unfinished.md).
+**Status:** feature-complete for version 1 and tested on Linux (Fedora). Windows and macOS
+builds have not been run yet. See [unfinished.md](unfinished.md) for what is not verified.
 
-## What it will do
+## What it does
 
 - **Convert** images, video, audio, Office documents, PDFs, Markdown/HTML and data files
   (CSV, JSON, YAML, XML, XLSX)
@@ -31,7 +32,7 @@ private copy the first time it is needed.
 
 ## Development
 
-Requires Node.js 24 and npm. The commands below work once milestone M0 is complete.
+Requires Node.js 24 and npm.
 
 ```
 npm install     # installs dependencies and fetches ffmpeg for your platform
@@ -47,7 +48,13 @@ The installers are not code-signed.
 - **Windows:** SmartScreen shows "Windows protected your PC". Choose More info → Run anyway.
 - **macOS:** the first launch is blocked. Open System Settings → Privacy & Security and
   choose Open Anyway.
-- **Linux:** make the AppImage executable (`chmod +x`), or install the rpm or deb.
+- **Linux:** make the AppImage executable (`chmod +x`), or install the rpm or deb. Without
+  FUSE, run the AppImage with `--appimage-extract-and-run`.
+
+The right-click entry ("Convert with Duckvert") is added when the installed app first starts
+and can be turned off in Settings. The Windows uninstaller removes it; on Linux, turn it off in
+Settings before removing the package, because a package cannot delete files in your home folder.
+Settings → About lists every bundled third-party component with its licence.
 
 ## Third-party engines
 

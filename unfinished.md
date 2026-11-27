@@ -27,6 +27,35 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   installs, `soffice.com` (X-WIN-05) and the engine dialog end to end (E-ENG uses a fake Linux
   package) have never run. ROADMAP M3 asks for "a clean VM of each OS"; only Fedora 45 was
   used, with the real 26.8.3.1 download (53 s, then a real conversion). Ubuntu is unverified.
+- M4–M8 tests written for Windows and macOS and never run: X-WIN-06 (locked file), X-MAC-05
+  (closing the window), K-09 (NSIS silent install and uninstall; the `installer.nsh` macro is
+  untested), and the macOS and Windows sides of K-02, K-04, K-07 and E-UI-02.
+- **Installers for Windows and macOS have never been built.** `npm run dist` was run on Linux
+  only (AppImage 167 MB, deb 169 MB, rpm 144 MB after `compression: maximum`). The NSIS and dmg
+  sizes against the 200 MB budget (K-07) are unknown.
+- **E-UI-02 screenshots** were recorded on this machine (Fedora, KDE fonts). The test is
+  skipped in CI because other machines render text differently; re-record with
+  `npx playwright test tests/e2e/a11y.spec.ts -g E-UI-02 --update-snapshots` after UI changes.
+
+## M8: manual test pass (needs a person on each OS)
+
+ROADMAP M8 lists checks that need hands on a real machine. None were done; on Linux most of
+them have automated stand-ins, named after each item.
+
+- Install on a clean machine, launch, convert one file of each category. (Linux: K-08 installs
+  the rpm and deb in clean containers; K-02 converts one file per engine in the packaged app.)
+- LibreOffice download flow from a machine without it. (Linux: the real download ran once at
+  M3 in the slow suite; E-ENG-* use a fake package.)
+- Right-click entry with the app closed and with it open. (See "M7: right-click entry".)
+- Cancel a video conversion; check no process and no partial file remain. (I-PIP and R-08
+  check this automatically on Linux.)
+- Fill the disk during a conversion; the job fails with a clear message. (R-13 on a 3 MB tmpfs.)
+- Convert from a read-only folder to a chosen output folder. (I-PIP covers it on Linux.)
+- File names with spaces, quotes, non-Latin characters, and a leading dash. (I-ALL-05.)
+- Uninstall removes the app and the right-click entry. (K-08 for the packages; Windows K-09
+  not run; Linux leaves the per-user entry, see above.)
+- SPEC section 14 items 1, 2, 3 and 5 are "on all three platforms" or "on a clean machine";
+  they are verified on Linux only.
 
 ## M7: right-click entry
 
@@ -74,6 +103,13 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   only (I-DAT-04). To check: convert `people.csv` to xlsx and open the result in Excel.
 
 ## Needs your review
+
+- **Licence before sharing installers.** SPEC section 13 leaves the app's licence open. The
+  installers bundle a GPL ffmpeg build; `out/licenses.txt` (Settings → About) carries ffmpeg's
+  GPL text and points to its source, but sharing the installers publicly still needs your
+  decision on the app's licence and on how you offer the ffmpeg source.
+- **The app icon** (`resources/build/icon.svg`) is a first version drawn for this project;
+  replace it if you have a design.
 
 - **sharp runs as WebAssembly on Linux.** Native sharp crashes inside Electron on Linux
   (electron/electron#46323, unfixed). The worker therefore makes sharp fall back to its

@@ -52,3 +52,64 @@ test('K-05 the fuses have the documented values', { skip: app ? false : NOT_BUIL
   assert.equal(fuses.OnlyLoadAppFromAsar, 'on');
   assert.equal(fuses.EnableEmbeddedAsarIntegrityValidation, 'on');
 });
+
+test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
+  skip: app ? false : NOT_BUILT,
+}, async (t) => {
+  if (!app) return;
+  const { createConnection } = await import('node:net');
+  const userData = await tempDir(t);
+  // As plain Node, this would print the marker and exit at once.
+  const asNode = spawn(app.executable, ['-e', 'process.stdout.write("RAN-AS-NODE")'], {
+    env: {
+      ...process.env,
+      ELECTRON_RUN_AS_NODE: '1',
+      DUCKVERT_USER_DATA: userData,
+      XDG_DATA_HOME: join(userData, 'xdg'),
+    },
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
+  let out = '';
+  asNode.stdout?.on('data', (b: Buffer) => {
+    out += b.toString();
+  });
+  t.after(() => {
+    asNode.kill('SIGKILL');
+  });
+  const log = join(userData, 'logs', 'main.log');
+  const started = await waitFor(
+    () => existsSync(log) && readFileSync(log, 'utf8').includes('starting'),
+    30_000,
+    200,
+  );
+  assert.ok(started, 'the app started as the app');
+  assert.ok(!out.includes('RAN-AS-NODE'), 'ran as Node');
+  asNode.kill('SIGKILL');
+
+  const port = 9339;
+  const data2 = await tempDir(t);
+  const inspect = spawn(app.executable, [`--inspect=127.0.0.1:${port}`], {
+    env: { ...process.env, DUCKVERT_USER_DATA: data2, XDG_DATA_HOME: join(data2, 'xdg') },
+    stdio: 'ignore',
+  });
+  t.after(() => {
+    inspect.kill('SIGKILL');
+  });
+  const log2 = join(data2, 'logs', 'main.log');
+  assert.ok(
+    await waitFor(
+      () => existsSync(log2) && readFileSync(log2, 'utf8').includes('starting'),
+      30_000,
+      200,
+    ),
+  );
+  const listening = await new Promise<boolean>((resolve) => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('error', () => resolve(false));
+  });
+  assert.equal(listening, false, 'an inspector port is open');
+});

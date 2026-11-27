@@ -2,16 +2,20 @@
 import type { ErrorCode, WarningCode } from '../../../shared/jobs.ts';
 
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
-  'unsupported-route': 'This conversion is not supported.',
+  'unsupported-route': 'This conversion is not supported. Choose another target format.',
   'input-unreadable':
     'The file could not be read. It may have been moved, deleted or locked by another program.',
-  'input-corrupt': 'The file seems to be damaged or is not what its name says.',
+  'input-corrupt':
+    'The file seems to be damaged or is not what its name says. Check that it opens in another program.',
   'encrypted-pdf': 'This PDF is protected by a password. Remove the password and try again.',
-  'shape-mismatch': 'This data does not fit the chosen format.',
-  'too-large': 'The file is too large to convert safely.',
-  'engine-missing': 'LibreOffice is required for this conversion.',
+  'shape-mismatch':
+    'This data does not fit the chosen format. Details say why; JSON, YAML and XML take any structure.',
+  'too-large': 'The file is too large to convert safely. Try a smaller file or a lower resolution.',
+  'engine-missing':
+    'LibreOffice is required for this conversion. Install it when asked, or in Settings → Engines.',
   'engine-failed': 'The conversion did not work. See Details for what the converter reported.',
-  timeout: 'The conversion took too long and was stopped.',
+  timeout:
+    'The conversion took too long and was stopped. Try again; for Office documents the limit is in Settings.',
   'disk-full': 'There is not enough free disk space. Free some space and try again.',
   'permission-denied': 'The app is not allowed to write there. Choose another output folder.',
   cancelled: 'Cancelled.',

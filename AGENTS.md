@@ -8,8 +8,10 @@ Duckvert is an Electron desktop app (Linux, Windows, macOS arm64) that converts 
 compresses files locally: images, video, audio, Office documents, PDFs, and text/data files.
 
 **Status: in development.** M0 (scaffold), M1 (core pipeline with images), M2 (video,
-audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data) and M6 (Compress and max
-file size) are done on Linux; CI on Windows and macOS has not run yet. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
+audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
+file size) and M7 (right-click integration) are done on Linux. M8 (polish and release) is built
+and tested on Linux; its release checklist waits for Windows and macOS. CI on Windows and macOS
+has not run yet. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
 be done or verified. When a milestone is finished, update the "Current milestone" line there
 and this paragraph.
 

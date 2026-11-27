@@ -25,13 +25,17 @@ const containers =
         ? 'needs podman or docker'
         : false;
 
-function inContainer(image: string, script: string): { status: number | null; output: string } {
+function inContainer(
+  image: string,
+  script: string,
+): { status: number | null; stdout: string; output: string } {
   const r = spawnSync(
     runtime ?? 'podman',
     ['run', '--rm', '-v', `${DIST}:/dist:ro,Z`, image, 'sh', '-ec', script],
     { encoding: 'utf8', timeout: 20 * 60_000, maxBuffer: 64 * 1024 * 1024 },
   );
-  return { status: r.status, output: `${r.stdout}\n${r.stderr}`.slice(-4000) };
+  // Package managers write progress to stderr; keep its tail for failures only.
+  return { status: r.status, stdout: r.stdout, output: `${r.stdout}\n${r.stderr}`.slice(-4000) };
 }
 
 // The same checks for both package formats: installed files, desktop entry with the MIME
@@ -56,7 +60,7 @@ test('K-08 the rpm installs and uninstalls cleanly in a Fedora container', {
     `dnf -y -q install /dist/${rpm}\n${CHECKS}\ndnf -y -q remove duckvert\n${GONE}\necho OK`,
   );
   assert.equal(r.status, 0, r.output);
-  assert.match(r.output, /OK/);
+  assert.match(r.stdout, /^OK$/m);
 });
 
 test('K-08 the deb installs and uninstalls cleanly in a Debian container', {
@@ -67,7 +71,7 @@ test('K-08 the deb installs and uninstalls cleanly in a Debian container', {
     `export DEBIAN_FRONTEND=noninteractive\napt-get -qq update\napt-get -y -qq install /dist/${deb} >/dev/null\n${CHECKS}\napt-get -y -qq purge duckvert >/dev/null\n${GONE}\necho OK`,
   );
   assert.equal(r.status, 0, r.output);
-  assert.match(r.output, /OK/);
+  assert.match(r.stdout, /^OK$/m);
 });
 
 test('K-08 the AppImage starts without FUSE through extract-and-run', {
@@ -100,4 +104,37 @@ test('K-08 the AppImage starts without FUSE through extract-and-run', {
     250,
   );
   assert.ok(started, 'no start-up line in the log');
+});
+
+const exe = files.find((f) => f.endsWith('.exe'));
+
+test('K-09 Windows: silent per-user install and uninstall; the right-click key goes with it', {
+  skip:
+    process.platform !== 'win32'
+      ? 'Windows only'
+      : !exe
+        ? 'no installer in dist/; run npm run dist'
+        : false,
+}, async (t) => {
+  const target = await tempDir(t);
+  const reg = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\reg.exe`;
+  const key = 'HKCU\\Software\\Classes\\*\\shell\\Duckvert';
+  const install = spawnSync(join(DIST, exe ?? ''), ['/S', `/D=${target}`], { timeout: 300_000 });
+  assert.equal(install.status, 0);
+  const app = join(target, 'Duckvert.exe');
+  assert.ok(existsSync(app));
+  // The installed app adds its right-click entry on first start.
+  const userData = await tempDir(t);
+  const child = spawn(app, [], {
+    env: { ...process.env, DUCKVERT_USER_DATA: userData },
+    stdio: 'ignore',
+  });
+  const added = await waitFor(() => spawnSync(reg, ['query', key]).status === 0, 30_000, 250);
+  child.kill();
+  assert.ok(added, 'the entry was not added');
+  const uninstaller = join(target, 'Uninstall Duckvert.exe');
+  const removed = spawnSync(uninstaller, ['/S', `_?=${target}`], { timeout: 300_000 });
+  assert.equal(removed.status, 0);
+  assert.ok(!existsSync(app), 'the app is still there');
+  assert.notEqual(spawnSync(reg, ['query', key]).status, 0, 'the right-click key is still there');
 });

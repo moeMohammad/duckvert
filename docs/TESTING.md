@@ -895,11 +895,11 @@ In addition to the policy tests (6.25) and those marked in other sections.
 | S-05 | Log text and error messages containing HTML are displayed as text |
 | S-06 | Dropping an `.html` file adds it as a file to convert; it is never loaded into the window |
 | S-07 | The print window cannot reach the app's preload, IPC, session cookies or storage |
-| S-08 | With the network blocked at the process level, every route except the LibreOffice download still works; the app makes zero outbound connections during a full run of the integration suite (asserted with a proxy that records attempts) |
+| S-08 | With no network at all, a route of every converter still works. Linux: the conversions run inside a new network namespace (`unshare -rn`), which has only loopback, so any attempt to reach the network fails the job. (Planned as a recording proxy over the whole integration suite; the namespace is stricter and needs no proxy. Only Linux runs it.) |
 | S-09 | The packaged app refuses `ELECTRON_RUN_AS_NODE=1` and `--inspect` |
 | S-10 | A download whose redirect leads to a host outside the allow-list is still accepted only if the hash matches, and no credentials or cookies are sent |
 | S-11 | A private LibreOffice copy that has been modified after install is detected by the self-test or the version check failing; the app offers reinstall |
-| S-12 | Every hostile fixture in section 5 produces a failed job or a safe output within its time limit, with bounded memory |
+| S-12 | Every hostile fixture in section 5 (plus the zip bomb and the XML entity bomb) produces a failed job with an expected code, or a safe output, within 60 s, in real worker processes whose peak memory (VmHWM, Linux) stays under 1.5 GB; the playlist never pulls `/etc/passwd` into an output |
 | S-13 | A symlink in the destination named like the staging folder is not followed (staging creation fails safely) |
 | S-14 | An output folder that is a symlink to a protected location fails with `permission-denied` rather than writing elsewhere |
 | S-15 | Engine binaries are run only from the app's resources folder or the verified LibreOffice location, never from `PATH` for ffmpeg |
@@ -924,7 +924,7 @@ change a budget only with a note explaining why.
 | R-10 | Soak `[slow]`: 30 minutes of repeated mixed batches with random cancels (seeded) | no leaked processes, staging folders, file handles or memory growth beyond 50 MB |
 | R-11 | Stream copy of a 1 GB mkv → mp4 `[slow]` | under 60 s; destination free space needed ≈ output size only |
 | R-12 | 2 GB video encode `[slow]` completes with correct duration | — |
-| R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote | — |
+| R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
 | R-14 | 100 workers started and stopped in sequence leave no zombie processes | — |
 
 ## 12. Platform-specific tests
@@ -940,13 +940,13 @@ Run only on the named OS in the CI matrix.
 | X-WIN-05 | Windows | `soffice.com` is used; its exit code is read correctly |
 | X-WIN-06 | Windows | A file open in another program (locked) fails with a clear message |
 | X-WIN-07 | Windows | Case-insensitive name collision is detected |
-| X-MAC-01 | macOS | `open-file` delivers files at launch and while running |
+| X-MAC-01 | macOS | `open-file` delivers files while running (the event is emitted in the running app); at launch from Finder is a manual check |
 | X-MAC-02 | macOS | Bundled ffmpeg and ffprobe are signed (ad hoc) and run on arm64 |
 | X-MAC-03 | macOS | Names in NFD form (as the file system returns them) match NFC names from the UI |
 | X-MAC-04 | macOS | The workflow bundle is written to `~/Library/Services` and removed |
 | X-MAC-05 | macOS | Closing the last window keeps or quits the app per the documented choice, and jobs are handled accordingly |
 | X-LNX-01 | Linux | Process-group kill removes ffmpeg and `soffice.bin` |
-| X-LNX-02 | Linux | Output is not staged in `/tmp` (asserted by converting with `/tmp` read-only) |
+| X-LNX-02 | Linux | Output is not staged in `/tmp` (asserted by converting with a read-only tmpfs mounted over `/tmp` in a user namespace) |
 | X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed; the Nautilus script, run with a stand-in executable, passes paths with spaces, `*` and `$` through unchanged |
 | X-LNX-04 | Linux | Runs under both X11 and Wayland sessions (launch test under each in CI) |
 | X-LNX-05 | Linux | Names that are not valid UTF-8 are listed and either converted or refused with a reason, never crash |
@@ -970,7 +970,7 @@ app's log instead.
 | K-05 | Fuses have the documented values (read back from the binary) |
 | K-06 | File associations are present in the package metadata for every readable extension, as an alternate handler |
 | K-07 | Installer size is under 200 MB |
-| K-08 | Linux: the rpm and deb install and uninstall cleanly in a container; the AppImage runs without FUSE via extract-and-run |
+| K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine |
 

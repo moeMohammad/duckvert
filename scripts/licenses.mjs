@@ -20,7 +20,9 @@ function packageDir(name, from) {
 }
 
 function licenceText(dir) {
-  const files = readdirSync(dir).filter((f) => LICENCE_FILE.test(f)).sort();
+  const files = readdirSync(dir)
+    .filter((f) => LICENCE_FILE.test(f))
+    .sort();
   return files.map((f) => readFileSync(join(dir, f), 'utf8').trim()).join('\n\n');
 }
 
@@ -33,9 +35,11 @@ export function shippedPackages(root = ROOT, extra = []) {
     const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const key = `${pkg.name}@${pkg.version}`;
     if (out.has(key)) return;
-    const licence = typeof pkg.license === 'string' ? pkg.license : (pkg.license?.type ?? 'UNKNOWN');
+    const licence =
+      typeof pkg.license === 'string' ? pkg.license : (pkg.license?.type ?? 'UNKNOWN');
     out.set(key, { name: pkg.name, version: pkg.version, licence, text: licenceText(dir) });
-    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies })) visit(dep, dir);
+    for (const dep of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies }))
+      visit(dep, dir);
   };
   const top = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
   for (const dep of [...Object.keys(top.dependencies ?? {}), ...extra]) visit(dep, root);
@@ -80,14 +84,17 @@ export function engineEntries(root = ROOT, platformKey = `${process.platform}-${
 }
 
 export function renderLicences(packages, engines, version) {
-  const lines = [
-    `Duckvert ${version}: third-party software`,
-    '',
-    'Engines',
-    '=======',
-  ];
+  const lines = [`Duckvert ${version}: third-party software`, '', 'Engines', '======='];
   const block = (e) => {
-    lines.push('', `${e.name} ${e.version}`, `Licence: ${e.licence}`, '', e.text || '(no licence file in the package)', '', '-'.repeat(72));
+    lines.push(
+      '',
+      `${e.name} ${e.version}`,
+      `Licence: ${e.licence}`,
+      '',
+      e.text || '(no licence file in the package)',
+      '',
+      '-'.repeat(72),
+    );
   };
   for (const e of engines) block(e);
   lines.push('', 'Packages', '========');

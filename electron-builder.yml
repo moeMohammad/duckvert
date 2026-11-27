@@ -298,6 +298,8 @@ linux:
       rank: Alternate
   maintainer: Duckvert
   synopsis: Convert and compress files locally
+rpm:
+  afterRemove: resources/build/rpm-after-remove.sh
 win:
   target:
     - nsis
