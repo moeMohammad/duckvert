@@ -46,6 +46,8 @@ export function inProcessPool(): PoolLike & { pids: number[] } {
 }
 
 export interface RunJobOptions {
+  /** Run jobs in real worker processes (see node-worker.ts) instead of in this process. */
+  pool?: PoolLike;
   settings?: Partial<Settings>;
   engines?: Partial<EnginePaths>;
   libreoffice?: LibreOfficeGate;
@@ -57,7 +59,7 @@ export interface RunJobOptions {
 export interface Harness {
   queue: ReturnType<typeof createQueue>;
   events: JobEvent[];
-  pool: ReturnType<typeof inProcessPool>;
+  pool: PoolLike;
   settings: Settings;
   waitFor(ids: string[]): Promise<Job[]>;
 }
@@ -67,7 +69,7 @@ let counter = 0;
 export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harness {
   const settings: Settings = { ...defaultSettings(), ...options.settings };
   const events: JobEvent[] = [];
-  const pool = inProcessPool();
+  const pool = options.pool ?? inProcessPool();
   const waiters: (() => void)[] = [];
   const queue = createQueue({
     registry: createRegistry(DESCRIPTORS),

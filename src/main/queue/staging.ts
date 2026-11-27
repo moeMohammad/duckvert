@@ -3,8 +3,18 @@
 // crash leaves nothing behind after the next start.
 import { randomBytes } from 'node:crypto';
 import { constants } from 'node:fs';
-import { access, lstat, mkdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { basename, join } from 'node:path';
+import {
+  access,
+  lstat,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
 import { ConvertError } from '../../shared/jobs.ts';
 import { fsError } from './errors.ts';
 
@@ -68,25 +78,47 @@ export function createStaging(options: StagingOptions): Staging {
     async create(jobId, destDir) {
       await checkWritableDir(destDir);
       const dir = join(destDir, `${STAGING_PREFIX}${jobId}`);
+      // Journal first: if the app dies right after mkdir, the next start still knows the folder.
+      live.add(dir);
+      await saveJournal();
       try {
         // Not recursive: an existing entry (or a symlink planted under this name) makes it fail.
         await mkdir(dir);
       } catch (err) {
+        live.delete(dir);
+        await saveJournal();
         throw fsError(err, 'permission-denied', `create a working folder in ${destDir}`);
       }
-      live.add(dir);
-      await saveJournal();
       await options.hide?.(dir).catch(() => {});
       return dir;
     },
     async remove(stagingDir) {
-      await rm(stagingDir, { recursive: true, force: true, maxRetries: 3 }).catch((err) =>
-        options.log?.warn(`could not remove ${stagingDir}`, err),
-      );
-      live.delete(stagingDir);
+      try {
+        await rm(stagingDir, { recursive: true, force: true, maxRetries: 3 });
+        live.delete(stagingDir);
+      } catch (err) {
+        // A folder that became read-only keeps the staging folder itself, but its contents can
+        // still go. The journal keeps the entry so the next start removes the rest.
+        options.log?.warn(`could not remove ${stagingDir}; emptying it instead`, err);
+        try {
+          for (const entry of await readdir(stagingDir)) {
+            await rm(join(stagingDir, entry), { recursive: true, force: true });
+          }
+        } catch {
+          // Nothing more can be done now.
+        }
+      }
       await saveJournal();
     },
     async cleanupLeftovers() {
+      // Temporary journal files from a save that was interrupted.
+      const journalDir = dirname(options.journalFile);
+      const journalName = basename(options.journalFile);
+      for (const name of await readdir(journalDir).catch(() => [] as string[])) {
+        if (name.startsWith(`${journalName}.`) && name.endsWith('.tmp')) {
+          await rm(join(journalDir, name), { force: true }).catch(() => {});
+        }
+      }
       let listed: unknown = [];
       try {
         listed = JSON.parse(await readFile(options.journalFile, 'utf8'));
