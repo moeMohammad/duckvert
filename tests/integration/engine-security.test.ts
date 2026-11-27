@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { chmodSync, existsSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { runSoffice } from '../../src/converters/lib/office-run.ts';
+import type { RunContext } from '../../src/converters/types.ts';
 import { DownloadError, download } from '../../src/main/engines/libreoffice/download.ts';
 import { createInstaller } from '../../src/main/engines/libreoffice/install.ts';
 import { createLocator, probeVersion } from '../../src/main/engines/libreoffice/locate.ts';
 import { createLibreOfficeManager } from '../../src/main/engines/libreoffice/manager.ts';
+import { ensureOfflineProfile } from '../../src/main/engines/libreoffice/profile.ts';
 import { FAKE_SOFFICE_SCRIPT } from '../helpers/fake-libreoffice.ts';
+import { httpFixtureServer } from '../helpers/http-server.ts';
+import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { candidatesNone } from './engine-security.helpers.ts';
 
@@ -120,4 +125,47 @@ test('S-11 a private copy changed after install is detected and a reinstall is o
   assert.ok(status.libreoffice.download);
   manager.requestInstall();
   assert.deepEqual(needed, ['needed']);
+});
+
+test('S-16 LibreOffice with the app profile makes no network request for a document with remote parts', async (t) => {
+  const soffice = testSoffice();
+  if (!soffice) {
+    t.skip(NO_LIBREOFFICE);
+    return;
+  }
+  const server = await httpFixtureServer();
+  t.after(() => server.close());
+  server.file('/style.css', Buffer.from('p { color: red }'));
+  const dir = await tempDir(t);
+  const html = join(dir, 'remote.html');
+  writeFileSync(
+    html,
+    `<html><head><link rel="stylesheet" href="${server.url('/style.css')}"></head><body><p>Hello</p><img src="${server.url('/img.png')}"><iframe src="${server.url('/frame.html')}"></iframe><p style="background:url(${server.url('/bg.png')})">x</p></body></html>`,
+  );
+  const convert = async (profileDir: string, name: string) => {
+    const staging = join(dir, name);
+    mkdirSync(staging);
+    const ctx: RunContext = {
+      signal: new AbortController().signal,
+      progress: () => {},
+      log: () => {},
+      spawned: () => {},
+      engines: { ffmpeg: '', ffprobe: '', soffice, loProfileDir: profileDir },
+      host: { printToPdf: async () => {} },
+    };
+    await runSoffice(ctx, {
+      input: html,
+      stagingDir: staging,
+      filter: 'docx:MS Word 2007 XML',
+      inFilter: 'HTML (StarWriter)',
+      output: join(staging, 'out.docx'),
+    });
+  };
+  const appProfile = join(dir, 'app-profile');
+  await ensureOfflineProfile(appProfile);
+  await convert(appProfile, 'a');
+  assert.deepEqual(server.requests, [], 'the app profile let a request out');
+  // The control: without the settings LibreOffice does fetch, so the server would have seen it.
+  await convert(join(dir, 'fresh-profile'), 'b');
+  assert.ok(server.requests.length > 0, 'control run made no request; the test cannot see one');
 });

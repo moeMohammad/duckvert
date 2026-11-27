@@ -11,6 +11,7 @@ import { IpcRefusal } from '../../ipc.ts';
 import type { PinnedDownload } from '../lock.ts';
 import type { InstallError } from './install.ts';
 import type { Locator } from './locate.ts';
+import { ensureOfflineProfile } from './profile.ts';
 
 export interface ManagerDeps {
   locator: Locator;
@@ -64,7 +65,9 @@ export function createLibreOfficeManager(d: ManagerDeps) {
     status,
     async available() {
       const found = await d.locator.locate();
-      return found ? { soffice: found.path, profileDir: d.profileDir } : null;
+      if (!found) return null;
+      await ensureOfflineProfile(d.profileDir);
+      return { soffice: found.path, profileDir: d.profileDir };
     },
     requestInstall() {
       d.emit({ type: 'needed', download: downloadInfo() });

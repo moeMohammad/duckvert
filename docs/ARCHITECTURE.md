@@ -124,7 +124,7 @@ Main owns a small engine manager:
    platform, verifies it against a SHA-256 shipped with the app, unpacks it into the app's
    data folder without admin rights, runs a self-test, and releases the waiting jobs.
 3. **Run** — always with a private profile folder, so the app's LibreOffice never collides
-   with one the user has open.
+   with one the user has open, and with its network access sent to a dead end (section 7).
 
 The download is the app's only network use. (The engine dialog can also open LibreOffice's
 own download page in the user's browser, a fixed address; the app itself fetches nothing.) Version, URL, size and hash per platform live
@@ -164,6 +164,9 @@ The app handles untrusted files with powerful native tools, so:
   main starts itself (LibreOffice detection, `msiexec`, `reg.exe`), goes through the one
   module `converters/lib/spawn.ts`.
 - ffmpeg is restricted to local-file protocols, so a crafted playlist cannot make it fetch URLs.
+- LibreOffice fetches remote stylesheets, images and frames while opening a document (seen
+  with 26.8 on an HTML file). Its profile points its internet settings at a closed loopback
+  port, re-applied before every use, so those fetches fail without leaving the machine.
 - Untrusted HTML renders in a locked-down window (section 5).
 - Electron fuses disable running the app as plain Node and loading code from outside the app archive.
 - The LibreOffice download is pinned by hash.

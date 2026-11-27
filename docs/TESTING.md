@@ -406,6 +406,7 @@ With `fakeEngine`.
 | U-LO-22 | Filter strings for each target, including PDF/A, page range and image quality options, and the input filters for PDF and HTML |
 | U-LO-23 | Exit code 0 with no output file → `engine-failed` |
 | U-LO-24 | The profile path is turned into a valid `file://` URL on Windows (drive letter, backslashes) and with spaces and non-ASCII characters |
+| U-LO-25 | The profile's internet settings point at a closed loopback port (manual proxy for HTTP, HTTPS and FTP, no exceptions); existing settings are kept, a changed proxy is put back, and re-applying changes nothing |
 
 ### 6.15 `ar` reader, ICO writer, bridges
 
@@ -881,6 +882,7 @@ In addition to the policy tests (6.25) and those marked in other sections.
 | S-13 | A symlink in the destination named like the staging folder is not followed (staging creation fails safely) |
 | S-14 | An output folder that is a symlink to a protected location fails with `permission-denied` rather than writing elsewhere |
 | S-15 | Engine binaries are run only from the app's resources folder or the verified LibreOffice location, never from `PATH` for ffmpeg |
+| S-16 | LibreOffice makes no network request: an HTML file with a remote stylesheet, image, background and frame, converted to docx with the app's profile, sends nothing to a local server standing in for the remote host (the same file with a fresh profile does, which proves the test can see a request) |
 
 ## 11. Performance and robustness tests
 

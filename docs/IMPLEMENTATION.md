@@ -698,6 +698,13 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 
 - The private profile (`-env:UserInstallation`) is mandatory: without it, a LibreOffice the
   user has open swallows the request and nothing is written.
+- The profile is kept offline by `src/main/engines/libreoffice/profile.ts`. Before every job
+  the manager merges these items into `<profile>/user/registrymodifications.xcu` (path
+  `/org.openoffice.Inet/Settings`, `oor:op="fuse"`): `ooInetProxyType` 1 (manual),
+  `ooInetHTTPProxyName`, `ooInetHTTPSProxyName` and `ooInetFTPProxyName` `127.0.0.1`, their
+  ports 9, `ooInetNoProxy` empty. Without this, LibreOffice 26.8 fetched an HTML file's remote
+  stylesheet and background image during HTML → DOCX (S-16). Paths to other machines inside a
+  document (`\\server\share` on Windows) are not covered by the proxy; see `unfinished.md`.
 - `--convert-to` values: `pdf`, `docx`, `odt`, `rtf`, `txt:Text`, `xlsx`, `ods`, `csv`,
   `pptx`, `odp`. PDF options go in the filter string, for example
   `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.

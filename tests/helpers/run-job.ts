@@ -8,6 +8,7 @@ import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
 import { killTree } from '../../src/converters/lib/spawn.ts';
 import { RUNNERS } from '../../src/converters/runners.ts';
 import type { EnginePaths, RunMessage, WorkerResult } from '../../src/converters/types.ts';
+import { ensureOfflineProfile } from '../../src/main/engines/libreoffice/profile.ts';
 import { commitOutputs } from '../../src/main/queue/commit.ts';
 import { createQueue, type LibreOfficeGate, type PoolLike } from '../../src/main/queue/queue.ts';
 import { createStaging } from '../../src/main/queue/staging.ts';
@@ -89,9 +90,10 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
     libreoffice: options.libreoffice ?? {
       available: async () => {
         const soffice = testSoffice();
-        return soffice
-          ? { soffice, profileDir: join(tmpdir(), `duckvert-test-lo-profile-${process.pid}`) }
-          : null;
+        if (!soffice) return null;
+        const profileDir = join(tmpdir(), `duckvert-test-lo-profile-${process.pid}`);
+        await ensureOfflineProfile(profileDir);
+        return { soffice, profileDir };
       },
       requestInstall: () => {},
     },

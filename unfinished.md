@@ -28,6 +28,14 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   package) have never run. ROADMAP M3 asks for "a clean VM of each OS"; only Fedora 45 was
   used, with the real 26.8.3.1 download (53 s, then a real conversion). Ubuntu is unverified.
 
+## Known limits
+
+- **LibreOffice and network paths on Windows.** The app's LibreOffice profile blocks HTTP,
+  HTTPS and FTP fetches (S-16 checks it on Linux). A document that links an image by a
+  Windows network path (`\\server\share\a.png`) could still make LibreOffice open that
+  path over SMB; the proxy settings do not cover it and no LibreOffice setting was found that
+  does. Not tested on Windows.
+
 ## Machine note
 
 - This machine's system LibreOffice is only `libreoffice-core` (no Writer, Calc or Impress),
