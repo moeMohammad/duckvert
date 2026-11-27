@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { EngineDialog } from './components/engine-dialog.tsx';
 import { Icon, type IconName } from './components/icons.tsx';
 import { announcements } from './lib/announce.ts';
 import { UI } from './lib/messages.ts';
@@ -60,6 +61,7 @@ export function App() {
         {screen === 'pdf' && <NotYet what="PDF tools" />}
         {screen === 'settings' && <SettingsScreen />}
       </main>
+      <EngineDialog />
       <div className="visually-hidden" aria-live="polite" role="status">
         <span key={announcement.n}>{announcement.text}</span>
       </div>

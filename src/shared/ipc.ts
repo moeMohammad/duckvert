@@ -1,5 +1,6 @@
 // The single list of IPC channels. Preload and main are both typed from these maps, so a
 // channel cannot exist on one side only.
+import type { EngineEvent, EngineStatus } from './engines.ts';
 import type { FileInfo } from './files.ts';
 import type { Category } from './formats.ts';
 import type { ErrorCode, Job, JobEvent, JobSpec } from './jobs.ts';
@@ -29,11 +30,22 @@ export interface IpcInvokeMap {
   'settings:set': { request: Partial<Settings>; response: Settings };
   'shell:showInFolder': { request: { path: string }; response: undefined };
   'shell:openPath': { request: { path: string }; response: undefined };
+  'engines:status': { request: undefined; response: EngineStatus };
+  'engines:libreoffice:install': { request: undefined; response: undefined };
+  'engines:libreoffice:cancelInstall': { request: undefined; response: undefined };
+  'engines:libreoffice:decline': { request: undefined; response: undefined };
+  'engines:libreoffice:remove': { request: undefined; response: EngineStatus };
+  'engines:libreoffice:setPath': { request: { path: string | null }; response: EngineStatus };
+  /** Pick soffice with a file dialog, then as setPath; null when the dialog is cancelled. */
+  'engines:libreoffice:choose': { request: undefined; response: EngineStatus | null };
+  /** Open LibreOffice's own download page (a fixed address) in the browser. */
+  'engines:libreoffice:openDownloadPage': { request: undefined; response: undefined };
 }
 
 export interface IpcEventMap {
   'jobs:event': JobEvent;
   'settings:changed': Settings;
+  'engines:event': EngineEvent;
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;
@@ -55,10 +67,19 @@ const invokeChannels: Record<InvokeChannel, true> = {
   'settings:set': true,
   'shell:showInFolder': true,
   'shell:openPath': true,
+  'engines:status': true,
+  'engines:libreoffice:install': true,
+  'engines:libreoffice:cancelInstall': true,
+  'engines:libreoffice:decline': true,
+  'engines:libreoffice:remove': true,
+  'engines:libreoffice:setPath': true,
+  'engines:libreoffice:choose': true,
+  'engines:libreoffice:openDownloadPage': true,
 };
 const eventChannels: Record<EventChannel, true> = {
   'jobs:event': true,
   'settings:changed': true,
+  'engines:event': true,
 };
 
 export const INVOKE_CHANNELS = Object.keys(invokeChannels) as InvokeChannel[];

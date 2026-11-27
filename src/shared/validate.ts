@@ -210,6 +210,14 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'settings:set': settingsPatch as Guard<IpcRequest<'settings:set'>>,
   'shell:showInFolder': object({ path: absolutePath }),
   'shell:openPath': object({ path: absolutePath }),
+  'engines:status': noPayload,
+  'engines:libreoffice:install': noPayload,
+  'engines:libreoffice:cancelInstall': noPayload,
+  'engines:libreoffice:decline': noPayload,
+  'engines:libreoffice:remove': noPayload,
+  'engines:libreoffice:setPath': object({ path: nullable(absolutePath) }),
+  'engines:libreoffice:choose': noPayload,
+  'engines:libreoffice:openDownloadPage': noPayload,
 };
 
 export function validateRequest<C extends InvokeChannel>(

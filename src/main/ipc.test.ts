@@ -5,7 +5,7 @@ import { INVOKE_CHANNELS, type InvokeChannel } from '../shared/ipc.ts';
 import { ConvertError } from '../shared/jobs.ts';
 import { defaultSettings } from '../shared/settings.ts';
 import { createHandlers, type HandlerDeps } from './handlers.ts';
-import { createDispatcher, type Handlers, registerIpc } from './ipc.ts';
+import { createDispatcher, type Handlers, IpcRefusal, registerIpc } from './ipc.ts';
 
 const quietLog = { warn: () => {}, error: () => {} };
 
@@ -28,7 +28,34 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       get: () => defaultSettings(),
       set: async () => ({ ok: true, value: defaultSettings() }),
     },
-    shell: { showInFolder: () => {}, openPath: async () => '' },
+    shell: {
+      showInFolder: () => {},
+      openPath: async () => '',
+      openLibreOfficeDownloadPage: async () => {},
+    },
+    engines: {
+      status: async () => ({
+        ffmpeg: { path: '', version: null },
+        libreoffice: {
+          state: 'missing',
+          path: null,
+          version: null,
+          source: null,
+          privateInstalled: false,
+          download: null,
+        },
+      }),
+      install: () => {},
+      cancelInstall: () => {},
+      decline: () => {},
+      remove: async () => {
+        throw new Error('unused');
+      },
+      setPath: async () => {
+        throw new IpcRefusal('not-found', 'That file does not exist.');
+      },
+      pickProgram: async () => null,
+    },
     broadcast: () => {},
     ...overrides,
   };
@@ -118,6 +145,7 @@ test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs'
           opened.push(p);
           return '';
         },
+        openLibreOfficeDownloadPage: async () => {},
       },
     }),
   );

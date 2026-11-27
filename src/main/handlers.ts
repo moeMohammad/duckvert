@@ -1,6 +1,7 @@
 // Maps each IPC channel to the service that answers it. Services are passed in, so tests can
 // build the full handler table without Electron.
 import { resolve } from 'node:path';
+import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
 import type { InspectResult, IpcEventMap } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
@@ -18,7 +19,20 @@ export interface HandlerDeps {
     get(): Settings;
     set(patch: unknown): Promise<{ ok: true; value: Settings } | { ok: false; error: string }>;
   };
-  shell: { showInFolder(path: string): void; openPath(path: string): Promise<string> };
+  shell: {
+    showInFolder(path: string): void;
+    openPath(path: string): Promise<string>;
+    openLibreOfficeDownloadPage(): Promise<void>;
+  };
+  engines: {
+    status(): Promise<EngineStatus>;
+    install(): void;
+    cancelInstall(): void;
+    decline(): void;
+    remove(): Promise<EngineStatus>;
+    setPath(path: string | null): Promise<EngineStatus>;
+    pickProgram(): Promise<string | null>;
+  };
   broadcast<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void;
 }
 
@@ -76,6 +90,29 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       requireKnown(path);
       const error = await deps.shell.openPath(path);
       if (error) throw new IpcRefusal('open-failed', error);
+      return undefined;
+    },
+    'engines:status': () => deps.engines.status(),
+    'engines:libreoffice:install': () => {
+      deps.engines.install();
+      return undefined;
+    },
+    'engines:libreoffice:cancelInstall': () => {
+      deps.engines.cancelInstall();
+      return undefined;
+    },
+    'engines:libreoffice:decline': () => {
+      deps.engines.decline();
+      return undefined;
+    },
+    'engines:libreoffice:remove': () => deps.engines.remove(),
+    'engines:libreoffice:setPath': ({ path }) => deps.engines.setPath(path),
+    'engines:libreoffice:choose': async () => {
+      const path = await deps.engines.pickProgram();
+      return path === null ? null : deps.engines.setPath(path);
+    },
+    'engines:libreoffice:openDownloadPage': async () => {
+      await deps.shell.openLibreOfficeDownloadPage();
       return undefined;
     },
   };

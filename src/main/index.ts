@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { availableParallelism } from 'node:os';
-import { join } from 'node:path';
+import { availableParallelism, homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
 import {
   app,
   BrowserWindow,
@@ -21,7 +22,12 @@ import { FORMATS } from '../shared/formats.ts';
 import type { IpcEventMap } from '../shared/ipc.ts';
 import type { Lane } from '../shared/jobs.ts';
 import type { Settings } from '../shared/settings.ts';
-import { ffmpegLocation } from './engines/ffmpeg.ts';
+import { ffmpegLocation, ffmpegVersion } from './engines/ffmpeg.ts';
+import { createInstaller } from './engines/libreoffice/install.ts';
+import { createLocator, probeVersion as probeLibreOffice } from './engines/libreoffice/locate.ts';
+import { createLibreOfficeManager } from './engines/libreoffice/manager.ts';
+import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
+import { parseLibreOfficeLock } from './engines/lock.ts';
 import { createHandlers } from './handlers.ts';
 import { inspectPaths } from './inspect.ts';
 import { createDispatcher, registerIpc } from './ipc.ts';
@@ -49,6 +55,8 @@ log.info(`Duckvert ${app.getVersion()} starting`, {
 });
 
 let mainWindow: BrowserWindow | null = null;
+// The one external page the app opens: LibreOffice's own download page, for a manual install.
+const LIBREOFFICE_DOWNLOAD_PAGE = 'https://www.libreoffice.org/download/download-libreoffice/';
 let quitting = false;
 
 app.on('web-contents-created', (_event, contents) => {
@@ -131,13 +139,82 @@ async function start(): Promise<void> {
     arch: process.arch,
   });
   const pool = createWorkerPool({ fork: forkWorker, killTree: (pid) => killTree(pid), log });
+
+  // LibreOffice: pinned download, locator, installer and manager.
+  const lockPath = hooks.lockFile ?? join(app.getAppPath(), 'engines.lock.json');
+  const platformKey = `${process.platform}-${process.arch}`;
+  let pinned = null;
+  try {
+    const parsed = parseLibreOfficeLock(
+      JSON.parse(readFileSync(lockPath, 'utf8')),
+      platformKey,
+      hooks.lockFile !== null,
+    );
+    if (parsed.ok) pinned = parsed.value;
+    else log.warn(`LibreOffice download unavailable: ${parsed.error}`);
+  } catch (err) {
+    log.warn('could not read engines.lock.json', err);
+  }
+  const listDir = (dir: string) => {
+    try {
+      return readdirSync(dir);
+    } catch {
+      return [];
+    }
+  };
+  const winRegistry = process.platform === 'win32' ? await registryInstallPath() : null;
+  const locator = createLocator({
+    platform: process.platform,
+    env: process.env,
+    home: homedir(),
+    listDir,
+    registryInstallPath: winRegistry,
+    customPath: () => settings.get().libreoffice.customPath,
+    privateRoot: join(userData, 'engines', 'libreoffice'),
+    exists: (p) => listDir(dirname(p)).includes(basename(p)),
+    testHook: hooks.libreoffice,
+  });
+  const installer = pinned
+    ? createInstaller({ pinned, userData, platform: process.platform })
+    : null;
+  // The queue is created below; the manager reaches it through this holder.
+  const queueRef: { current: ReturnType<typeof createQueue> | null } = { current: null };
+  const libreoffice = createLibreOfficeManager({
+    locator,
+    installer,
+    pinned,
+    profileDir: join(userData, 'lo-profile'),
+    emit: (event) => send('engines:event', event),
+    ffmpeg: { path: ffmpeg.ffmpeg, version: () => ffmpegVersion(ffmpeg.ffmpeg) },
+    settings: {
+      customPath: () => settings.get().libreoffice.customPath,
+      setCustomPath: async (path) => {
+        await settings.set({ libreoffice: { ...settings.get().libreoffice, customPath: path } });
+      },
+    },
+    probe: probeLibreOffice,
+    onInstalled: () => queueRef.current?.engineInstalled(),
+    onDeclined: () => queueRef.current?.engineDeclined(),
+    officeBusy: () =>
+      queueRef.current?.list().some((j) => j.lane === 'office' && j.status === 'running') ?? false,
+    log,
+  });
+
   const queue = createQueue({
     registry: createRegistry(DESCRIPTORS),
     pool,
     staging,
     commit: commitOutputs,
     settings: () => settings.get(),
-    engines: () => ({ ffmpeg: ffmpeg.ffmpeg, ffprobe: ffmpeg.ffprobe }),
+    engines: () => ({
+      ffmpeg: ffmpeg.ffmpeg,
+      ffprobe: ffmpeg.ffprobe,
+      officeTimeoutMs: settings.get().libreoffice.timeoutSeconds * 1000,
+    }),
+    libreoffice: {
+      available: () => libreoffice.available(),
+      requestInstall: () => libreoffice.requestInstall(),
+    },
     emit: (event) => send('jobs:event', event),
     cores: availableParallelism(),
     platform: process.platform,
@@ -158,6 +235,7 @@ async function start(): Promise<void> {
     },
     onProgressBar: (value) => mainWindow?.setProgressBar(value ?? -1),
   });
+  queueRef.current = queue;
 
   const handlers = createHandlers({
     queue,
@@ -176,7 +254,26 @@ async function start(): Promise<void> {
       },
     },
     settings,
-    shell: { showInFolder: (p) => shell.showItemInFolder(p), openPath: (p) => shell.openPath(p) },
+    shell: {
+      showInFolder: (p) => shell.showItemInFolder(p),
+      openPath: (p) => shell.openPath(p),
+      openLibreOfficeDownloadPage: () => shell.openExternal(LIBREOFFICE_DOWNLOAD_PAGE),
+    },
+    engines: {
+      status: () => libreoffice.status(),
+      install: () => libreoffice.install(),
+      cancelInstall: () => libreoffice.cancelInstall(),
+      decline: () => libreoffice.decline(),
+      remove: () => libreoffice.remove(),
+      setPath: (p) => libreoffice.setPath(p),
+      async pickProgram() {
+        const r = await showOpen({
+          properties: ['openFile', 'treatPackageAsDirectory'],
+          title: 'Choose the LibreOffice program (soffice)',
+        });
+        return r.canceled ? null : (r.filePaths[0] ?? null);
+      },
+    },
     broadcast: send,
   });
   registerIpc(ipcMain, createDispatcher(handlers, log), isTrustedSender);

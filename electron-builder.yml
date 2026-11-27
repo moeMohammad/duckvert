@@ -8,6 +8,7 @@ directories:
 files:
   - out/**
   - package.json
+  - engines.lock.json
   - "!**/*.map"
   - "!**/*.test.*"
   - "!node_modules/**/{test,tests,__tests__,docs,example,examples}/**"

@@ -1,10 +1,89 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
+import type { EngineStatus } from '../../../shared/engines.ts';
 import type { Settings } from '../../../shared/settings.ts';
 import { api } from '../lib/api.ts';
+import { UI } from '../lib/messages.ts';
 import { useStore } from '../lib/use-store.ts';
-import { settings } from '../stores/index.ts';
+import { engines, settings } from '../stores/index.ts';
 
 const select = (s: Settings) => s;
+const selectEngines = (s: ReturnType<typeof engines.get>) => s;
+
+function EnginesSection() {
+  const state = useStore(engines, selectEngines);
+  const [error, setError] = useState<string | null>(null);
+  const lo = state.status?.libreoffice;
+  const update = (status: EngineStatus | null) => {
+    if (status) engines.set((s) => ({ ...s, status }));
+  };
+  const act = async (fn: () => Promise<EngineStatus | null>) => {
+    setError(null);
+    try {
+      update(await fn());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    }
+  };
+  return (
+    <section aria-labelledby="set-engines">
+      <h2 id="set-engines">{UI.engines.settingsTitle}</h2>
+      <dl className="engine-list">
+        <dt>{UI.engines.ffmpeg}</dt>
+        <dd>{state.status?.ffmpeg.version ?? '—'}</dd>
+        <dt>{UI.engines.libreoffice}</dt>
+        <dd>
+          {lo?.state === 'found' ? (
+            <>
+              {lo.version} — {lo.source ? UI.engines.sources[lo.source] : ''}
+              <br />
+              <span className="muted" title={lo.path ?? ''}>
+                {lo.path}
+              </span>
+            </>
+          ) : lo?.state === 'installing' ? (
+            UI.engines.phases.download
+          ) : (
+            UI.engines.notFound
+          )}
+        </dd>
+      </dl>
+      <div className="actions">
+        {lo?.state !== 'found' && lo?.download && (
+          <button
+            type="button"
+            onClick={() => {
+              engines.set((s) => ({ ...s, dialog: 'installing', progress: null }));
+              void api.enginesLibreofficeInstall();
+            }}
+          >
+            {UI.engines.install}
+          </button>
+        )}
+        {lo?.privateInstalled && (
+          <button type="button" onClick={() => void act(() => api.enginesLibreofficeRemove())}>
+            {UI.engines.remove}
+          </button>
+        )}
+        <button type="button" onClick={() => void act(() => api.enginesLibreofficeChoose())}>
+          {UI.engines.chooseExisting}
+        </button>
+        {lo?.source === 'custom' && (
+          <button
+            type="button"
+            onClick={() => void act(() => api.enginesLibreofficeSetPath({ path: null }))}
+          >
+            {UI.engines.useAutomatic}
+          </button>
+        )}
+      </div>
+      {error && (
+        <p className="field-error" role="alert">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
 
 function save(patch: Partial<Settings>) {
   void api.settingsSet(patch).then((s) => settings.set(s));
@@ -121,6 +200,7 @@ export function SettingsScreen() {
           </select>
         </div>
       </section>
+      <EnginesSection />
     </div>
   );
 }

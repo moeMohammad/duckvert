@@ -432,3 +432,23 @@ textarea.log {
   width: 100%;
   resize: vertical;
 }
+
+.engine-list {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: var(--size-1) var(--size-3);
+  margin: 0;
+
+  & dt {
+    font-weight: 600;
+  }
+
+  & dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.modal progress {
+  width: 100%;
+}
