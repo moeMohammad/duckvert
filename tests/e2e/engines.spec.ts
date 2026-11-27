@@ -20,7 +20,8 @@ async function start(opts: { badHash?: boolean; stall?: boolean } = {}) {
   pkg = makeFakeLibreOffice(join(dir, 'pkg-work'));
   server = await httpFixtureServer();
   server.file(`/${pkg.fileName}`, pkg.archive);
-  if (opts.stall) server.set({ stallAfter: 1000 });
+  // Half the archive: the fake package is only about 1 KB, so a fixed byte count may never stall.
+  if (opts.stall) server.set({ stallAfter: Math.floor(pkg.archive.length / 2) });
   lockFile = join(dir, 'lock.json');
   writeFileSync(
     lockFile,
