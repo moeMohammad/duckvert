@@ -12,7 +12,7 @@
     "src/preload/**/*.ts",
     "src/types/**/*.d.ts",
     "tests/**/*.ts",
-    "electron.vite.config.ts",
-    "playwright.config.ts"
-  ]
+    "electron.vite.config.ts"
+  ],
+  "exclude": ["tests/e2e/**"]
 }

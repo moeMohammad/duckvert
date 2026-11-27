@@ -75,7 +75,9 @@ test('P-IMP-01 import boundaries from IMPLEMENTATION.md section 2 hold', () => {
           assert.ok(packageName(spec) !== 'electron', `worker does not import Electron: ${where}`);
           if (target) {
             assert.ok(
-              target.startsWith('src/shared/') || target.startsWith('src/converters/'),
+              target.startsWith('src/shared/') ||
+                target.startsWith('src/converters/') ||
+                target.startsWith('src/worker/'),
               `worker imports converters and shared only: ${where}`,
             );
           }

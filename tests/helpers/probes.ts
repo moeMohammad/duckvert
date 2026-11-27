@@ -16,8 +16,25 @@ export interface ImageProbe {
   density: number | undefined;
 }
 
+/** sharp reads most formats; BMP and ICO are decoded to PNG by the bundled ffmpeg first. */
+export async function readableImage(file: string | Buffer): Promise<string | Buffer> {
+  if (typeof file !== 'string' || !/\.(bmp|ico)$/i.test(file)) return file;
+  const r = spawnSync(
+    FFMPEG.ffmpeg,
+    ['-v', 'error', '-i', file, '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', 'pipe:1'],
+    {
+      maxBuffer: 256 * 1024 * 1024,
+    },
+  );
+  if (r.status !== 0) throw new Error(`ffmpeg could not decode ${file}: ${r.stderr}`);
+  return r.stdout;
+}
+
 export async function probeImage(file: string): Promise<ImageProbe> {
-  const m = await sharp(file, { animated: true, limitInputPixels: false }).metadata();
+  const m = await sharp(await readableImage(file), {
+    animated: true,
+    limitInputPixels: false,
+  }).metadata();
   return {
     format: m.format,
     width: m.width ?? 0,
@@ -117,8 +134,12 @@ export function probeMedia(file: string): MediaProbe {
 /** Mean absolute difference per channel (0–255) between two images of equal size. */
 export async function pixelDiff(a: string | Buffer, b: string | Buffer): Promise<number> {
   const [ra, rb] = await Promise.all(
-    [a, b].map((x) =>
-      sharp(x).removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }),
+    [a, b].map(async (x) =>
+      sharp(await readableImage(x))
+        .removeAlpha()
+        .toColourspace('srgb')
+        .raw()
+        .toBuffer({ resolveWithObject: true }),
     ),
   );
   if (!ra || !rb) throw new Error('decode failed');
