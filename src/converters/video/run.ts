@@ -2,6 +2,7 @@
 import { rm } from 'node:fs/promises';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { AUDIO_WRITE } from '../../shared/media-options.ts';
+import { levelOf, VIDEO_LEVELS } from '../lib/compress-levels.ts';
 import {
   type BitrateMode,
   buildVideoArgs,
@@ -25,24 +26,22 @@ import {
   targetBytes,
 } from '../lib/media-run.ts';
 import { isHdr, type MediaInfo, probe } from '../lib/probe.ts';
-import { correctedKbps, pickHeight, videoBudget } from '../lib/size-target.ts';
+import { encodeToSize, pickHeight, videoBudget } from '../lib/size-target.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
-
-const COMPRESS_QUALITY = { light: 'high', balanced: 'balanced', strong: 'small' } as const;
 
 export function videoOptions(req: RunRequest, to: string, info: MediaInfo): VideoOptions {
   const o = req.options;
   const c = CONTAINERS[to];
   if (!c) throw new ConvertError('unsupported-route', `Cannot write ${to}.`);
   if (req.op === 'compress') {
-    const level = str(o.level, 'balanced') as keyof typeof COMPRESS_QUALITY;
+    const level = VIDEO_LEVELS[levelOf(o.level)];
     const source = info.video?.codec as VideoCodec | undefined;
     const codec = source && c.codecs.includes(source) ? source : c.defaultCodec;
     return {
       codec,
-      quality: COMPRESS_QUALITY[level] ?? 'balanced',
+      quality: level.quality,
       crf: 0,
-      resolution: level === 'strong' ? '720' : 'keep',
+      resolution: level.resolution,
       fps: 'keep',
       speed: 'balanced',
       audioKbps: c.audioKbps,
@@ -115,16 +114,18 @@ async function sizedVideo(
     o.codec,
   );
   const sized: VideoOptions = { ...o, audioKbps: budget.audioKbps || o.audioKbps };
-  const mode = { videoKbps: budget.videoKbps, ...(height < v.displayHeight ? { height } : {}) };
-  const warnings = await encodeAtBitrate(req, ctx, info, to, sized, out, mode);
-  const size = await sizeOf(out);
-  if (size <= maxBytes) return warnings;
-  // One correction, never a third encode.
-  const corrected = { ...mode, videoKbps: correctedKbps(mode.videoKbps, maxBytes, size) };
-  await rm(out, { force: true });
-  const again = await encodeAtBitrate(req, ctx, info, to, sized, out, corrected);
-  const size2 = await sizeOf(out);
-  return size2 <= maxBytes ? again : [...again, missedWarning(maxBytes, size2)];
+  const scaled = height < v.displayHeight ? { height } : {};
+  let warnings: Warning[] = [];
+  const r = await encodeToSize(
+    async (videoKbps) => {
+      await rm(out, { force: true });
+      warnings = await encodeAtBitrate(req, ctx, info, to, sized, out, { videoKbps, ...scaled });
+      return sizeOf(out);
+    },
+    budget.videoKbps,
+    maxBytes,
+  );
+  return r.fits ? warnings : [...warnings, missedWarning(maxBytes, r.bytes)];
 }
 
 async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {

@@ -226,6 +226,22 @@ export function correctedKbps(kbps: number, maxBytes: number, actualBytes: numbe
   return ((kbps * maxBytes) / actualBytes) * CONTAINER_OVERHEAD;
 }
 
+/**
+ * Encode at a bitrate; if the file is over the limit, encode once more at the corrected
+ * bitrate. Never a third encode: the second result stands, fitting or not.
+ */
+export async function encodeToSize(
+  encodeAt: (kbps: number) => Promise<number>,
+  kbps: number,
+  maxBytes: number,
+): Promise<{ bytes: number; kbps: number; passes: 1 | 2; fits: boolean }> {
+  const first = await encodeAt(kbps);
+  if (first <= maxBytes) return { bytes: first, kbps, passes: 1, fits: true };
+  const second = correctedKbps(kbps, maxBytes, first);
+  const bytes = await encodeAt(second);
+  return { bytes, kbps: second, passes: 2, fits: bytes <= maxBytes };
+}
+
 /** Bitrate for an audio-only size limit, snapped down to the codec's ladder, with a floor. */
 export function audioKbpsFor(
   maxBytes: number,

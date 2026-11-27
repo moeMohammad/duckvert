@@ -1,14 +1,8 @@
 import { compressFields } from '../../shared/option-presets.ts';
+import type { Level } from '../lib/compress-levels.ts';
 import type { ConverterDescriptor } from '../types.ts';
 
-/** CONVERSIONS.md section 4. */
-export const PDF_LEVELS = {
-  light: { dpi: 150, quality: 80 },
-  balanced: { dpi: 120, quality: 65 },
-  strong: { dpi: 96, quality: 50 },
-} as const;
-
-export type PdfLevel = keyof typeof PDF_LEVELS;
+export type PdfLevel = Level;
 
 export const pdfCompressDescriptor: ConverterDescriptor = {
   id: 'pdf-compress',

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import type { OptionValue } from '../../shared/options.ts';
 import type { RunContext, RunRequest, RunResult } from '../types.ts';
+import { AUDIO_KBPS, FLAC_LEVEL } from './compress-levels.ts';
 import { runEngine } from './engine.ts';
 import { ffmpegInputFor, nullDevice } from './ffmpeg-args.ts';
 import { AUDIO_TARGETS, type AudioOptions, buildAudioArgs } from './ffmpeg-plan.ts';
@@ -104,7 +105,7 @@ export function missedWarning(maxBytes: number, actual: number): Warning {
   };
 }
 
-const COMPRESS_KBPS: Record<string, number> = { light: 192, balanced: 128, strong: 96 };
+const COMPRESS_KBPS: Record<string, number> = AUDIO_KBPS;
 
 /** Audio and video → audio. */
 export async function runAudioJob(
@@ -127,7 +128,7 @@ export async function runAudioJob(
     sampleRate: str(o.sampleRate, 'keep') as AudioOptions['sampleRate'],
     channels: str(o.channels, 'keep') as AudioOptions['channels'],
     bitDepth: str(o.bitDepth, '16') === '24' ? 24 : 16,
-    ...(compress ? { level: 8, copy: false } : {}),
+    ...(compress ? { level: FLAC_LEVEL, copy: false } : {}),
   };
   const inputBytes = await sizeOf(first.path);
   const maxBytes = target.lossy ? targetBytes(req, inputBytes) : null;

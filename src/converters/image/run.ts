@@ -5,6 +5,7 @@ import sharp, { type Metadata, type Sharp } from 'sharp';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import type { OptionValue } from '../../shared/options.ts';
 import { decodeToPng, encodeBmp } from '../lib/bridge.ts';
+import { IMAGE_QUALITY, levelOf, PNG_LEVELS } from '../lib/compress-levels.ts';
 import { largestEntry, parseIcoSizes, readIcoDirectory, writeIco } from '../lib/ico.ts';
 import { fitLadder, fitLossy, formatBytes, percentTarget } from '../lib/size-target.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
@@ -25,11 +26,7 @@ const EXT: Record<string, string> = {
   ico: 'ico',
 };
 
-const COMPRESS_QUALITY: Record<string, Record<string, number>> = {
-  jpg: { light: 85, balanced: 75, strong: 60 },
-  webp: { light: 85, balanced: 75, strong: 60 },
-  avif: { light: 60, balanced: 50, strong: 40 },
-};
+const COMPRESS_QUALITY: Record<string, Record<string, number>> = IMAGE_QUALITY;
 
 interface Source {
   input: string | Buffer;
@@ -267,7 +264,8 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
     );
   }
 
-  const level = str(o.level, 'balanced');
+  const level = levelOf(o.level);
+  const png = PNG_LEVELS[level];
   const plan: Plan = {
     to,
     keepAnimation,
@@ -275,8 +273,8 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
       ? (COMPRESS_QUALITY[to]?.[level] ?? 75)
       : num(o.quality, to === 'avif' ? 55 : 82),
     lossless: !compress && bool(o.lossless, false),
-    palette: compress ? to === 'png' && level !== 'light' : bool(o.palette, false),
-    colours: compress && level === 'strong' ? 64 : 256,
+    palette: compress ? to === 'png' && png.palette : bool(o.palette, false),
+    colours: compress && to === 'png' ? png.colours : 256,
     background: str(o.background, '#ffffff'),
     strip: bool(o.stripMetadata, compress),
     density,

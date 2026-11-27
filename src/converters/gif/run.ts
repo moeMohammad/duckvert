@@ -1,6 +1,7 @@
 // Video → GIF (palette in one filter graph), GIF → video, and compressing GIFs.
 import { rename, rm } from 'node:fs/promises';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
+import { GIF_LEVELS } from '../lib/compress-levels.ts';
 import {
   buildGifArgs,
   buildVideoArgs,
@@ -21,11 +22,7 @@ import {
 import { type MediaInfo, probe } from '../lib/probe.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
 
-const COMPRESS: Record<string, { fps: number | null; scale: number }> = {
-  light: { fps: null, scale: 1 },
-  balanced: { fps: 15, scale: 0.8 },
-  strong: { fps: 10, scale: 0.6 },
-};
+const COMPRESS: Record<string, { fps: number | null; scale: number }> = GIF_LEVELS;
 
 /** Size ladder for GIFs: frame rate to 15, then 10, then width down 20% at a time. */
 export function gifLadder(start: GifOptions): GifOptions[] {
