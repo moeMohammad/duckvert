@@ -7,6 +7,8 @@ import { validateOptions } from '../shared/options.ts';
 import { createRegistry } from './registry.ts';
 
 const registry = createRegistry(DESCRIPTORS);
+/** A valid input list for an expanded route: merge routes take at least two files. */
+const inputsFor = (e: { op: Op; from: string }) => (e.op === 'merge' ? [e.from, e.from] : [e.from]);
 const registered = new Set(DESCRIPTORS.map((d) => d.id));
 
 // One sample per row of CONVERSIONS.md: [op, from formats, to, converter, milestone that adds it].
@@ -102,7 +104,7 @@ test('U-REG-07 lane: markup → docx is office, markup → pdf is light', {
 
 test('U-REG-08 needsEngine is true exactly for LibreOffice routes', () => {
   for (const e of registry.expand()) {
-    const r = registry.resolve(e.op, [e.from], e.to);
+    const r = registry.resolve(e.op, inputsFor(e), e.to);
     const expected = e.converterId === 'office' || (e.converterId === 'markup' && e.to === 'docx');
     assert.equal(r.needsEngine, expected, `${e.op} ${e.from}>${e.to}`);
     assert.equal(r.lane === 'office', expected, `lane of ${e.op} ${e.from}>${e.to}`);
@@ -132,7 +134,7 @@ test('U-FMT-06 every format id used by a descriptor exists in the catalogue', ()
 
 test('U-OPT-10 every route: unique keys, defaults valid, showIf refers to existing keys', () => {
   for (const e of registry.expand()) {
-    const r = registry.resolve(e.op, [e.from], e.to);
+    const r = registry.resolve(e.op, inputsFor(e), e.to);
     const fields = r.descriptor.options(r.resolved);
     const keys = fields.map((f) => f.key);
     assert.equal(new Set(keys).size, keys.length, `duplicate keys on ${e.op} ${e.from}>${e.to}`);
@@ -152,7 +154,7 @@ const SIZE_TARGETS: Record<string, string[]> = {
 
 test('U-OPT-11 lossy routes expose maxBytes of kind size; lossless-only routes do not', () => {
   for (const e of registry.expand()) {
-    const r = registry.resolve(e.op, [e.from], e.to);
+    const r = registry.resolve(e.op, inputsFor(e), e.to);
     const field = r.descriptor.options(r.resolved).find((f) => f.key === 'maxBytes');
     const expected =
       e.op === 'compress'
