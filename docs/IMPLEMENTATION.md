@@ -271,6 +271,7 @@ export interface RunResult {
   warnings: Warning[];      // { code, message }
   skipped?: 'already-optimal';
   keepNames?: boolean;      // several outputs keep their own names (one CSV per sheet)
+  allowEmpty?: boolean;     // an empty output is the honest result (text of a scanned PDF)
 }
 
 export interface ConverterRunner {
@@ -768,6 +769,14 @@ warning `target-size-missed` with the size reached.
 **Compress.** Levels map to the settings in CONVERSIONS.md section 4. A percentage target
 becomes `maxBytes = inputBytes × percent`. If the result is not smaller than the input,
 return `skipped: 'already-optimal'`.
+
+**PDF helpers — `lib/pdf.ts`.** pdf-lib opens and writes; pdfium (WebAssembly) renders and
+reads text. pdfium's `.wasm` is read from the package with `fs` and passed as `wasmBinary`, so
+the library never reaches for `fetch`. Every PDF route opens its input with pdf-lib first (a
+password gives `encrypted-pdf`; an unreadable or page-less file gives `input-corrupt`) and
+then with pdfium, which is stricter about damaged files. pdfium's own render scaling floors the
+page size before scaling, so PDF → images passes the exact pixel size instead. Page ranges
+(`1-3, 7, 10-`) are parsed by `src/shared/pages.ts`, shared with the PDF tools screen.
 
 **PDF image recompression — `pdf-compress/run.ts`.** Walk the document's indirect objects.
 For each image XObject whose filter is `DCTDecode`, or `FlateDecode` with 8 bits per

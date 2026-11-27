@@ -238,6 +238,23 @@ Options:
 | Split | Mode: ranges such as `1-3, 7, 10-`; every N pages; one file per page |
 | PDF to images | Format (png), DPI (150; range 72–600), page range (all), quality for jpg/webp (85) |
 
+Behaviour:
+
+- **Images to PDF.** One page per image, in the order given. "Fit the image" makes the page the
+  image's size at its stored DPI (72 DPI when it has none, so 1 pixel = 1 point), plus the
+  margin. A4 and Letter scale the image to fit inside the margins (up or down), centred;
+  "Automatic" orientation turns the page landscape for a wide image. JPEGs are embedded
+  unchanged unless their EXIF orientation needs applying or they are CMYK. Images with
+  transparency keep it (PNG with a soft mask); other images are embedded as JPEG at the
+  quality option.
+- **Merge** names the result after the first file with `-merged`.
+- **Split** writes one file per group into a folder named after the source
+  (`<name>-001.pdf`, …). Ranges may overlap and may be open (`10-`); a range past the last page
+  fails before anything is written.
+- **PDF to images** renders on a white background at the DPI (page size × DPI / 72, rounded),
+  one page at a time, into a folder named after the source.
+- **PDF to text** separates pages with a blank line.
+
 Limits:
 
 - Password-protected PDFs fail with a clear message.

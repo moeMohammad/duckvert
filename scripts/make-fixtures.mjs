@@ -690,6 +690,113 @@ async function audio() {
   );
 }
 
+// ---------- pdf ----------
+async function pdf() {
+  const g = 'pdf';
+  const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib');
+  const A4 = [595.28, 841.89];
+  const LETTER = [612, 792];
+  async function textDoc(pages) {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    for (const [i, size] of pages.entries()) {
+      const page = doc.addPage(size);
+      page.drawText(`Duckvert PDF fixture page ${i + 1}`, {
+        x: 40,
+        y: page.getHeight() - 60,
+        size: 18,
+        font,
+        color: rgb(0.1, 0.1, 0.3),
+      });
+    }
+    return doc;
+  }
+  const save = async (doc, p) => writeFileSync(p, await doc.save({ useObjectStreams: true }));
+  await task(g, 'text.pdf', async (p) => save(await textDoc([A4]), p));
+  await task(g, 'mixed.pdf', async (p) =>
+    save(await textDoc([A4, LETTER, [A4[1], A4[0]], [LETTER[1], LETTER[0]], A4]), p),
+  );
+  await task(g, 'long.pdf', async (p) =>
+    save(await textDoc(Array.from({ length: 300 }, () => A4)), p),
+  );
+  const jpeg = (w, h, q = 90) => photo(w, h).jpeg({ quality: q }).toBuffer();
+  await task(g, 'images.pdf', async (p) => {
+    const doc = await PDFDocument.create();
+    const font = await doc.embedFont(StandardFonts.Helvetica);
+    const page = doc.addPage(LETTER);
+    page.drawText('Duckvert image-heavy fixture', { x: 40, y: 750, size: 14, font });
+    for (let i = 0; i < 4; i++) {
+      const img = await doc.embedJpg(await jpeg(360, 270, 92));
+      // 360 px drawn 1.2 in wide: 300 DPI.
+      page.drawImage(img, {
+        x: 40 + (i % 2) * 260,
+        y: 420 - Math.floor(i / 2) * 220,
+        width: 86.4,
+        height: 64.8,
+      });
+    }
+    await save(doc, p);
+  });
+  await task(g, 'scanned.pdf', async (p) => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage(A4);
+    const img = await doc.embedJpg(
+      await sharp({ create: { width: 300, height: 420, channels: 3, background: '#f4f4f0' } })
+        .composite([
+          {
+            input: Buffer.from(
+              '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="420"><text x="20" y="60" font-size="24">Scanned page</text></svg>',
+            ),
+          },
+        ])
+        .jpeg({ quality: 70 })
+        .toBuffer(),
+    );
+    page.drawImage(img, { x: 0, y: 0, width: A4[0], height: A4[1] });
+    await save(doc, p);
+  });
+  await task(g, 'cmyk.pdf', async (p) => {
+    const doc = await textDoc([A4]);
+    const img = await doc.embedJpg(
+      await photo(200, 150).toColourspace('cmyk').jpeg({ quality: 90 }).toBuffer(),
+    );
+    doc.getPage(0).drawImage(img, { x: 40, y: 400, width: 200, height: 150 });
+    await save(doc, p);
+  });
+  await task(g, 'form.pdf', async (p) => {
+    const doc = await textDoc([A4, A4]);
+    const form = doc.getForm();
+    const name = form.createTextField('name');
+    name.setText('Duckvert');
+    name.addToPage(doc.getPage(0), { x: 40, y: 600, width: 200, height: 24 });
+    form
+      .createCheckBox('agree')
+      .addToPage(doc.getPage(0), { x: 40, y: 560, width: 18, height: 18 });
+    await save(doc, p);
+  });
+  await task(g, 'encrypted.pdf', async (p) => {
+    const doc = await textDoc([A4]);
+    doc.encrypt({ userPassword: 'secret', ownerPassword: 'owner' });
+    writeFileSync(p, await doc.save());
+  });
+  await task(g, 'truncated.pdf', (p) => {
+    const full = readFileSync(path('mixed.pdf'));
+    writeFileSync(p, full.subarray(0, Math.floor(full.length / 2)));
+  });
+  await task(g, 'v2.pdf', (p) => {
+    const bytes = Buffer.from(readFileSync(path('text.pdf')));
+    bytes.write('%PDF-2.0', 0, 'latin1');
+    writeFileSync(p, bytes);
+  });
+  mkdirSync(path('names-pdf'), { recursive: true });
+  for (const n of NAME_VARIANTS) {
+    const pdfName = n.replace(/\.png$/, '.pdf');
+    await task(g, join('names-pdf', pdfName), (p) =>
+      writeFileSync(p, readFileSync(path('text.pdf'))),
+    );
+  }
+}
+
 // ---------- office (only what cannot be committed) ----------
 async function office() {
   // A PowerPoint 97 file is over 400 KB however small its content, so it is made here, from the
@@ -723,7 +830,7 @@ async function office() {
   made.push('slides.ppt');
 }
 
-const groups = { images, hostile, names, video, audio, office };
+const groups = { images, hostile, names, video, audio, pdf, office };
 for (const [name, fn] of Object.entries(groups)) {
   if (!only || only === name) await fn();
 }
