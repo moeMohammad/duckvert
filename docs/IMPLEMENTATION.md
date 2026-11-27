@@ -524,8 +524,21 @@ executables are `<root>/bin/ffmpeg` and `<root>/bin/ffprobe`. ffmpeg is never ta
 **Invocation.** Every call starts with:
 
 ```
-ffmpeg -hide_banner -nostdin -y -protocol_whitelist file,pipe -progress pipe:1 -nostats -i <absolute input> …
+ffmpeg -hide_banner -nostdin -y -protocol_whitelist file,pipe -progress pipe:1 -nostats -f <demuxer> -i <absolute input> …
 ```
+
+The demuxer is forced from the detected format (`lib/ffmpeg-args.ts`, `demuxerArgs`): mp4,
+mov, m4a, 3gp and heic → `mov`; mkv, webm → `matroska`; ts → `mpegts`; wmv, wma → `asf`;
+png, bmp → `image2 -pattern_type none`; and so on. `-protocol_whitelist file,pipe` alone does
+not stop a playlist (HLS, concat) from reading other local files through the allowed `file`
+protocol; forcing the demuxer does, and it also stops a `%d` in a file name from being read as
+an image-sequence pattern (I-VID-23). ffprobe gets the same `-f`. The output muxer is forced
+with `-f` too, so the extension never decides it.
+
+Code layout: `lib/probe.ts` (run and parse ffprobe), `lib/progress.ts` (the `-progress`
+parser), `lib/ffmpeg-plan.ts` (pure argument builders for video, audio and GIF),
+`lib/media-run.ts` (encode with progress, two-pass, the audio job shared by `audio` and video →
+audio).
 
 **Probe.** `ffprobe -v error -print_format json -show_format -show_streams <input>` gives
 duration, codecs, dimensions, frame rate and bitrate. Cache per input within a job.
@@ -542,10 +555,40 @@ Two-pass encodes report pass 1 as 0–0.5 and pass 2 as 0.5–1, with a note.
 | mkv | any | any |
 | avi | never copied | never copied |
 
-Video and audio are decided independently: copy what fits, encode the rest.
+Video and audio are decided independently: copy what fits, encode the rest. Video is not
+copied when the user picked a codec other than the container's default and other than the
+source's (that choice means "re-encode to this"). Audio is copied only at the container's
+default audio bitrate. Matroska takes every subtitle as it is, except MP4's `mov_text`, which
+becomes SRT.
 
-**Fixed flags.** mp4/mov: `-movflags +faststart`. H.264: `-pix_fmt yuv420p`. Scaling:
-`scale=-2:<height>` and never above the source height. Metadata: `-map_metadata 0 -map_chapters 0`.
+**Fixed flags.** mp4/mov: `-movflags +faststart`. Every encoded video: `-pix_fmt yuv420p`.
+HEVC in mp4/mov: `-tag:v hvc1`. Scaling: `scale=-2:<height>` and never above the source height
+(compared with the displayed height, after rotation); odd sizes are made even with
+`scale=trunc(iw/2)*2:trunc(ih/2)*2`. Metadata: `-map_metadata 0 -map_chapters 0`.
+
+**Encoders.** H.264 `libx264 -crf N -preset veryfast|medium|slow`; H.265 `libx265` the same;
+VP9 `libvpx-vp9 -crf N -b:v 0 -deadline good -cpu-used 5|3|1 -row-mt 1`; AV1 `libsvtav1 -crf N
+-preset 10|8|5`; MPEG-4 Part 2 `mpeg4 -q:v 3|5|8` (it has no CRF). The three speed values map
+to Faster, Balanced, Slower. A custom CRF is clamped to the codec's range (0–51 for H.264/H.265,
+0–63 for VP9/AV1, 2–31 for MPEG-4).
+
+**Two-pass (size targets).** H.264 and VP9 use `-pass 1|2 -passlogfile <staging>/.pass`, pass 1
+writing `-f null` to the platform's null device; H.265 uses `-x265-params pass=N:stats=…`; AV1
+(SVT-AV1) runs one bitrate pass. If the result is over the limit, the whole encode runs once
+more with the corrected bitrate. Pass logs are deleted from staging afterwards.
+
+**Audio.** Output muxers are forced (`mp3`, `mp4` for m4a, `adts` for aac, `ogg`, `opus`,
+`flac`, `wav`, `aiff`). Cover art (an `attached_pic` stream) is kept for mp3, m4a and flac.
+5.1 sources are folded to stereo for mp3, aac and m4a. libvorbis has no bitrate modes below
+44.1 kHz at common bitrates, so Ogg output is resampled to 44.1 kHz when the source is lower,
+and its bitrate is clamped (mono 32–192 kbps, stereo 48–320 kbps). An audio stream is copied
+unchanged when its codec already matches the target and no rate, channel or bitrate option
+asks for a change. Video → audio from a file without sound fails with `shape-mismatch`. A size
+option on a file whose length is unknown fails with `unsupported-route`.
+
+**Compress (video).** Keeps the source codec when the container supports it (otherwise the
+container default); the levels map to the High/Balanced/Small CRF; Strong also caps the height
+at 720. Stream copy is off.
 
 ## 11. LibreOffice — `src/main/engines/libreoffice/`
 
@@ -660,7 +703,9 @@ is for the ffmpeg-based `gif` converter.
 **PNG.** Try, in order, and stop at the first that fits: lossless at maximum effort;
 palette with 256, 128, 64 colours; then palette 64 with dimensions scaled as above.
 
-**GIF.** Lower the frame rate (to 15, then 10), then the width in steps of 20%.
+**GIF.** Lower the frame rate (to 15, then 10), then the width in steps of 20% (up to five
+steps). Every attempt is kept until a smaller one replaces it, so the smallest result survives
+when nothing fits.
 
 **Video.**
 

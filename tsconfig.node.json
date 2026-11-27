@@ -14,5 +14,5 @@
     "tests/**/*.ts",
     "electron.vite.config.ts"
   ],
-  "exclude": ["tests/e2e/**"]
+  "exclude": ["tests/e2e/**", "tests/fixtures/**"]
 }

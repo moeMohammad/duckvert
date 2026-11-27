@@ -19,7 +19,7 @@
     "test": "node --test --test-timeout=20000 \"src/**/*.test.ts\" \"tests/policy/**/*.test.ts\" \"tests/helpers/**/*.test.ts\"",
     "test:integration": "node --test --test-concurrency=4 --test-timeout=180000 \"tests/integration/**/*.test.ts\"",
     "test:e2e": "npm run build && playwright test",
-    "test:slow": "node --test --test-timeout=3600000 \"tests/slow/**/*.test.ts\"",
+    "test:slow": "node --test --test-timeout=7200000 \"tests/slow/**/*.test.ts\"",
     "test:packaged": "node --test --test-timeout=120000 \"tests/packaged/**/*.test.ts\"",
     "engines:fetch": "node scripts/fetch-engines.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",

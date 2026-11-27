@@ -13,6 +13,25 @@ export const CONVERT_FIXTURE: Record<string, string> = {
   ico: 'gradient.ico',
   svg: 'sized.svg',
   heic: 'phone.heic',
+  mp4: 'clip.mp4',
+  mkv: 'clip-h264.mkv',
+  webm: 'clip.webm',
+  mov: 'clip.mov',
+  avi: 'clip.avi',
+  flv: 'clip.flv',
+  wmv: 'clip.wmv',
+  mpeg: 'clip.mpeg',
+  '3gp': 'clip.3gp',
+  ts: 'clip.ts',
+  mp3: 'tone.mp3',
+  wav: 'tone.wav',
+  flac: 'tone.flac',
+  m4a: 'tone.m4a',
+  aac: 'tone.aac',
+  ogg: 'tone.ogg',
+  opus: 'tone.opus',
+  aiff: 'tone.aiff',
+  wma: 'tone.wma',
 };
 
 /** Larger fixtures for compress routes, where a tiny file is already optimal. */
@@ -21,6 +40,17 @@ export const COMPRESS_FIXTURE: Record<string, string> = {
   webp: 'photo.webp',
   avif: 'photo.avif',
   png: 'photo.png',
+  mp4: 'hq.mp4',
+  mkv: 'hq.mkv',
+  webm: 'hq.webm',
+  mov: 'hq.mov',
+  gif: 'hq.gif',
+  mp3: 'hq.mp3',
+  m4a: 'hq.m4a',
+  aac: 'hq.aac',
+  ogg: 'hq.ogg',
+  opus: 'hq.opus',
+  flac: 'hq.flac',
 };
 
 /** Fixtures the generator cannot make; they must be committed by hand. */

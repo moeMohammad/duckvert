@@ -117,11 +117,11 @@ Options:
 | Option | Values | Default |
 |---|---|---|
 | Video codec | per table above | per table above |
-| Quality | High, Balanced, Small, or a custom CRF | Balanced |
+| Quality | High, Balanced, Small, or a custom CRF (clamped to the codec's range) | Balanced |
 | Resolution | Keep, 2160p, 1440p, 1080p, 720p, 480p, 360p (never upscales) | Keep |
 | Frame rate | Keep, 60, 30, 24, 15 | Keep |
 | Encoder speed | Faster, Balanced, Slower | Balanced |
-| Audio bitrate | 64–320 kbps | per table above |
+| Audio bitrate | 64–320 kbps (hidden when audio is removed) | per table above |
 | Remove audio | on/off | off |
 | Copy streams when possible | on/off | on |
 | Max file size | size | none |
@@ -146,6 +146,9 @@ Behaviour:
   mp4/mov, copied for mkv, WebVTT for webm). Bitmap subtitles are dropped with a warning.
 - Only the first video stream is kept. All audio streams are kept for mkv, the first for other targets.
 - HDR sources are not tone-mapped; a warning is added.
+- Choosing a codec other than the container's default (and other than the source's) always
+  re-encodes. Audio is copied only at the default audio bitrate.
+- MP4 subtitles (`mov_text`) become SRT in MKV.
 
 ### Video → audio — converter `video`, lane `heavy`
 
@@ -204,9 +207,15 @@ Engine: ffmpeg.
 | flac | `flac` | level 5 |
 | wav, aiff | PCM | 16-bit |
 
-Options: bitrate (lossy targets), sample rate (keep, 48000, 44100, 22050), channels (keep,
-stereo, mono), bit depth (wav, aiff, flac: 16 or 24), max file size (lossy targets).
-Tags and cover art are kept where the target supports them.
+Options: bitrate (lossy targets; 32–320 kbps, Opus from 16), sample rate (keep, 48000, 44100,
+22050), channels (keep, stereo, mono), bit depth (wav, aiff, flac: 16 or 24), max file size
+(lossy targets). Tags are kept where the target supports them; cover art is kept for mp3, m4a
+and flac.
+
+- Ogg Vorbis output is at least 44.1 kHz (libvorbis cannot encode common bitrates at lower
+  rates), with the bitrate clamped to mono 32–192 kbps and stereo 48–320 kbps.
+- 5.1 sources become stereo for mp3, aac and m4a.
+- Compress for FLAC has only the level control; every level uses compression level 8.
 
 ## 6. PDF
 

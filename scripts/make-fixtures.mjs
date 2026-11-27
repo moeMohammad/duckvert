@@ -33,7 +33,12 @@ function ffmpeg(args) {
 
 async function task(group, name, fn) {
   if (!want(group, name)) return;
-  await fn(path(name));
+  try {
+    await fn(path(name));
+  } catch (err) {
+    rmSync(path(name), { force: true });
+    throw err;
+  }
   made.push(name);
 }
 
@@ -255,7 +260,437 @@ async function names() {
   }
 }
 
-const groups = { images, hostile, names };
+// ---------- video ----------
+const V = ['-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=15:d=2'];
+const A = ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=2'];
+const A2 = ['-f', 'lavfi', '-i', 'sine=frequency=660:sample_rate=48000:duration=2'];
+const H264 = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '36', '-pix_fmt', 'yuv420p'];
+const AAC = ['-c:a', 'aac', '-b:a', '48k'];
+
+async function video() {
+  const g = 'video';
+  const both = [...V, ...A, '-map', '0:v', '-map', '1:a', '-shortest'];
+  await task(g, 'clip.mp4', (p) =>
+    ffmpeg([...both, ...H264, ...AAC, '-movflags', '+faststart', p]),
+  );
+  await task(g, 'clip-h264.mkv', (p) => ffmpeg([...both, ...H264, ...AAC, p]));
+  await task(g, 'clip-vp9.mkv', (p) =>
+    ffmpeg([
+      ...both,
+      '-c:v',
+      'libvpx-vp9',
+      '-crf',
+      '50',
+      '-b:v',
+      '0',
+      '-deadline',
+      'realtime',
+      '-cpu-used',
+      '8',
+      '-c:a',
+      'libopus',
+      '-b:a',
+      '32k',
+      p,
+    ]),
+  );
+  await task(g, 'clip.webm', (p) =>
+    ffmpeg([
+      ...both,
+      '-c:v',
+      'libvpx-vp9',
+      '-crf',
+      '50',
+      '-b:v',
+      '0',
+      '-deadline',
+      'realtime',
+      '-cpu-used',
+      '8',
+      '-c:a',
+      'libopus',
+      '-b:a',
+      '32k',
+      p,
+    ]),
+  );
+  await task(g, 'clip.mov', (p) => ffmpeg([...both, ...H264, ...AAC, p]));
+  await task(g, 'clip.avi', (p) =>
+    ffmpeg([...both, '-c:v', 'mpeg4', '-q:v', '12', '-c:a', 'libmp3lame', '-b:a', '48k', p]),
+  );
+  await task(g, 'clip.flv', (p) => ffmpeg([...both, ...H264, ...AAC, p]));
+  await task(g, 'clip.wmv', (p) =>
+    ffmpeg([...both, '-c:v', 'wmv2', '-q:v', '12', '-c:a', 'wmav2', '-b:a', '48k', p]),
+  );
+  await task(g, 'clip.mpeg', (p) =>
+    ffmpeg([
+      ...both,
+      '-c:v',
+      'mpeg2video',
+      '-q:v',
+      '12',
+      '-c:a',
+      'mp2',
+      '-b:a',
+      '64k',
+      '-f',
+      'mpeg',
+      p,
+    ]),
+  );
+  await task(g, 'clip.3gp', (p) =>
+    ffmpeg([
+      ...V,
+      ...A,
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-shortest',
+      ...H264,
+      '-c:a',
+      'aac',
+      '-b:a',
+      '32k',
+      '-ac',
+      '1',
+      '-ar',
+      '16000',
+      p,
+    ]),
+  );
+  await task(g, 'clip.ts', (p) => ffmpeg([...both, ...H264, ...AAC, '-f', 'mpegts', p]));
+  await task(g, 'silent.mp4', (p) => ffmpeg([...V, ...H264, p]));
+  await task(g, 'two-audio.mp4', (p) =>
+    ffmpeg([
+      ...V,
+      ...A,
+      ...A2,
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-map',
+      '2:a',
+      '-shortest',
+      ...H264,
+      ...AAC,
+      p,
+    ]),
+  );
+  await task(g, 'subtitled.mkv', (p) => {
+    const srt = join(OUT, 'subs.srt');
+    writeFileSync(srt, '1\n00:00:00,000 --> 00:00:01,500\nHello Duckvert\n');
+    ffmpeg([
+      ...V,
+      ...A,
+      '-i',
+      srt,
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-map',
+      '2:s',
+      '-shortest',
+      ...H264,
+      ...AAC,
+      '-c:s',
+      'srt',
+      p,
+    ]);
+    rmSync(srt);
+  });
+  await task(g, 'chapters.mkv', (p) => {
+    const meta = join(OUT, 'chapters.txt');
+    writeFileSync(
+      meta,
+      ';FFMETADATA1\ntitle=Duckvert Test Title\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=1000\ntitle=One\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=1000\nEND=2000\ntitle=Two\n',
+    );
+    ffmpeg([
+      ...V,
+      ...A,
+      '-i',
+      meta,
+      '-map',
+      '0:v',
+      '-map',
+      '1:a',
+      '-map_metadata',
+      '2',
+      '-map_chapters',
+      '2',
+      '-shortest',
+      ...H264,
+      ...AAC,
+      p,
+    ]);
+    rmSync(meta);
+  });
+  await task(g, 'hdr-hevc.mkv', (p) =>
+    ffmpeg([
+      ...V,
+      '-vf',
+      'setparams=colorspace=bt2020nc:color_primaries=bt2020:color_trc=smpte2084',
+      '-c:v',
+      'libx265',
+      '-preset',
+      'ultrafast',
+      '-crf',
+      '40',
+      '-pix_fmt',
+      'yuv420p10le',
+      '-x265-params',
+      'log-level=error',
+      p,
+    ]),
+  );
+  await task(g, 'vfr.mkv', (p) =>
+    ffmpeg([
+      ...both,
+      '-vf',
+      "setpts='if(lt(N,10),N/30/TB,(N-10)/10/TB+10/30/TB)'",
+      '-fps_mode',
+      'vfr',
+      ...H264,
+      ...AAC,
+      p,
+    ]),
+  );
+  await task(g, 'rotated.mp4', (p) => {
+    const tmp = join(OUT, 'unrotated.mp4');
+    ffmpeg([...both, ...H264, ...AAC, tmp]);
+    ffmpeg(['-display_rotation', '90', '-i', tmp, '-c', 'copy', p]);
+    rmSync(tmp);
+  });
+  await task(g, 'odd.mp4', (p) =>
+    ffmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=321x241:r=15:d=2',
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-crf',
+      '36',
+      '-pix_fmt',
+      'yuv444p',
+      p,
+    ]),
+  );
+  // High-quality sources for Compress, which must have something to remove.
+  const HQ = [
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=160x120:r=15:d=1.5',
+    '-f',
+    'lavfi',
+    '-i',
+    'anoisesrc=d=1.5:a=0.3:sample_rate=48000',
+    '-map',
+    '0:v',
+    '-map',
+    '1:a',
+    '-shortest',
+  ];
+  await task(g, 'hq.mp4', (p) =>
+    ffmpeg([
+      ...HQ,
+      '-c:v',
+      'libx264',
+      '-crf',
+      '10',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      p,
+    ]),
+  );
+  await task(g, 'hq.mkv', (p) =>
+    ffmpeg([
+      ...HQ,
+      '-c:v',
+      'libx264',
+      '-crf',
+      '10',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      p,
+    ]),
+  );
+  await task(g, 'hq.mov', (p) =>
+    ffmpeg([
+      ...HQ,
+      '-c:v',
+      'libx264',
+      '-crf',
+      '10',
+      '-pix_fmt',
+      'yuv420p',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      p,
+    ]),
+  );
+  await task(g, 'hq.webm', (p) =>
+    ffmpeg([
+      ...HQ,
+      '-c:v',
+      'libvpx-vp9',
+      '-crf',
+      '8',
+      '-b:v',
+      '0',
+      '-deadline',
+      'realtime',
+      '-cpu-used',
+      '8',
+      '-c:a',
+      'libopus',
+      '-b:a',
+      '192k',
+      p,
+    ]),
+  );
+  await task(g, 'hq.gif', (p) =>
+    ffmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=160x120:r=15:d=1',
+      '-vf',
+      'split[a][b];[a]palettegen[p];[b][p]paletteuse',
+      p,
+    ]),
+  );
+  await task(g, 'damaged.mp4', (p) => {
+    const good = readFileSync(path('clip.mp4'));
+    const bad = Buffer.from(good);
+    // Wreck the moov box (faststart puts it at the front) while keeping the ftyp box intact.
+    for (let i = 40; i < 600 && i < bad.length; i++) bad[i] = (bad[i] ?? 0) ^ 0x5a;
+    writeFileSync(p, bad);
+  });
+  await task(g, 'playlist.ts', (p) =>
+    writeFileSync(
+      p,
+      '#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://127.0.0.1:9/evil.ts\n#EXTINF:10,\n/etc/passwd\n#EXT-X-ENDLIST\n',
+    ),
+  );
+}
+
+// ---------- audio ----------
+async function audio() {
+  const g = 'audio';
+  await task(g, 'tone.mp3', (p) => ffmpeg([...A, '-c:a', 'libmp3lame', '-b:a', '96k', p]));
+  await task(g, 'tone.wav', (p) => ffmpeg([...A, '-ar', '22050', '-c:a', 'pcm_s16le', p]));
+  await task(g, 'tone.flac', (p) => ffmpeg([...A, '-ar', '22050', '-c:a', 'flac', p]));
+  await task(g, 'tone.m4a', (p) => ffmpeg([...A, '-c:a', 'aac', '-b:a', '96k', p]));
+  await task(g, 'tone.aac', (p) => ffmpeg([...A, '-c:a', 'aac', '-b:a', '96k', '-f', 'adts', p]));
+  await task(g, 'tone.ogg', (p) => ffmpeg([...A, '-c:a', 'libvorbis', '-b:a', '96k', p]));
+  await task(g, 'tone.opus', (p) => ffmpeg([...A, '-c:a', 'libopus', '-b:a', '96k', p]));
+  await task(g, 'tone.aiff', (p) => ffmpeg([...A, '-ar', '22050', '-c:a', 'pcm_s16be', p]));
+  await task(g, 'tone.wma', (p) => ffmpeg([...A, '-c:a', 'wmav2', '-b:a', '96k', p]));
+  await task(g, 'tagged.mp3', (p) =>
+    ffmpeg([
+      ...A,
+      '-i',
+      path('gradient.png'),
+      '-map',
+      '0:a',
+      '-map',
+      '1:v',
+      '-c:a',
+      'libmp3lame',
+      '-b:a',
+      '96k',
+      '-c:v',
+      'png',
+      '-disposition:v',
+      'attached_pic',
+      '-metadata',
+      'title=Duck Song',
+      '-metadata',
+      'artist=Duckvert',
+      '-metadata',
+      'album=Fixtures',
+      '-id3v2_version',
+      '3',
+      p,
+    ]),
+  );
+  const NOISE = ['-f', 'lavfi', '-i', 'anoisesrc=d=2:a=0.3:sample_rate=44100'];
+  await task(g, 'hq.mp3', (p) =>
+    ffmpeg([...NOISE, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '320k', p]),
+  );
+  await task(g, 'hq.m4a', (p) => ffmpeg([...NOISE, '-ac', '1', '-c:a', 'aac', '-b:a', '256k', p]));
+  await task(g, 'hq.aac', (p) =>
+    ffmpeg([...NOISE, '-ac', '1', '-c:a', 'aac', '-b:a', '256k', '-f', 'adts', p]),
+  );
+  await task(g, 'hq.ogg', (p) =>
+    ffmpeg([...NOISE, '-ac', '2', '-c:a', 'libvorbis', '-b:a', '192k', p]),
+  );
+  await task(g, 'hq.opus', (p) =>
+    ffmpeg([...NOISE, '-ac', '1', '-c:a', 'libopus', '-b:a', '256k', p]),
+  );
+  await task(g, 'hq.flac', (p) =>
+    ffmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=22050:duration=2',
+      '-c:a',
+      'flac',
+      '-compression_level',
+      '0',
+      p,
+    ]),
+  );
+  await task(g, 'mono-8k.wav', (p) =>
+    ffmpeg([...A, '-ar', '8000', '-ac', '1', '-c:a', 'pcm_s16le', p]),
+  );
+  await task(g, 'hires.flac', (p) =>
+    ffmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=96000:duration=0.5',
+      '-c:a',
+      'flac',
+      '-sample_fmt',
+      's32',
+      '-bits_per_raw_sample',
+      '24',
+      p,
+    ]),
+  );
+  await task(g, 'surround.flac', (p) =>
+    ffmpeg([
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:sample_rate=22050:duration=1',
+      '-af',
+      'pan=5.1|FL=c0|FR=c0|FC=c0|LFE=c0|BL=c0|BR=c0',
+      '-c:a',
+      'flac',
+      p,
+    ]),
+  );
+}
+
+const groups = { images, hostile, names, video, audio };
 for (const [name, fn] of Object.entries(groups)) {
   if (!only || only === name) await fn();
 }

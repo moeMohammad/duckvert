@@ -157,6 +157,54 @@ test('E-CNV-09 Show in folder and Open call the shell with the output path', asy
     ]);
 });
 
+function longVideo(name: string): string {
+  const p = join(dir, name);
+  spawnSync(FFMPEG.ffmpeg, [
+    '-v',
+    'error',
+    '-f',
+    'lavfi',
+    '-i',
+    'testsrc2=s=1280x720:r=30:d=30',
+    '-c:v',
+    'libx264',
+    '-preset',
+    'ultrafast',
+    '-pix_fmt',
+    'yuv420p',
+    p,
+  ]);
+  return p;
+}
+
+test('E-CNV-10 cancelling a running video row shows cancelled within 2 s and leaves no output', async () => {
+  await addFiles(run, [longVideo('long.mp4')]);
+  await run.page.getByLabel('Target format for long.mp4').selectOption('webm');
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(row('long.mp4')).toContainText('Converting', { timeout: 20_000 });
+  await run.page.waitForTimeout(500);
+  const started = Date.now();
+  await run.page.getByRole('button', { name: 'Cancel long.mp4' }).click();
+  await expect(row('long.mp4')).toContainText('Cancelled', { timeout: 2_000 });
+  expect(Date.now() - started).toBeLessThan(2_000);
+  expect(readdirSync(dir)).toEqual(['long.mp4']);
+});
+
+test('E-CNV-11 Cancel all stops every row', async () => {
+  await addFiles(run, [longVideo('a.mp4'), longVideo('b.mp4'), copy('gradient.png', 'c.png')]);
+  await run.page.getByLabel('Target format for a.mp4').selectOption('webm');
+  await run.page.getByLabel('Target format for b.mp4').selectOption('webm');
+  await run.page.getByLabel('Target format for c.png').selectOption('jpg');
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(row('a.mp4')).toContainText('Converting', { timeout: 20_000 });
+  await run.page.getByRole('button', { name: 'Cancel all' }).click();
+  await expect(row('a.mp4')).toContainText('Cancelled', { timeout: 3_000 });
+  await expect(row('b.mp4')).toContainText('Cancelled', { timeout: 3_000 });
+  expect(readdirSync(dir).filter((f) => f.endsWith('.webm') || f.startsWith('.duckvert'))).toEqual(
+    [],
+  );
+});
+
 test('E-CNV-12 an output folder receives the outputs; the default is next to the source', async () => {
   const out = join(dir, 'out');
   mkdirSync(out);

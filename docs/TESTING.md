@@ -339,7 +339,7 @@ Run against real temp folders.
 | U-FFM-08 | "Remove audio" adds `-an` and no audio codec arguments |
 | U-FFM-09 | Stream-copy decision for each row of the container table; video and audio are decided independently |
 | U-FFM-10 | Any of resolution, frame rate, custom quality, or `maxBytes` disables video copy |
-| U-FFM-11 | Subtitles: text track → `mov_text` for mp4/mov, copy for mkv, WebVTT for webm; bitmap track → dropped with a warning |
+| U-FFM-11 | Subtitles: text track → `mov_text` for mp4/mov, copy for mkv (`mov_text` → SRT), WebVTT for webm; bitmap track → dropped with a warning (kept in mkv) |
 | U-FFM-12 | Stream mapping: first video; all audio for mkv, first audio otherwise |
 | U-FFM-13 | Metadata and chapter mapping arguments are present |
 | U-FFM-14 | Two-pass lists: pass 1 writes to the null device for the platform and uses a pass-log file inside staging |
@@ -970,7 +970,11 @@ tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-0
 `I-PDF-20` and `I-DAT-04`; a reporter step fails the run if any of them is skipped.
 
 **Slow suite.** `[slow]` tests and the real-download test run nightly and before a release,
-not on every push.
+not on every push. They live in `tests/slow/*.test.ts` (R-11, R-12 in `media.slow.test.ts`)
+and skip with a reason when the temp folder lacks the free space they need.
+
+**Where platform tests live.** `tests/integration/platform.test.ts` holds X-LNX-01, X-WIN-02,
+X-MAC-02 and R-08 (ffmpeg); each X- test skips on the other operating systems.
 
 **Coverage.** Collected with Node's built-in coverage. Required line coverage:
 
