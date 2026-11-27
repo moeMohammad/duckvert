@@ -1,0 +1,145 @@
+import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { tempDir } from '../../tests/helpers/temp.ts';
+import type { ConverterRunner, RunMessage, WorkerToMain } from '../converters/types.ts';
+import { ConvertError } from '../shared/jobs.ts';
+import { createWorkerLoop } from './loop.ts';
+
+function setup(runners: ConverterRunner[]) {
+  const posted: WorkerToMain[] = [];
+  const exits: number[] = [];
+  const loop = createWorkerLoop({
+    runners,
+    post: (m) => posted.push(m),
+    exit: (c) => exits.push(c),
+  });
+  return { loop, posted, exits };
+}
+
+const run = (stagingDir: string, converterId = 'r', jobId = 'j1'): RunMessage => ({
+  type: 'run',
+  jobId,
+  converterId,
+  request: {
+    op: 'convert',
+    inputs: [{ path: '/in.png', format: 'png' }],
+    to: 'jpg',
+    options: {},
+    stagingDir,
+    baseName: 'in',
+  },
+  engines: { ffmpeg: '/f', ffprobe: '/p' },
+});
+
+const result = (posted: WorkerToMain[]) => posted.filter((m) => m.type === 'result');
+
+test('U-WRK-07 ConvertError keeps its code; any other throw becomes internal', async () => {
+  const a = setup([
+    {
+      id: 'r',
+      run: async () => {
+        throw new ConvertError('input-corrupt', 'bad file');
+      },
+    },
+  ]);
+  a.loop.handle(run('/s'));
+  await a.loop.idle();
+  assert.deepEqual(result(a.posted), [
+    {
+      type: 'result',
+      jobId: 'j1',
+      ok: false,
+      error: { code: 'input-corrupt', message: 'bad file' },
+    },
+  ]);
+  const b = setup([
+    {
+      id: 'r',
+      run: async () => {
+        throw new TypeError('oops');
+      },
+    },
+  ]);
+  b.loop.handle(run('/s'));
+  await b.loop.idle();
+  assert.deepEqual(result(b.posted), [
+    { type: 'result', jobId: 'j1', ok: false, error: { code: 'internal', message: 'oops' } },
+  ]);
+});
+
+test('U-WRK-08 a second run while one is active is refused', async () => {
+  let release: () => void = () => {};
+  const s = setup([
+    {
+      id: 'r',
+      run: () =>
+        new Promise((r) => {
+          release = () => r({ outputs: [], warnings: [], skipped: 'already-optimal' });
+        }),
+    },
+  ]);
+  s.loop.handle(run('/s', 'r', 'j1'));
+  s.loop.handle(run('/s', 'r', 'j2'));
+  const refused = result(s.posted)[0];
+  assert.equal(refused?.jobId, 'j2');
+  assert.equal(refused?.ok, false);
+  release();
+  await s.loop.idle();
+  assert.equal(result(s.posted).find((r) => r.jobId === 'j1')?.ok, true);
+});
+
+test('U-WRK-09 cancel aborts the signal, replies cancelled and exits', async () => {
+  let aborted = false;
+  const s = setup([
+    {
+      id: 'r',
+      run: (_req, ctx) =>
+        new Promise((_resolve, reject) => {
+          ctx.signal.addEventListener('abort', () => {
+            aborted = true;
+            reject(new ConvertError('cancelled'));
+          });
+        }),
+    },
+  ]);
+  s.loop.handle(run('/s'));
+  s.loop.handle({ type: 'cancel', jobId: 'j1' });
+  assert.equal(aborted, true);
+  assert.deepEqual(result(s.posted), [
+    { type: 'result', jobId: 'j1', ok: false, error: { code: 'cancelled', message: 'Cancelled.' } },
+  ]);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(s.exits, [0]);
+  assert.equal(result(s.posted).length, 1);
+});
+
+test('U-WRK-10 outputs outside staging, missing or empty become internal', async (t) => {
+  const dir = await tempDir(t);
+  const empty = join(dir, 'empty.jpg');
+  writeFileSync(empty, '');
+  const good = join(dir, 'good.jpg');
+  writeFileSync(good, 'x');
+  const cases = ['/etc/passwd', join(dir, '..', 'escape.jpg'), join(dir, 'missing.jpg'), empty];
+  for (const out of cases) {
+    const s = setup([{ id: 'r', run: async () => ({ outputs: [out], warnings: [] }) }]);
+    s.loop.handle(run(dir));
+    await s.loop.idle();
+    const r = result(s.posted)[0];
+    assert.equal(r?.ok, false, out);
+    if (r && !r.ok) assert.equal(r.error.code, 'internal');
+  }
+  const ok = setup([{ id: 'r', run: async () => ({ outputs: [good], warnings: [] }) }]);
+  ok.loop.handle(run(dir));
+  await ok.loop.idle();
+  assert.equal(result(ok.posted)[0]?.ok, true);
+});
+
+test('U-WRK-11 an unknown converterId gives unsupported-route', async () => {
+  const s = setup([]);
+  s.loop.handle(run('/s', 'ghost'));
+  await s.loop.idle();
+  const r = result(s.posted)[0];
+  assert.ok(r && !r.ok && r.error.code === 'unsupported-route');
+});

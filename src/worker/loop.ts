@@ -1,0 +1,186 @@
+// The worker's message loop, separate from process wiring so it can be tested in-process.
+// One job at a time; cancel aborts the signal (which kills engine process trees), replies
+// 'cancelled' and exits.
+import { stat } from 'node:fs/promises';
+import { relative, resolve, sep } from 'node:path';
+import type {
+  ConverterRunner,
+  MainToWorker,
+  PageSetup,
+  RunContext,
+  RunMessage,
+  WorkerResult,
+  WorkerToMain,
+} from '../converters/types.ts';
+import { ConvertError, isErrorCode } from '../shared/jobs.ts';
+
+export interface LoopDeps {
+  runners: readonly ConverterRunner[];
+  post(message: WorkerToMain): void;
+  exit(code: number): void;
+}
+
+export interface WorkerLoop {
+  handle(message: unknown): void;
+  /** Resolves when the current job (if any) has settled. */
+  idle(): Promise<void>;
+}
+
+function inside(dir: string, file: string): boolean {
+  const rel = relative(resolve(dir), resolve(file));
+  return (
+    rel !== '' &&
+    !rel.startsWith(`..${sep}`) &&
+    rel !== '..' &&
+    !rel.startsWith('/') &&
+    !/^[A-Za-z]:/.test(rel)
+  );
+}
+
+/** A runner's outputs must be non-empty files inside its staging folder. */
+export async function checkOutputs(stagingDir: string, outputs: string[]): Promise<void> {
+  for (const out of outputs) {
+    if (!inside(stagingDir, out))
+      throw new ConvertError('internal', `Output outside the staging folder: ${out}`);
+    let size: number;
+    try {
+      size = (await stat(out)).size;
+    } catch {
+      throw new ConvertError(
+        'internal',
+        `The converter reported an output that does not exist: ${out}`,
+      );
+    }
+    if (size === 0)
+      throw new ConvertError('internal', `The converter produced an empty file: ${out}`);
+  }
+}
+
+function toFailure(err: unknown): WorkerResult {
+  if (err instanceof ConvertError)
+    return { ok: false, error: { code: err.code, message: err.message } };
+  const message = err instanceof Error ? err.message : String(err);
+  return { ok: false, error: { code: 'internal', message } };
+}
+
+export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
+  let active: { jobId: string; controller: AbortController; done: Promise<void> } | null = null;
+  let nextCallId = 1;
+  const pendingHost = new Map<number, { resolve(): void; reject(err: Error): void }>();
+
+  const host: RunContext['host'] = {
+    printToPdf(htmlPath: string, outPath: string, page: PageSetup) {
+      const callId = nextCallId++;
+      return new Promise<void>((resolveCall, rejectCall) => {
+        pendingHost.set(callId, { resolve: resolveCall, reject: rejectCall });
+        deps.post({
+          type: 'host-call',
+          callId,
+          method: 'printToPdf',
+          args: [htmlPath, outPath, page],
+        });
+      });
+    },
+  };
+
+  const start = (msg: RunMessage) => {
+    const runner = deps.runners.find((r) => r.id === msg.converterId);
+    const controller = new AbortController();
+    const { jobId } = msg;
+    const ctx: RunContext = {
+      signal: controller.signal,
+      progress: (fraction, note) =>
+        deps.post({ type: 'progress', jobId, fraction, ...(note === undefined ? {} : { note }) }),
+      log: (line) => deps.post({ type: 'log', jobId, line }),
+      spawned: (pid) => deps.post({ type: 'spawned', jobId, pid }),
+      engines: msg.engines,
+      host,
+    };
+    const work = async (): Promise<WorkerResult> => {
+      if (!runner) {
+        return {
+          ok: false,
+          error: { code: 'unsupported-route', message: `No converter named ${msg.converterId}.` },
+        };
+      }
+      try {
+        const r = await runner.run(msg.request, ctx);
+        if (controller.signal.aborted)
+          return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
+        await checkOutputs(msg.request.stagingDir, r.outputs);
+        if (r.outputs.length === 0 && !r.skipped) {
+          throw new ConvertError('internal', 'The converter finished without producing a file.');
+        }
+        return {
+          ok: true,
+          outputs: r.outputs,
+          warnings: r.warnings,
+          ...(r.skipped ? { skipped: r.skipped } : {}),
+          ...(r.keepNames ? { keepNames: true } : {}),
+        };
+      } catch (err) {
+        if (controller.signal.aborted)
+          return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
+        return toFailure(err);
+      }
+    };
+    const done = work().then((result) => {
+      if (active?.jobId !== jobId) return;
+      active = null;
+      if (!controller.signal.aborted) deps.post({ type: 'result', jobId, ...result });
+    });
+    active = { jobId, controller, done };
+  };
+
+  return {
+    handle(raw) {
+      if (typeof raw !== 'object' || raw === null) return;
+      const msg = raw as MainToWorker;
+      switch (msg.type) {
+        case 'run': {
+          if (active) {
+            deps.post({
+              type: 'result',
+              jobId: msg.jobId,
+              ok: false,
+              error: { code: 'internal', message: 'The worker is already running a job.' },
+            });
+            return;
+          }
+          start(msg);
+          return;
+        }
+        case 'cancel': {
+          if (!active || active.jobId !== msg.jobId) return;
+          const { jobId, controller } = active;
+          active = null;
+          controller.abort();
+          for (const pending of pendingHost.values()) pending.reject(new ConvertError('cancelled'));
+          pendingHost.clear();
+          deps.post({
+            type: 'result',
+            jobId,
+            ok: false,
+            error: { code: 'cancelled', message: 'Cancelled.' },
+          });
+          // Give engine kills (already sent synchronously by abort) a moment, then leave.
+          setTimeout(() => deps.exit(0), 50);
+          return;
+        }
+        case 'host-result': {
+          const pending = pendingHost.get(msg.callId);
+          if (!pending) return;
+          pendingHost.delete(msg.callId);
+          if (msg.ok) pending.resolve();
+          else pending.reject(new ConvertError('engine-failed', msg.error ?? 'Printing failed.'));
+          return;
+        }
+        default:
+          return;
+      }
+    },
+    idle: () => active?.done ?? Promise.resolve(),
+  };
+}
+
+export { isErrorCode };
