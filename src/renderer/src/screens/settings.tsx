@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { EngineStatus } from '../../../shared/engines.ts';
+import type { IntegrationStatus } from '../../../shared/ipc.ts';
 import type { Settings } from '../../../shared/settings.ts';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
@@ -8,6 +9,46 @@ import { engines, settings } from '../stores/index.ts';
 
 const select = (s: Settings) => s;
 const selectEngines = (s: ReturnType<typeof engines.get>) => s;
+
+function IntegrationSection({ enabled }: { enabled: boolean }) {
+  const id = useId();
+  const [status, setStatus] = useState<IntegrationStatus | null>(null);
+  const [busy, setBusy] = useState(false);
+  // Shown at once on click; the saved setting arrives a moment later and wins.
+  const [checked, setChecked] = useState(enabled);
+  useEffect(() => setChecked(enabled), [enabled]);
+  useEffect(() => {
+    void api.integrationStatus().then(setStatus);
+  }, []);
+  return (
+    <section aria-labelledby="set-integration">
+      <h2 id="set-integration">{UI.integration.title}</h2>
+      <div className="field field-check">
+        <input
+          id={id}
+          type="checkbox"
+          checked={checked}
+          disabled={busy || status?.supported === false}
+          aria-describedby={`${id}-detail`}
+          onChange={async (e) => {
+            const on = e.target.checked;
+            setChecked(on);
+            setBusy(true);
+            try {
+              setStatus(await api.integrationSet({ enabled: on }));
+            } finally {
+              setBusy(false);
+            }
+          }}
+        />
+        <label htmlFor={id}>{UI.integration.toggle}</label>
+      </div>
+      <p id={`${id}-detail`} className="muted" role="status">
+        {status ? status.detail : UI.integration.checking}
+      </p>
+    </section>
+  );
+}
 
 function EnginesSection() {
   const state = useStore(engines, selectEngines);
@@ -200,6 +241,7 @@ export function SettingsScreen() {
           </select>
         </div>
       </section>
+      <IntegrationSection enabled={s.integration.contextMenu} />
       <EnginesSection />
     </div>
   );

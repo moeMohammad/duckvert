@@ -45,6 +45,249 @@ linux:
     - rpm
     - deb
   category: Utility
+  # "Open With" for every format Duckvert reads, as an alternate handler (never the default).
+  # Generated from the format catalogue; P-PKG-01 checks it still matches.
+  fileAssociations: &fileAssociations
+    - ext: [3gp]
+      name: "3GP"
+      mimeType: video/3gpp
+      role: Viewer
+      rank: Alternate
+    - ext: [aac]
+      name: "AAC"
+      mimeType: audio/aac
+      role: Viewer
+      rank: Alternate
+    - ext: [aiff, aif]
+      name: "AIFF"
+      mimeType: audio/aiff
+      role: Viewer
+      rank: Alternate
+    - ext: [avi]
+      name: "AVI"
+      mimeType: video/x-msvideo
+      role: Viewer
+      rank: Alternate
+    - ext: [avif]
+      name: "AVIF"
+      mimeType: image/avif
+      role: Viewer
+      rank: Alternate
+    - ext: [bmp]
+      name: "BMP"
+      mimeType: image/bmp
+      role: Viewer
+      rank: Alternate
+    - ext: [csv]
+      name: "CSV"
+      mimeType: text/csv
+      role: Viewer
+      rank: Alternate
+    - ext: [doc]
+      name: "Word (DOC)"
+      mimeType: application/msword
+      role: Viewer
+      rank: Alternate
+    - ext: [docx]
+      name: "Word (DOCX)"
+      mimeType: application/vnd.openxmlformats-officedocument.wordprocessingml.document
+      role: Viewer
+      rank: Alternate
+    - ext: [flac]
+      name: "FLAC"
+      mimeType: audio/flac
+      role: Viewer
+      rank: Alternate
+    - ext: [flv]
+      name: "FLV"
+      mimeType: video/x-flv
+      role: Viewer
+      rank: Alternate
+    - ext: [gif]
+      name: "GIF"
+      mimeType: image/gif
+      role: Viewer
+      rank: Alternate
+    - ext: [heic, heif]
+      name: "HEIC"
+      mimeType: image/heic
+      role: Viewer
+      rank: Alternate
+    - ext: [html, htm]
+      name: "HTML"
+      mimeType: text/html
+      role: Viewer
+      rank: Alternate
+    - ext: [ico]
+      name: "ICO"
+      mimeType: image/x-icon
+      role: Viewer
+      rank: Alternate
+    - ext: [jpg, jpeg]
+      name: "JPEG"
+      mimeType: image/jpeg
+      role: Viewer
+      rank: Alternate
+    - ext: [json]
+      name: "JSON"
+      mimeType: application/json
+      role: Viewer
+      rank: Alternate
+    - ext: [m4a]
+      name: "M4A"
+      mimeType: audio/mp4
+      role: Viewer
+      rank: Alternate
+    - ext: [md, markdown]
+      name: "Markdown"
+      mimeType: text/markdown
+      role: Viewer
+      rank: Alternate
+    - ext: [mkv]
+      name: "MKV"
+      mimeType: video/x-matroska
+      role: Viewer
+      rank: Alternate
+    - ext: [mov]
+      name: "MOV"
+      mimeType: video/quicktime
+      role: Viewer
+      rank: Alternate
+    - ext: [mp3]
+      name: "MP3"
+      mimeType: audio/mpeg
+      role: Viewer
+      rank: Alternate
+    - ext: [mp4, m4v]
+      name: "MP4"
+      mimeType: video/mp4
+      role: Viewer
+      rank: Alternate
+    - ext: [mpeg, mpg]
+      name: "MPEG"
+      mimeType: video/mpeg
+      role: Viewer
+      rank: Alternate
+    - ext: [odp]
+      name: "OpenDocument Presentation (ODP)"
+      mimeType: application/vnd.oasis.opendocument.presentation
+      role: Viewer
+      rank: Alternate
+    - ext: [ods]
+      name: "OpenDocument Spreadsheet (ODS)"
+      mimeType: application/vnd.oasis.opendocument.spreadsheet
+      role: Viewer
+      rank: Alternate
+    - ext: [odt]
+      name: "OpenDocument Text (ODT)"
+      mimeType: application/vnd.oasis.opendocument.text
+      role: Viewer
+      rank: Alternate
+    - ext: [ogg, oga]
+      name: "Ogg"
+      mimeType: audio/ogg
+      role: Viewer
+      rank: Alternate
+    - ext: [opus]
+      name: "Opus"
+      mimeType: audio/opus
+      role: Viewer
+      rank: Alternate
+    - ext: [pdf]
+      name: "PDF"
+      mimeType: application/pdf
+      role: Viewer
+      rank: Alternate
+    - ext: [png]
+      name: "PNG"
+      mimeType: image/png
+      role: Viewer
+      rank: Alternate
+    - ext: [ppt]
+      name: "PowerPoint (PPT)"
+      mimeType: application/vnd.ms-powerpoint
+      role: Viewer
+      rank: Alternate
+    - ext: [pptx]
+      name: "PowerPoint (PPTX)"
+      mimeType: application/vnd.openxmlformats-officedocument.presentationml.presentation
+      role: Viewer
+      rank: Alternate
+    - ext: [rtf]
+      name: "Rich Text (RTF)"
+      mimeType: application/rtf
+      role: Viewer
+      rank: Alternate
+    - ext: [svg]
+      name: "SVG"
+      mimeType: image/svg+xml
+      role: Viewer
+      rank: Alternate
+    - ext: [tiff, tif]
+      name: "TIFF"
+      mimeType: image/tiff
+      role: Viewer
+      rank: Alternate
+    - ext: [ts]
+      name: "MPEG-TS"
+      mimeType: video/mp2t
+      role: Viewer
+      rank: Alternate
+    - ext: [tsv]
+      name: "TSV"
+      mimeType: text/tab-separated-values
+      role: Viewer
+      rank: Alternate
+    - ext: [txt]
+      name: "Plain text (TXT)"
+      mimeType: text/plain
+      role: Viewer
+      rank: Alternate
+    - ext: [wav]
+      name: "WAV"
+      mimeType: audio/wav
+      role: Viewer
+      rank: Alternate
+    - ext: [webm]
+      name: "WebM"
+      mimeType: video/webm
+      role: Viewer
+      rank: Alternate
+    - ext: [webp]
+      name: "WebP"
+      mimeType: image/webp
+      role: Viewer
+      rank: Alternate
+    - ext: [wma]
+      name: "WMA"
+      mimeType: audio/x-ms-wma
+      role: Viewer
+      rank: Alternate
+    - ext: [wmv]
+      name: "WMV"
+      mimeType: video/x-ms-wmv
+      role: Viewer
+      rank: Alternate
+    - ext: [xls]
+      name: "Excel (XLS)"
+      mimeType: application/vnd.ms-excel
+      role: Viewer
+      rank: Alternate
+    - ext: [xlsx]
+      name: "Excel (XLSX)"
+      mimeType: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+      role: Viewer
+      rank: Alternate
+    - ext: [xml]
+      name: "XML"
+      mimeType: application/xml
+      role: Viewer
+      rank: Alternate
+    - ext: [yaml, yml]
+      name: "YAML"
+      mimeType: application/yaml
+      role: Viewer
+      rank: Alternate
   maintainer: Duckvert
   synopsis: Convert and compress files locally
 win:
@@ -54,6 +297,10 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  # Removes the right-click entry (HKCU\Software\Classes\*\shell\Duckvert) on uninstall.
+  # Windows gets no fileAssociations: electron-builder's NSIS association sets the extension's
+  # default handler, and Duckvert must never take over opening a user's files.
+  include: resources/build/installer.nsh
 mac:
   target:
     - target: dmg
@@ -62,4 +309,5 @@ mac:
   identity: "-"
   hardenedRuntime: false
   gatekeeperAssess: false
+  fileAssociations: *fileAssociations
 publish: null

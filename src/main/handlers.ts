@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
-import type { InspectResult, IpcEventMap } from '../shared/ipc.ts';
+import type { InspectResult, IntegrationStatus, IpcEventMap } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
 import { type Handlers, IpcRefusal } from './ipc.ts';
 import type { Queue } from './queue/queue.ts';
@@ -33,20 +33,39 @@ export interface HandlerDeps {
     setPath(path: string | null): Promise<EngineStatus>;
     pickProgram(): Promise<string | null>;
   };
+  integration: {
+    status(): Promise<IntegrationStatus>;
+    set(enabled: boolean): Promise<IntegrationStatus>;
+  };
+  intake: { ready(): void };
+  /** Paths the user gave the app; shared with intake, which adds to it too. */
+  received: ReceivedPaths;
   broadcast<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void;
 }
 
-export function createHandlers(deps: HandlerDeps): Handlers {
-  // Paths the user gave us (dropped, picked, passed on the command line). shell:* may open these
-  // and job outputs, nothing else.
+export interface ReceivedPaths {
+  add(result: InspectResult): InspectResult;
+  has(path: string): boolean;
+}
+
+/** Paths the user gave us (dropped, picked, passed on the command line or right-click). */
+export function createReceivedPaths(): ReceivedPaths {
   const received = new Set<string>();
-  const remember = (result: InspectResult) => {
-    for (const f of result.files) received.add(resolve(f.path));
-    return result;
+  return {
+    add(result) {
+      for (const f of result.files) received.add(resolve(f.path));
+      return result;
+    },
+    has: (path) => received.has(resolve(path)),
   };
+}
+
+export function createHandlers(deps: HandlerDeps): Handlers {
+  // shell:* may open paths the user gave us and job outputs, nothing else.
+  const remember = (result: InspectResult) => deps.received.add(result);
   const known = (path: string): boolean => {
     const p = resolve(path);
-    if (received.has(p)) return true;
+    if (deps.received.has(p)) return true;
     for (const k of deps.queue.knownPaths()) if (resolve(k) === p) return true;
     return false;
   };
@@ -113,6 +132,12 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     },
     'engines:libreoffice:openDownloadPage': async () => {
       await deps.shell.openLibreOfficeDownloadPage();
+      return undefined;
+    },
+    'integration:status': () => deps.integration.status(),
+    'integration:set': ({ enabled }) => deps.integration.set(enabled),
+    'intake:ready': () => {
+      deps.intake.ready();
       return undefined;
     },
   };

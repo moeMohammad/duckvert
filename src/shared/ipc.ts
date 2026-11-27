@@ -17,6 +17,14 @@ export interface EnqueueResponse {
   rejected: { index: number; code: ErrorCode; message: string }[];
 }
 
+/** The file-manager entry ("Convert with Duckvert") on this system. */
+export interface IntegrationStatus {
+  supported: boolean;
+  enabled: boolean;
+  /** Plain description: where the entry lives, or why it is not available. */
+  detail: string;
+}
+
 export interface IpcInvokeMap {
   'files:inspect': { request: { paths: string[] }; response: InspectResult };
   'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
@@ -40,12 +48,19 @@ export interface IpcInvokeMap {
   'engines:libreoffice:choose': { request: undefined; response: EngineStatus | null };
   /** Open LibreOffice's own download page (a fixed address) in the browser. */
   'engines:libreoffice:openDownloadPage': { request: undefined; response: undefined };
+  'integration:status': { request: undefined; response: IntegrationStatus };
+  /** Turn the right-click entry on or off; saves the setting and installs or removes it. */
+  'integration:set': { request: { enabled: boolean }; response: IntegrationStatus };
+  /** The renderer can take files: main sends any it is holding (command line, right-click). */
+  'intake:ready': { request: undefined; response: undefined };
 }
 
 export interface IpcEventMap {
   'jobs:event': JobEvent;
   'settings:changed': Settings;
   'engines:event': EngineEvent;
+  /** Files from the command line, a second launch or macOS "open-file", for the Convert list. */
+  'intake:files': InspectResult;
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;
@@ -75,11 +90,15 @@ const invokeChannels: Record<InvokeChannel, true> = {
   'engines:libreoffice:setPath': true,
   'engines:libreoffice:choose': true,
   'engines:libreoffice:openDownloadPage': true,
+  'integration:status': true,
+  'integration:set': true,
+  'intake:ready': true,
 };
 const eventChannels: Record<EventChannel, true> = {
   'jobs:event': true,
   'settings:changed': true,
   'engines:event': true,
+  'intake:files': true,
 };
 
 export const INVOKE_CHANNELS = Object.keys(invokeChannels) as InvokeChannel[];

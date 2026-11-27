@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { EngineDialog } from './components/engine-dialog.tsx';
 import { Icon, type IconName } from './components/icons.tsx';
 import { announcements } from './lib/announce.ts';
+import { api } from './lib/api.ts';
 import { UI } from './lib/messages.ts';
 import { useStore } from './lib/use-store.ts';
 import { CompressScreen } from './screens/compress.tsx';
 import { ConvertScreen } from './screens/convert.tsx';
 import { PdfToolsScreen } from './screens/pdf-tools.tsx';
 import { SettingsScreen } from './screens/settings.tsx';
-import { connect, settings } from './stores/index.ts';
+import { connect, files, settings } from './stores/index.ts';
 
 type Screen = 'convert' | 'compress' | 'pdf' | 'settings';
 
@@ -29,6 +30,13 @@ export function App() {
 
   useEffect(() => {
     void connect();
+    // Files from the command line or the file manager's right-click entry go to Convert.
+    const off = api.onIntakeFiles((r) => {
+      files.add(r.files, r.truncated);
+      setScreen('convert');
+    });
+    void api.intakeReady();
+    return off;
   }, []);
 
   useEffect(() => {

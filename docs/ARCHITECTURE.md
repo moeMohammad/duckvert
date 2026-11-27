@@ -149,7 +149,8 @@ file list to the renderer:
 - the file manager's right-click entry, which is one of the launch paths above
 
 Windows starts one process per selected file, so arguments from second launches are
-collected for 300 ms before being delivered as one batch.
+collected until 300 ms pass without a new one (at most 2 s) before being delivered as one
+batch. Batches wait until the window is ready to take them.
 
 ## 7. Security model
 

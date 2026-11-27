@@ -85,6 +85,7 @@ Test hooks in the app (environment variables):
 | `DUCKVERT_USER_DATA=<dir>` | Use this folder for settings, logs, engines, journal | All builds |
 | `DUCKVERT_TEST_LO=missing` or `=<path>` | Hide LibreOffice installed on the system (a path chosen in the app and a private copy installed during the test still count, so every dialog path can run), or use this binary | Unpackaged builds only |
 | `DUCKVERT_TEST_LOCK=<file>` | Use this file in place of `engines.lock.json` | Unpackaged builds only |
+| `DUCKVERT_TEST_SHELL=1` | Add the right-click entry from an unpackaged build (normally only the installed app does) | Unpackaged builds only |
 
 A policy test (P-HOOK-01) asserts the last two are ignored when `app.isPackaged` is true.
 
@@ -612,6 +613,8 @@ With a fake encoder whose output size is a known function of its settings.
 | P-DOC-01 | Every converter ID in the descriptors appears in CONVERSIONS.md and IMPLEMENTATION.md section 6 |
 | P-DOC-02 | Every test ID in this file appears in exactly one test name, and every test name with an ID refers to an ID in this file. Reported as a count of missing IDs; from M8 the count must be zero |
 | P-ICO-01 | Every icon referenced by a component exists in `icons.tsx` |
+| P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
+| P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
 
 ## 7. Integration tests: converters with real engines
 
@@ -816,7 +819,9 @@ harness allows and `fakeWorker` otherwise.
 
 ## 9. End-to-end tests
 
-Playwright launches the built app with `DUCKVERT_USER_DATA` set to a fresh folder. Files
+Playwright launches the built app with `DUCKVERT_USER_DATA` set to a fresh folder and
+`XDG_DATA_HOME` inside it, so nothing a test does reaches the real file-manager folders; the
+packaged-app tests do the same. Files
 enter through launch arguments (the same path the right-click entry uses) or through a
 stubbed file dialog. Controls are located by role and accessible name, never by CSS class.
 
@@ -827,6 +832,8 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-APP-03 | A second launch with a file adds it to the first window and exits; the first window is focused |
 | E-APP-04 | Reloading the window during a batch restores the job list and progress |
 | E-APP-05 | Closing the window during a batch asks for confirmation; confirming cancels jobs and leaves no staging folder |
+| E-APP-06 | Twenty second launches with one file each, started together (what Explorer does for a multi-selection), put all twenty files in the one window |
+| E-APP-07 | Starting the app with twenty files on the command line (what the Nautilus script, Dolphin and Nemo do) lists all twenty in Convert |
 | E-CNV-01 | Launch with a png: a row shows its name, size and "PNG"; choose JPEG; Start; the row reaches "done"; the file exists |
 | E-CNV-02 | The target list for a png contains every image target and PDF, and nothing else |
 | E-CNV-03 | An unsupported file appears in the excluded list with a reason and is not part of the batch |
@@ -938,7 +945,7 @@ Run only on the named OS in the CI matrix.
 | X-MAC-05 | macOS | Closing the last window keeps or quits the app per the documented choice, and jobs are handled accordingly |
 | X-LNX-01 | Linux | Process-group kill removes ffmpeg and `soffice.bin` |
 | X-LNX-02 | Linux | Output is not staged in `/tmp` (asserted by converting with `/tmp` read-only) |
-| X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed |
+| X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed; the Nautilus script, run with a stand-in executable, passes paths with spaces, `*` and `$` through unchanged |
 | X-LNX-04 | Linux | Runs under both X11 and Wayland sessions (launch test under each in CI) |
 | X-LNX-05 | Linux | Names that are not valid UTF-8 are listed and either converted or refused with a reason, never crash |
 | X-ALL-01 | each | sharp, pdfium and ffmpeg load in the worker of the **packaged** app |

@@ -28,10 +28,11 @@ import { createLocator, probeVersion as probeLibreOffice } from './engines/libre
 import { createLibreOfficeManager } from './engines/libreoffice/manager.ts';
 import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
 import { parseLibreOfficeLock } from './engines/lock.ts';
-import { createHandlers } from './handlers.ts';
+import { createHandlers, createReceivedPaths } from './handlers.ts';
 import { createPrintHost } from './host/print-to-pdf.ts';
 import { createPrintWindow } from './host/print-window.ts';
 import { inspectPaths } from './inspect.ts';
+import { createIntake, pathsFromArgv, startOrHandOver } from './intake.ts';
 import { createDispatcher, registerIpc } from './ipc.ts';
 import { createLogger } from './log.ts';
 import { hideFolder } from './platform-files.ts';
@@ -41,6 +42,7 @@ import { createStaging } from './queue/staging.ts';
 import { createWorkerPool, type WorkerProcess } from './queue/worker-pool.ts';
 import { createRegistry } from './registry.ts';
 import { openSettingsStore } from './settings-store.ts';
+import { createIntegrationService, createShellIntegration } from './shell-integration/index.ts';
 import { readTestHooks } from './test-hooks.ts';
 import { mainWindowOptions } from './window-options.ts';
 
@@ -65,6 +67,33 @@ app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
   contents.on('will-navigate', (event) => event.preventDefault());
   contents.on('will-attach-webview', (event) => event.preventDefault());
+});
+
+function focusWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+// Files from outside the window (command line, a second launch, macOS open-file). The intake
+// exists before the app is ready, because macOS delivers open-file that early.
+const received = createReceivedPaths();
+const intake = createIntake({
+  inspect: (paths) => inspectPaths(paths),
+  deliver: (result) => {
+    received.add(result);
+    send('intake:files', result);
+    focusWindow();
+  },
+  log: (m, d) => log.warn(m, d),
+});
+const defaultApp = process.defaultApp === true;
+app.on('will-finish-launching', () => {
+  app.on('open-file', (event, path) => {
+    event.preventDefault();
+    intake.add([path]);
+  });
 });
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
@@ -249,6 +278,25 @@ async function start(): Promise<void> {
   });
   queueRef.current = queue;
 
+  // The right-click entry: only an installed app adds one (a development build would point
+  // the file manager at Electron itself), unless a test asks for it.
+  const integration = createIntegrationService({
+    integration:
+      app.isPackaged || hooks.shellIntegration
+        ? createShellIntegration({
+            platform: process.platform,
+            env: process.env,
+            home: homedir(),
+            execPath: process.execPath,
+          })
+        : null,
+    enabled: () => settings.get().integration.contextMenu,
+    setEnabled: async (contextMenu) => {
+      await settings.set({ integration: { contextMenu } });
+    },
+    log: (m, d) => log.warn(m, d),
+  });
+
   const handlers = createHandlers({
     queue,
     inspect: (paths) => inspectPaths(paths),
@@ -286,9 +334,16 @@ async function start(): Promise<void> {
         return r.canceled ? null : (r.filePaths[0] ?? null);
       },
     },
+    integration: {
+      status: () => integration.status(),
+      set: (enabled) => integration.set(enabled),
+    },
+    intake: { ready: () => intake.ready() },
+    received,
     broadcast: send,
   });
   registerIpc(ipcMain, createDispatcher(handlers, log), isTrustedSender);
+  void integration.sync();
 
   const createWindow = () => {
     const win = new BrowserWindow(
@@ -296,6 +351,8 @@ async function start(): Promise<void> {
     );
     mainWindow = win;
     win.once('ready-to-show', () => win.show());
+    // A reloading renderer says "ready" again; hold files until it does.
+    win.webContents.on('did-start-loading', () => intake.notReady());
     win.on('close', (event) => {
       if (quitting || queue.activeCount() === 0) return;
       event.preventDefault();
@@ -322,10 +379,9 @@ async function start(): Promise<void> {
     log.info('window created');
   };
 
-  app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
+  app.on('second-instance', (_event, argv, workingDirectory) => {
+    intake.add(pathsFromArgv(argv, { cwd: workingDirectory, defaultApp }));
+    focusWindow();
   });
   app.on('before-quit', (event) => {
     if (quitting || queue.activeCount() === 0) return;
@@ -340,10 +396,17 @@ async function start(): Promise<void> {
   createWindow();
 }
 
-if (!app.requestSingleInstanceLock()) {
-  log.info('another instance is running; handing over');
-  app.quit();
-} else {
+const first = startOrHandOver({
+  lock: () => app.requestSingleInstanceLock(),
+  quit: () => {
+    log.info('another instance is running; handing over');
+    app.quit();
+  },
+  start: () => {
+    intake.add(pathsFromArgv(process.argv, { cwd: process.cwd(), defaultApp }));
+  },
+});
+if (first) {
   app.whenReady().then(async () => {
     // Deny every permission except writing text to the clipboard (the "Copy" button in Details).
     session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) =>

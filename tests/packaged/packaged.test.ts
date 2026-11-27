@@ -20,7 +20,8 @@ test('K-01 the packaged app starts and reports its version', {
   if (!app) return;
   const userData = await tempDir(t);
   const child = spawn(app.executable, [], {
-    env: { ...process.env, DUCKVERT_USER_DATA: userData },
+    // The packaged app adds its right-click entry on first start: under a throw-away folder.
+    env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: join(userData, 'xdg') },
     stdio: 'ignore',
   });
   t.after(() => {

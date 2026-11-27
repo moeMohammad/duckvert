@@ -218,6 +218,9 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'engines:libreoffice:setPath': object({ path: nullable(absolutePath) }),
   'engines:libreoffice:choose': noPayload,
   'engines:libreoffice:openDownloadPage': noPayload,
+  'integration:status': noPayload,
+  'integration:set': object({ enabled: boolean }),
+  'intake:ready': noPayload,
 };
 
 export function validateRequest<C extends InvokeChannel>(

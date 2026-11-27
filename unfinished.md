@@ -28,6 +28,25 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   package) have never run. ROADMAP M3 asks for "a clean VM of each OS"; only Fedora 45 was
   used, with the real 26.8.3.1 download (53 s, then a real conversion). Ubuntu is unverified.
 
+## M7: right-click entry
+
+- **Not tried in a real file manager.** On Linux the generated files were checked by content,
+  the Nautilus script was run with 20 paths (X-LNX-03), and E-APP-06/07 check that 20 files
+  from one start or 20 separate starts land in one window. Nobody clicked "Convert with
+  Duckvert" in Nautilus, Dolphin or Nemo, because that needs a desktop session driven by hand.
+  Manual check: install the AppImage or .deb, select 20 files in your file manager, choose
+  the entry, once with Duckvert closed and once with it open.
+- **Windows and macOS not run** (X-WIN-04, X-MAC-01, X-MAC-04). The registry commands and the
+  Quick Action bundle are unit-tested for their content only. The `document.wflow` format was
+  written from knowledge of Automator files, not copied from one Automator saved; it may need
+  adjusting on a Mac.
+- **Older Dolphin.** KDE Frameworks 5 reads service menus from
+  `~/.local/share/kservices5/ServiceMenus/`; only the KF6 folder (`kio/servicemenus`) is written.
+- **Removing the app on Linux** (deb, rpm, AppImage) cannot delete files in the user's home, so
+  the entry stays until it is turned off in Settings first. Windows' uninstaller removes it.
+- **"Open With" on Windows** is not offered (see IMPLEMENTATION.md section 16); the right-click
+  entry is.
+
 ## Known limits
 
 - **LibreOffice and network paths on Windows.** The app's LibreOffice profile blocks HTTP,

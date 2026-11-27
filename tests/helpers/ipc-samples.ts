@@ -35,6 +35,9 @@ export const VALID_REQUESTS: { [C in InvokeChannel]: IpcRequest<C> } = {
   'engines:libreoffice:setPath': { path: ABS },
   'engines:libreoffice:choose': undefined,
   'engines:libreoffice:openDownloadPage': undefined,
+  'integration:status': undefined,
+  'integration:set': { enabled: false },
+  'intake:ready': undefined,
 };
 
 /** Payloads that every guard must reject for its channel. */

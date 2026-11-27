@@ -25,12 +25,19 @@ export async function launch(
   } = {},
 ): Promise<Launched> {
   const userData = options.userData ?? mkdtempSync(join(tmpdir(), 'duckvert-e2e-'));
+  // The right-click entry is written under XDG_DATA_HOME: keep it out of the real home.
+  const xdgData = join(userData, 'xdg-data');
   const app = await electron.launch({
     ...(options.executablePath
       ? { executablePath: options.executablePath, args: options.args ?? [] }
       : { args: [ROOT, ...(options.args ?? [])] }),
     cwd: ROOT,
-    env: { ...process.env, DUCKVERT_USER_DATA: userData, ...options.env } as Record<string, string>,
+    env: {
+      ...process.env,
+      DUCKVERT_USER_DATA: userData,
+      XDG_DATA_HOME: xdgData,
+      ...options.env,
+    } as Record<string, string>,
   });
   const page = await app.firstWindow();
   const consoleErrors: string[] = [];

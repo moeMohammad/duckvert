@@ -74,6 +74,11 @@ export const UI = {
       ? `${format} files are not compressed here. Convert them to ${suggestion} instead, which is much smaller.`
       : `${format} files are not compressed here. Convert them to a smaller format instead.`,
   convertInstead: 'Convert instead',
+  integration: {
+    title: 'File manager',
+    toggle: 'Show “Convert with Duckvert” when right-clicking files',
+    checking: 'Checking…',
+  },
   status: {
     pending: 'Ready',
     queued: 'Waiting',

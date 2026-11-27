@@ -4,7 +4,7 @@ import { invalidVariants, VALID_REQUESTS } from '../../tests/helpers/ipc-samples
 import { INVOKE_CHANNELS, type InvokeChannel } from '../shared/ipc.ts';
 import { ConvertError } from '../shared/jobs.ts';
 import { defaultSettings } from '../shared/settings.ts';
-import { createHandlers, type HandlerDeps } from './handlers.ts';
+import { createHandlers, createReceivedPaths, type HandlerDeps } from './handlers.ts';
 import { createDispatcher, type Handlers, IpcRefusal, registerIpc } from './ipc.ts';
 
 const quietLog = { warn: () => {}, error: () => {} };
@@ -56,6 +56,12 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       },
       pickProgram: async () => null,
     },
+    integration: {
+      status: async () => ({ supported: true, enabled: true, detail: '' }),
+      set: async (enabled) => ({ supported: true, enabled, detail: '' }),
+    },
+    intake: { ready: () => {} },
+    received: createReceivedPaths(),
     broadcast: () => {},
     ...overrides,
   };
