@@ -494,7 +494,10 @@ test('U-FFM-20 GIF: palette filter graph, frame rate, width and loop', () => {
   const a = buildGifArgs(info(), { fps: 12, width: 480, loop: true }, '/o.gif').args;
   const vf = after(a, '-vf') ?? '';
   assert.match(vf, /^fps=12,scale=480:-1:flags=lanczos,split\[a\]\[b\];\[a\]palettegen/);
-  assert.match(vf, /paletteuse/);
+  assert.match(vf, /paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle$/);
+  assert.doesNotMatch(vf, /max_colors/);
+  const fewer = buildGifArgs(info(), { fps: 12, width: 480, loop: true, colours: 64 }, '/o.gif');
+  assert.match(after(fewer.args, '-vf') ?? '', /palettegen=stats_mode=diff:max_colors=64\[p\]/);
   assert.equal(after(a, '-loop'), '0');
   assert.equal(
     after(buildGifArgs(info(), { fps: 12, width: 480, loop: false }, '/o.gif').args, '-loop'),

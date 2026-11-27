@@ -261,8 +261,14 @@ test('U-SIZ-16 the Compress levels in code match CONVERSIONS.md section 4 for ev
   assert.deepEqual(nums(png[2]), [PNG_LEVELS.strong.colours]);
   const gif = row('gif');
   assert.equal(GIF_LEVELS.light.fps, null);
-  assert.deepEqual(nums(gif[1]), [GIF_LEVELS.balanced.fps, GIF_LEVELS.balanced.scale * 100]);
-  assert.deepEqual(nums(gif[2]), [GIF_LEVELS.strong.fps, GIF_LEVELS.strong.scale * 100]);
+  assert.equal(GIF_LEVELS.light.scale, 1);
+  assert.deepEqual(nums(gif[0]), [GIF_LEVELS.light.colours]);
+  for (const [i, l] of (['balanced', 'strong'] as const).entries())
+    assert.deepEqual(nums(gif[i + 1]), [
+      GIF_LEVELS[l].fps,
+      GIF_LEVELS[l].scale * 100,
+      GIF_LEVELS[l].colours,
+    ]);
   const video = row('mp4, mkv, webm, mov');
   assert.match(video[0] ?? '', /High/);
   assert.equal(VIDEO_LEVELS.light.quality, 'high');

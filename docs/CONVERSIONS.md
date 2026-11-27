@@ -174,7 +174,7 @@ Output format equals input format.
 | webp | `image` | quality 85 | 75 | 60 |
 | avif | `image` | quality 60 | 50 | 40 |
 | png | `image` | lossless, maximum effort | palette, 256 colours | palette, 64 colours |
-| gif | `gif` | re-optimise palette | 15 fps cap, 80% size | 10 fps cap, 60% size |
+| gif | `gif` | new 128-colour palette | 15 fps cap, 80% size, 128 colours | 10 fps cap, 60% size, 64 colours |
 | mp4, mkv, webm, mov | `video` | CRF as "High" | CRF as "Balanced" | CRF as "Small", capped at 720p |
 | mp3, m4a, aac, ogg, opus | `audio` | 192 kbps | 128 kbps | 96 kbps |
 | flac | `audio` | compression level 8 (lossless) | same | same |

@@ -518,6 +518,8 @@ export interface GifOptions {
   fps: number;
   width: number;
   loop: boolean;
+  /** Palette size (default 256); Compress uses fewer, which is what makes a GIF smaller. */
+  colours?: number;
 }
 
 /** Video (or GIF) → GIF with a generated palette, in one filter graph. */
@@ -526,7 +528,11 @@ export function buildGifArgs(info: MediaInfo, o: GifOptions, output: string): Pl
   const width = Math.max(2, Math.min(o.width, srcW));
   const srcFps = info.video?.fps ?? o.fps;
   const fps = Math.max(1, Math.min(o.fps, srcFps));
-  const graph = `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5`;
+  const colours = Math.max(2, Math.min(256, Math.round(o.colours ?? 256)));
+  const palette = colours < 256 ? `:max_colors=${colours}` : '';
+  // diff_mode=rectangle re-dithers only the part of each frame that changed, so the encoder
+  // can reuse the rest of the previous frame.
+  const graph = `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff${palette}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
   return {
     args: [
       '-map',

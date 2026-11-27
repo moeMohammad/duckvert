@@ -770,7 +770,9 @@ is for the ffmpeg-based `gif` converter.
 palette with 256, 128, 64 colours; then palette 64 with dimensions scaled as above.
 
 **GIF.** Lower the frame rate (to 15, then 10), then the width in steps of 20% (up to five
-steps). Every attempt is kept until a smaller one replaces it, so the smallest result survives
+steps). Compress also limits the palette (128 colours, 64 at Strong) and `paletteuse` uses
+`diff_mode=rectangle`: a fresh 256-colour palette never made a GIF from a palette-aware
+encoder smaller in testing, while 128 colours took 12% off the fixture. Every attempt is kept until a smaller one replaces it, so the smallest result survives
 when nothing fits.
 
 **Video.**
@@ -784,7 +786,8 @@ video_kbps = total_kbps − audio_kbps
 Lower the output height (1080 → 720 → 480 → 360 → 240) until
 `video_kbps × 1000 / (width × height × fps) ≥ 0.04` (H.264; use 0.03 for H.265, VP9, AV1).
 Encode in two passes with `-b:v`, `-maxrate 1.5×`, `-bufsize 2×`. If the result is over the
-limit, run once more with the bitrate multiplied by `maxBytes / actual × 0.97`.
+limit, run once more with the bitrate multiplied by `maxBytes / actual × 0.97`
+(`encodeToSize`: never a third encode).
 
 **Audio.** `kbps = maxBytes × 8 / duration_s / 1000 × 0.98`, snapped down to the codec's
 ladder. Floors: 32 kbps (Opus 16 kbps).
@@ -794,7 +797,8 @@ ladder. Floors: 32 kbps (Opus 16 kbps).
 **When the limit cannot be met.** Keep the smallest result, mark the job `done`, and add
 warning `target-size-missed` with the size reached.
 
-**Compress.** Levels map to the settings in CONVERSIONS.md section 4. A percentage target
+**Compress.** Levels map to the settings in CONVERSIONS.md section 4, held for every format
+in `src/converters/lib/compress-levels.ts` (U-SIZ-16 compares the two). A percentage target
 becomes `maxBytes = inputBytes × percent`. If the result is not smaller than the input,
 return `skipped: 'already-optimal'`.
 

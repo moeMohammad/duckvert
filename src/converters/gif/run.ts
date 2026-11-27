@@ -22,7 +22,7 @@ import {
 import { type MediaInfo, probe } from '../lib/probe.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
 
-const COMPRESS: Record<string, { fps: number | null; scale: number }> = GIF_LEVELS;
+const COMPRESS: Record<string, (typeof GIF_LEVELS)['light']> = GIF_LEVELS;
 
 /** Size ladder for GIFs: frame rate to 15, then 10, then width down 20% at a time. */
 export function gifLadder(start: GifOptions): GifOptions[] {
@@ -97,8 +97,9 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
             fps: level.fps === null ? srcFps : Math.min(srcFps, level.fps),
             width: Math.round(info.video.displayWidth * level.scale),
             loop: true,
+            colours: level.colours,
           }
-        : { fps: srcFps, width: info.video.displayWidth, loop: true };
+        : { fps: srcFps, width: info.video.displayWidth, loop: true, colours: 128 };
     const { out, warnings } = await toGif(req, ctx, info, start, targetBytes(req, inputBytes));
     if ((await sizeOf(out)) >= inputBytes)
       return { outputs: [], warnings: [], skipped: 'already-optimal' };

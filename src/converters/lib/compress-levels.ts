@@ -21,11 +21,14 @@ export const PNG_LEVELS: Record<Level, { palette: boolean; colours: number }> = 
   strong: { palette: true, colours: 64 },
 };
 
-/** GIF (ffmpeg): frame-rate cap and size factor. */
-export const GIF_LEVELS: Record<Level, { fps: number | null; scale: number }> = {
-  light: { fps: null, scale: 1 },
-  balanced: { fps: 15, scale: 0.8 },
-  strong: { fps: 10, scale: 0.6 },
+/**
+ * GIF (ffmpeg): frame-rate cap, size factor and palette size. A fresh 256-colour palette
+ * never made a GIF from a palette-aware encoder smaller in testing; 128 colours did.
+ */
+export const GIF_LEVELS: Record<Level, { fps: number | null; scale: number; colours: number }> = {
+  light: { fps: null, scale: 1, colours: 128 },
+  balanced: { fps: 15, scale: 0.8, colours: 128 },
+  strong: { fps: 10, scale: 0.6, colours: 64 },
 };
 
 /** Video: the CRF quality preset of the Convert screen, and a height cap. */

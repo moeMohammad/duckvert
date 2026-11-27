@@ -777,14 +777,14 @@ absent, except in CI, where it is installed (section 15).
 | I-CMP-01 | Each format and each level: output is smaller than the input, same format, still opens |
 | I-CMP-02 | Strong ≤ Balanced ≤ Light in size, for each format |
 | I-CMP-03 | Compress strips image metadata by default and applies orientation first |
-| I-CMP-04 | Already-small inputs report `already-optimal` and write nothing |
+| I-CMP-04 | Already-small inputs (a JPEG stored at quality 30, the text-only PDF) report `already-optimal` and write nothing |
 | I-CMP-05 | Output name ends in `-compressed` |
 | I-CMP-06 | Formats not offered in Compress (wav, aiff, bmp, tiff) are rejected with `unsupported-route` |
-| I-SIZ-01 | Image, target 50% of original, for jpg, webp, avif, png: `bytes ≤ maxBytes`, and at least 70% of the target is used |
+| I-SIZ-01 | Image, target 50% of original, for jpg, webp, avif, png: `bytes ≤ maxBytes`; for jpg, webp and avif at least 70% of the target is used (PNG has no quality to search: its ladder stops at the first step that fits, which for the fixture is a palette at about 60%) |
 | I-SIZ-02 | Image, tiny target forcing a resize: fits, aspect ratio kept |
-| I-SIZ-03 | Image, impossible target (100 bytes): `target-size-missed`, output still opens |
+| I-SIZ-03 | Image, impossible target (100 bytes, JPEG, whose headers alone are larger): `target-size-missed`, output still opens |
 | I-SIZ-04 | Video, target 50%: `bytes ≤ maxBytes`, duration unchanged, plays |
-| I-SIZ-05 | Video, target forcing a resolution drop: fits, height stepped down |
+| I-SIZ-05 | Video, target forcing a resolution drop (a 640×480 clip made by the test, 60 KB for 2 s): fits, height stepped down |
 | I-SIZ-06 | Video, impossible target: warning, playable file |
 | I-SIZ-07 | Audio, target 50% for mp3, m4a, ogg, opus: fits, duration unchanged |
 | I-SIZ-08 | PDF, target 50% on the image-heavy fixture: fits; on the text-only fixture: warning |
