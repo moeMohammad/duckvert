@@ -25,6 +25,15 @@ export interface IntegrationStatus {
   detail: string;
 }
 
+export interface AboutInfo {
+  version: string;
+  electron: string;
+  chrome: string;
+  ffmpeg: string | null;
+  /** The contents of licenses.txt, or null if this build has none (development). */
+  licences: string | null;
+}
+
 export interface IpcInvokeMap {
   'files:inspect': { request: { paths: string[] }; response: InspectResult };
   'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
@@ -53,6 +62,7 @@ export interface IpcInvokeMap {
   'integration:set': { request: { enabled: boolean }; response: IntegrationStatus };
   /** The renderer can take files: main sends any it is holding (command line, right-click). */
   'intake:ready': { request: undefined; response: undefined };
+  'app:about': { request: undefined; response: AboutInfo };
 }
 
 export interface IpcEventMap {
@@ -93,6 +103,7 @@ const invokeChannels: Record<InvokeChannel, true> = {
   'integration:status': true,
   'integration:set': true,
   'intake:ready': true,
+  'app:about': true,
 };
 const eventChannels: Record<EventChannel, true> = {
   'jobs:event': true,

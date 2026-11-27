@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { stat, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import {
@@ -339,6 +339,19 @@ async function start(): Promise<void> {
       set: (enabled) => integration.set(enabled),
     },
     intake: { ready: () => intake.ready() },
+    about: async () => ({
+      version: app.getVersion(),
+      electron: process.versions.electron ?? '',
+      chrome: process.versions.chrome ?? '',
+      ffmpeg: await libreoffice
+        .status()
+        .then((s) => s.ffmpeg.version)
+        .catch(() => null),
+      // Written by scripts/licenses.mjs next to the bundles in out/.
+      licences: await readFile(join(import.meta.dirname, '..', 'licenses.txt'), 'utf8').catch(
+        () => null,
+      ),
+    }),
     received,
     broadcast: send,
   });

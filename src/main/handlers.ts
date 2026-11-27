@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
-import type { InspectResult, IntegrationStatus, IpcEventMap } from '../shared/ipc.ts';
+import type { AboutInfo, InspectResult, IntegrationStatus, IpcEventMap } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
 import { type Handlers, IpcRefusal } from './ipc.ts';
 import type { Queue } from './queue/queue.ts';
@@ -38,6 +38,7 @@ export interface HandlerDeps {
     set(enabled: boolean): Promise<IntegrationStatus>;
   };
   intake: { ready(): void };
+  about(): Promise<AboutInfo>;
   /** Paths the user gave the app; shared with intake, which adds to it too. */
   received: ReceivedPaths;
   broadcast<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void;
@@ -140,5 +141,6 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       deps.intake.ready();
       return undefined;
     },
+    'app:about': () => deps.about(),
   };
 }

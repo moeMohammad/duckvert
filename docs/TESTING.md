@@ -106,6 +106,7 @@ All in `tests/helpers/`, written in-house.
 | `httpFixtureServer()` | Local `node:http` server with switches: honour or ignore `Range`, redirect chain, stall after N bytes, drop the connection, wrong `Content-Length`, HTTP 404/500 |
 | `fakeWorker()` | An in-process stand-in for a worker process that speaks the worker protocol, with scripted behaviour (succeed, fail, hang, exit, never reply) |
 | `runJob(spec)` | Integration helper: runs one job through the real registry, runner and commit code without Electron, returning the finished `Job` |
+| `listAsar(file)`, `readAsarFile(file, path)` | Packaging helper (`tests/helpers/asar.ts`): reads the file list and packed files of `app.asar` without a package |
 | `testPrintHost()` | Integration helper (`tests/helpers/print-host.ts`): starts Electron once per test process on `print-host-main.mjs`, which runs the app's real print host and window. `runJob` sends print calls there after the same checks main makes, so markup → PDF integration tests print for real. It needs a display (`xvfb-run` on Linux CI) |
 | `listTree(dir)` | Recursive file listing, used to assert "nothing left behind" |
 | `processAlive(pid)` | Whether a process still exists, used after cancel |

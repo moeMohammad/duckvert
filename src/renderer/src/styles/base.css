@@ -532,3 +532,13 @@ fieldset.segmented {
   border-radius: var(--radius);
   padding: var(--size-2) var(--size-3);
 }
+
+.licences textarea {
+  width: 100%;
+  resize: vertical;
+  font-family: var(--font-mono, monospace);
+  font-size: var(--text-sm);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--size-2);
+}

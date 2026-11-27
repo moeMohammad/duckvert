@@ -74,6 +74,14 @@ export const UI = {
       ? `${format} files are not compressed here. Convert them to ${suggestion} instead, which is much smaller.`
       : `${format} files are not compressed here. Convert them to a smaller format instead.`,
   convertInstead: 'Convert instead',
+  about: {
+    title: 'About',
+    version: (v: string) => `Duckvert ${v}`,
+    runtime: (electron: string, chrome: string) => `Electron ${electron}, Chromium ${chrome}`,
+    ffmpeg: (v: string | null) => `ffmpeg ${v ?? 'not found'}`,
+    licences: 'Third-party licences',
+    noLicences: 'The licence list is written when the app is built (npm run build).',
+  },
   integration: {
     title: 'File manager',
     toggle: 'Show “Convert with Duckvert” when right-clicking files',

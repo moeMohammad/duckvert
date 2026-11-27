@@ -170,7 +170,7 @@ Node and loads no conversion library.
 | `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (X-ALL-01, K-02) |
 | `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
-| `npm run build` | Production bundles into `out/`. Run after every change (see AGENTS.md) |
+| `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`. Run after every change (see AGENTS.md) |
 | `npm run dist` | Installer for the current platform into `dist/` |
 
 `postinstall` downloads the Electron binary, then runs `engines:fetch` (skipped when the
@@ -859,6 +859,7 @@ Request/response (`ipcRenderer.invoke`):
 | `integration:status` | — | `{ supported: boolean; enabled: boolean; detail: string }` |
 | `integration:set` | `{ enabled: boolean }` | same (saves the setting, then installs or removes) |
 | `intake:ready` | — | — (the renderer can take files; held batches are sent) |
+| `app:about` | — | `AboutInfo`: version, Electron and Chromium versions, ffmpeg version, the licences text (or null in a development build without `out/licenses.txt`) |
 | `shell:showInFolder` | `{ path: string }` | — |
 | `shell:openPath` | `{ path: string }` | — |
 
@@ -1093,7 +1094,20 @@ files committed to the repository.
   dependency walk leaves it out, and it drops nested `node_modules` folders). The worker puts
   `sharp-wasm/node_modules` on its module path (`NODE_PATH` + `Module._initPaths()`).
 - `publish: null` (no update metadata is written; auto-update is out of scope)
-- `fileAssociations`: every readable extension, `role: Viewer`, `rank: Alternate`
+- `fileAssociations` (macOS and Linux, defined once under `linux` and reused): every readable
+  format, `role: Viewer`, `rank: Alternate`; none on Windows (section 16). P-PKG-01 keeps the
+  list equal to the catalogue.
+- `compression: maximum`: with the default the AppImage was 231 MB, over the 200 MB budget
+  (K-07); with xz it is 175 MB (deb and rpm smaller).
+- `files` leaves out `@img/sharp-linux-x64` and `@img/sharp-libvips-linux-x64`: on Linux the
+  worker always loads sharp's WebAssembly build, so the native binaries (18 MB) never load.
+- Icon: `resources/build/icon.png` (1024 px), rendered from `icon.svg` by
+  `scripts/make-icon.mjs`; electron-builder derives each platform's icon from it.
+- Third-party licences: `scripts/licenses.mjs` (run by `npm run build`) walks the production
+  dependency tree from `package.json` (plus sharp's WebAssembly build on Linux) and writes
+  every package's licence text, ffmpeg's GPL text with its pinned source, and notes for
+  Electron/Chromium and LibreOffice to `out/licenses.txt`. Settings → About shows it
+  (`app:about`).
 - Linux: `AppImage`, `rpm`, `deb`, category `Utility`
 - Windows: `nsis`, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
 - macOS: `dmg`, `arm64`, ad-hoc signature (`identity: "-"`), hardened runtime off

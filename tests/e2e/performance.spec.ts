@@ -82,6 +82,39 @@ test('R-05 the renderer stays under 300 MB with 5,000 rows', async () => {
   }
 });
 
+test('R-06 the worker stays under 1.5 GB turning the 300-page pdf into images', async () => {
+  test.setTimeout(300_000);
+  const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-r06-'));
+  const run = await launch();
+  try {
+    const p = join(dir, 'long.pdf');
+    copyFileSync(join(GENERATED_FIXTURES_DIR, 'long.pdf'), p);
+    await addFiles(run, [p]);
+    await run.page.getByLabel('Target format for long.pdf').selectOption('png');
+    await run.page.getByRole('button', { name: 'Start' }).click();
+    const row = run.page.locator('.file-row', { hasText: 'long.pdf' });
+    let peak = 0;
+    while (!(await row.textContent())?.includes('Done')) {
+      const kb = await run.app.evaluate(({ app }) =>
+        app
+          .getAppMetrics()
+          .filter((m) => m.type === 'Utility')
+          .reduce((max, m) => Math.max(max, m.memory.workingSetSize), 0),
+      );
+      peak = Math.max(peak, kb);
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    test
+      .info()
+      .annotations.push({ type: 'R-06', description: `peak ${(peak / 1024).toFixed(0)} MB` });
+    expect(readdirSync(join(dir, 'long')).length).toBe(300);
+    expect(peak / 1024 / 1024).toBeLessThan(1.5);
+  } finally {
+    await run.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('R-07 the worker stays under 1.5 GB converting an 8000×8000 image', async () => {
   test.setTimeout(120_000);
   const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-r07-'));

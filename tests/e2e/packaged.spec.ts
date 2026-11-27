@@ -42,4 +42,38 @@ test.describe('packaged app', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  test('K-02 one conversion of each engine family works in the packaged app', async () => {
+    test.setTimeout(120_000);
+    const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-k02-'));
+    const run = await launch({ executablePath });
+    try {
+      const cases = [
+        ['gradient.png', 'photo.png', 'webp', 'photo.webp'],
+        ['clip.mp4', 'clip.mp4', 'webm', 'clip.webm'],
+        ['text.pdf', 'paper.pdf', 'png', 'paper'],
+        ['markup/doc.md', 'doc.md', 'pdf', 'doc.pdf'],
+        ['people.csv', 'people.csv', 'xlsx', 'people.xlsx'],
+      ] as const;
+      const paths = cases.map(([fixture, name]) => {
+        const p = join(dir, name);
+        copyFileSync(join(GENERATED_FIXTURES_DIR, fixture), p);
+        return p;
+      });
+      await addFiles(run, paths);
+      for (const [, name, to] of cases)
+        await run.page.getByLabel(`Target format for ${name}`).selectOption(to);
+      await run.page.getByRole('button', { name: 'Start' }).click();
+      for (const [, name, , out] of cases) {
+        await expect(run.page.locator('.file-row', { hasText: name })).toContainText('Done', {
+          timeout: 60_000,
+        });
+        // pdf → png writes one image per page, here a one-page folder or file.
+        expect(existsSync(join(dir, out)) || existsSync(join(dir, `${out}.png`))).toBe(true);
+      }
+    } finally {
+      await run.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

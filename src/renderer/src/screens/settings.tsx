@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import type { EngineStatus } from '../../../shared/engines.ts';
-import type { IntegrationStatus } from '../../../shared/ipc.ts';
+import type { AboutInfo, IntegrationStatus } from '../../../shared/ipc.ts';
 import type { Settings } from '../../../shared/settings.ts';
+import { TIMEOUT_MAX, TIMEOUT_MIN } from '../../../shared/settings.ts';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
 import { useStore } from '../lib/use-store.ts';
@@ -9,6 +10,34 @@ import { engines, settings } from '../stores/index.ts';
 
 const select = (s: Settings) => s;
 const selectEngines = (s: ReturnType<typeof engines.get>) => s;
+
+function AboutSection() {
+  const [about, setAbout] = useState<AboutInfo | null>(null);
+  useEffect(() => {
+    void api.appAbout().then(setAbout);
+  }, []);
+  return (
+    <section aria-labelledby="set-about">
+      <h2 id="set-about">{UI.about.title}</h2>
+      {about && (
+        <>
+          <p>{UI.about.version(about.version)}</p>
+          <p className="muted">
+            {UI.about.runtime(about.electron, about.chrome)} · {UI.about.ffmpeg(about.ffmpeg)}
+          </p>
+          <details className="licences">
+            <summary>{UI.about.licences}</summary>
+            {about.licences ? (
+              <textarea readOnly rows={16} aria-label={UI.about.licences} value={about.licences} />
+            ) : (
+              <p className="muted">{UI.about.noLicences}</p>
+            )}
+          </details>
+        </>
+      )}
+    </section>
+  );
+}
 
 function IntegrationSection({ enabled }: { enabled: boolean }) {
   const id = useId();
@@ -138,6 +167,7 @@ export function SettingsScreen() {
     light: useId(),
     heavy: useId(),
     notify: useId(),
+    officeTimeout: useId(),
   };
   return (
     <div className="settings">
@@ -240,9 +270,27 @@ export function SettingsScreen() {
             <option value="2">2</option>
           </select>
         </div>
+        <div className="field">
+          <label htmlFor={ids.officeTimeout}>Time limit for each Office document (seconds)</label>
+          <input
+            id={ids.officeTimeout}
+            type="number"
+            min={TIMEOUT_MIN}
+            max={TIMEOUT_MAX}
+            step={10}
+            defaultValue={s.libreoffice.timeoutSeconds}
+            key={s.libreoffice.timeoutSeconds}
+            onBlur={(e) => {
+              const n = Number(e.target.value);
+              if (Number.isFinite(n) && n !== s.libreoffice.timeoutSeconds)
+                save({ libreoffice: { ...s.libreoffice, timeoutSeconds: n } });
+            }}
+          />
+        </div>
       </section>
       <IntegrationSection enabled={s.integration.contextMenu} />
       <EnginesSection />
+      <AboutSection />
     </div>
   );
 }

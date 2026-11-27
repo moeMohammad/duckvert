@@ -61,6 +61,7 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       set: async (enabled) => ({ supported: true, enabled, detail: '' }),
     },
     intake: { ready: () => {} },
+    about: async () => ({ version: '0', electron: '', chrome: '', ffmpeg: null, licences: null }),
     received: createReceivedPaths(),
     broadcast: () => {},
     ...overrides,
@@ -180,4 +181,35 @@ test('U-IPC-05 settings:set broadcasts settings:changed', async () => {
   const r2 = await createDispatcher(refused, quietLog)('settings:set', { theme: 'x' }, true);
   assert.equal(r2.ok, false);
   assert.equal(sent.length, 1);
+});
+
+test('U-IPC-04 engines:libreoffice:setPath refuses a path that is not an existing file', async (t) => {
+  const { createLibreOfficeManager } = await import('./engines/libreoffice/manager.ts');
+  const { tempDir } = await import('../../tests/helpers/temp.ts');
+  const { join } = await import('node:path');
+  const dir = await tempDir(t);
+  const saved: (string | null)[] = [];
+  const manager = createLibreOfficeManager({
+    locator: { locate: async () => null, clear: () => {} },
+    installer: null,
+    pinned: null,
+    profileDir: join(dir, 'p'),
+    emit: () => {},
+    ffmpeg: { path: '', version: async () => null },
+    settings: { customPath: () => null, setCustomPath: async (p) => void saved.push(p) },
+    probe: async () => '26.8.3.1',
+    onInstalled: () => {},
+    onDeclined: () => {},
+    officeBusy: () => false,
+  });
+  const handlers = createHandlers(
+    fakeDeps({ engines: { ...fakeDeps().engines, setPath: (p) => manager.setPath(p) } }),
+  );
+  const dispatch = createDispatcher(handlers, quietLog);
+  for (const path of [join(dir, 'missing-soffice'), dir]) {
+    const r = await dispatch('engines:libreoffice:setPath', { path }, true);
+    assert.equal(r.ok, false, path);
+    if (!r.ok) assert.equal(r.error.code, 'not-found');
+  }
+  assert.deepEqual(saved, [], 'nothing was saved');
 });
