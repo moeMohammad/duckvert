@@ -1,0 +1,133 @@
+import { spawnSync } from 'node:child_process';
+import sharp from 'sharp';
+import { FFMPEG } from './engines.ts';
+
+export interface ImageProbe {
+  format: string | undefined;
+  width: number;
+  height: number;
+  channels: number;
+  pages: number;
+  hasAlpha: boolean;
+  orientation: number | undefined;
+  hasExif: boolean;
+  hasIcc: boolean;
+  hasXmp: boolean;
+  density: number | undefined;
+}
+
+export async function probeImage(file: string): Promise<ImageProbe> {
+  const m = await sharp(file, { animated: true, limitInputPixels: false }).metadata();
+  return {
+    format: m.format,
+    width: m.width ?? 0,
+    height: m.pageHeight ?? m.height ?? 0,
+    channels: m.channels ?? 0,
+    pages: m.pages ?? 1,
+    hasAlpha: m.hasAlpha ?? false,
+    orientation: m.orientation,
+    hasExif: m.exif !== undefined,
+    hasIcc: m.icc !== undefined,
+    hasXmp: m.xmp !== undefined,
+    density: m.density,
+  };
+}
+
+export interface StreamProbe {
+  index: number;
+  type: string;
+  codec: string;
+  width?: number;
+  height?: number;
+  frameRate?: number;
+  sampleRate?: number;
+  channels?: number;
+  bitRate?: number;
+  duration?: number;
+  tags: Record<string, string>;
+  disposition: Record<string, number>;
+}
+
+export interface MediaProbe {
+  container: string;
+  duration: number;
+  size: number;
+  bitRate: number;
+  streams: StreamProbe[];
+  tags: Record<string, string>;
+  chapters: number;
+  raw: unknown;
+}
+
+function rate(value: unknown): number | undefined {
+  if (typeof value !== 'string') return undefined;
+  const [n, d] = value.split('/').map(Number);
+  if (n === undefined || !Number.isFinite(n)) return undefined;
+  if (d === undefined) return n;
+  return d === 0 ? undefined : n / d;
+}
+
+export function probeMedia(file: string): MediaProbe {
+  const r = spawnSync(
+    FFMPEG.ffprobe,
+    [
+      '-v',
+      'error',
+      '-print_format',
+      'json',
+      '-show_format',
+      '-show_streams',
+      '-show_chapters',
+      file,
+    ],
+    { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  );
+  if (r.status !== 0) throw new Error(`ffprobe failed for ${file}: ${r.stderr}`);
+  const json = JSON.parse(r.stdout) as {
+    format: Record<string, unknown>;
+    streams: Record<string, unknown>[];
+    chapters?: unknown[];
+  };
+  const fmt = json.format;
+  return {
+    container: String(fmt.format_name ?? ''),
+    duration: Number(fmt.duration ?? 0),
+    size: Number(fmt.size ?? 0),
+    bitRate: Number(fmt.bit_rate ?? 0),
+    tags: (fmt.tags as Record<string, string>) ?? {},
+    chapters: json.chapters?.length ?? 0,
+    streams: json.streams.map((s) => ({
+      index: Number(s.index),
+      type: String(s.codec_type),
+      codec: String(s.codec_name),
+      width: s.width === undefined ? undefined : Number(s.width),
+      height: s.height === undefined ? undefined : Number(s.height),
+      frameRate: rate(s.avg_frame_rate) ?? rate(s.r_frame_rate),
+      sampleRate: s.sample_rate === undefined ? undefined : Number(s.sample_rate),
+      channels: s.channels === undefined ? undefined : Number(s.channels),
+      bitRate: s.bit_rate === undefined ? undefined : Number(s.bit_rate),
+      duration: s.duration === undefined ? undefined : Number(s.duration),
+      tags: (s.tags as Record<string, string>) ?? {},
+      disposition: (s.disposition as Record<string, number>) ?? {},
+    })),
+    raw: json,
+  };
+}
+
+/** Mean absolute difference per channel (0–255) between two images of equal size. */
+export async function pixelDiff(a: string | Buffer, b: string | Buffer): Promise<number> {
+  const [ra, rb] = await Promise.all(
+    [a, b].map((x) =>
+      sharp(x).removeAlpha().toColourspace('srgb').raw().toBuffer({ resolveWithObject: true }),
+    ),
+  );
+  if (!ra || !rb) throw new Error('decode failed');
+  if (ra.info.width !== rb.info.width || ra.info.height !== rb.info.height) {
+    throw new Error(
+      `size differs: ${ra.info.width}x${ra.info.height} vs ${rb.info.width}x${rb.info.height}`,
+    );
+  }
+  let sum = 0;
+  for (let i = 0; i < ra.data.length; i++) sum += Math.abs((ra.data[i] ?? 0) - (rb.data[i] ?? 0));
+  return sum / ra.data.length;
+}
