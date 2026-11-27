@@ -6,7 +6,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { RunContext } from '../types.ts';
 import { runEngine } from './engine.ts';
-import { ffmpegInput } from './ffmpeg-args.ts';
+import { ffmpegInputFor } from './ffmpeg-args.ts';
 
 function tempName(stagingDir: string, ext: string): string {
   return join(stagingDir, `.bridge-${randomBytes(6).toString('hex')}.${ext}`);
@@ -15,6 +15,7 @@ function tempName(stagingDir: string, ext: string): string {
 /** Decode the first video stream (or `streamIndex`) of `input` into PNG bytes. */
 export async function decodeToPng(
   input: string,
+  format: string,
   stagingDir: string,
   ctx: RunContext,
   opts: { streamIndex?: number } = {},
@@ -26,7 +27,17 @@ export async function decodeToPng(
     await runEngine(
       ctx,
       ctx.engines.ffmpeg,
-      [...ffmpegInput(input), ...map, '-frames:v', '1', '-c:v', 'png', '-f', 'image2', out],
+      [
+        ...ffmpegInputFor(input, format),
+        ...map,
+        '-frames:v',
+        '1',
+        '-c:v',
+        'png',
+        '-f',
+        'image2',
+        out,
+      ],
       { errorCode: 'input-corrupt' },
     );
     return await readFile(out);
@@ -46,7 +57,7 @@ export async function encodeBmp(
   await writeFile(src, png);
   try {
     await runEngine(ctx, ctx.engines.ffmpeg, [
-      ...ffmpegInput(src),
+      ...ffmpegInputFor(src, 'png'),
       '-frames:v',
       '1',
       '-c:v',

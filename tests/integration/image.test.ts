@@ -446,7 +446,7 @@ test('U-BRG-01 the ffmpeg bridge writes its intermediate inside staging and dele
     engines: { ffmpeg: FFMPEG.ffmpeg, ffprobe: FFMPEG.ffprobe },
     host: { printToPdf: async () => {} },
   };
-  const png = await decodeToPng(fixture('gradient.bmp'), dir, ctx);
+  const png = await decodeToPng(fixture('gradient.bmp'), 'bmp', dir, ctx);
   assert.equal((await sharp(png).metadata()).width, 64);
   assert.deepEqual(readdirSync(dir), []);
 });

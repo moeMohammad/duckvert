@@ -85,13 +85,13 @@ async function loadSource(
   if (!first) throw new ConvertError('internal', 'No input.');
   let input: string | Buffer = first.path;
   if (first.format === 'heic' || first.format === 'bmp') {
-    input = await decodeToPng(first.path, req.stagingDir, ctx);
+    input = await decodeToPng(first.path, first.format, req.stagingDir, ctx);
   } else if (first.format === 'ico') {
     const data = await readFile(first.path);
     const entry = largestEntry(readIcoDirectory(data));
     input = entry.isPng
       ? data.subarray(entry.offset, entry.offset + entry.size)
-      : await decodeToPng(first.path, req.stagingDir, ctx, { streamIndex: entry.index });
+      : await decodeToPng(first.path, 'ico', req.stagingDir, ctx, { streamIndex: entry.index });
   }
   let meta: Metadata;
   try {

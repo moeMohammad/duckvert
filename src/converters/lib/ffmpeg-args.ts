@@ -35,3 +35,43 @@ export function ffprobeArgs(input: string): string[] {
 export function nullDevice(platform: NodeJS.Platform): string {
   return platform === 'win32' ? 'NUL' : '/dev/null';
 }
+
+/**
+ * The demuxer for a detected input format. Forcing it keeps ffmpeg from treating a file as a
+ * playlist (hls, concat) or an image sequence pattern, whatever its content claims.
+ */
+const DEMUXERS: Record<string, string[]> = {
+  mp4: ['-f', 'mov'],
+  mov: ['-f', 'mov'],
+  m4a: ['-f', 'mov'],
+  '3gp': ['-f', 'mov'],
+  heic: ['-f', 'mov'],
+  mkv: ['-f', 'matroska'],
+  webm: ['-f', 'matroska'],
+  avi: ['-f', 'avi'],
+  flv: ['-f', 'flv'],
+  wmv: ['-f', 'asf'],
+  wma: ['-f', 'asf'],
+  mpeg: ['-f', 'mpeg'],
+  ts: ['-f', 'mpegts'],
+  mp3: ['-f', 'mp3'],
+  wav: ['-f', 'wav'],
+  flac: ['-f', 'flac'],
+  aac: ['-f', 'aac'],
+  ogg: ['-f', 'ogg'],
+  opus: ['-f', 'ogg'],
+  aiff: ['-f', 'aiff'],
+  gif: ['-f', 'gif'],
+  ico: ['-f', 'ico'],
+  png: ['-f', 'image2', '-pattern_type', 'none'],
+  bmp: ['-f', 'image2', '-pattern_type', 'none'],
+};
+
+export function demuxerArgs(format: string): string[] {
+  return DEMUXERS[format] ?? [];
+}
+
+/** Every ffmpeg run: the fixed prefix, the forced demuxer, then the input. */
+export function ffmpegInputFor(input: string, format: string): string[] {
+  return ffmpegInput(input, demuxerArgs(format));
+}
