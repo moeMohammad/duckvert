@@ -341,6 +341,12 @@ XLSX support covers cell values only:
 
 The XLSX code is Duckvert's own; its specification is [XLSX-LIBRARY.md](XLSX-LIBRARY.md).
 
+CSV details: an empty unquoted cell is empty (`null`), a quoted `""` is empty text; quoted
+values are type-detected too (`"3"` is a number); numbers follow
+`-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?` with at most 15 significant digits (`.5`, `-007`, `1e400`
+stay text); ragged rows are padded to the widest row; CSV and TSV output use CRLF line
+endings. Formula-like values (`=`, `+`, `-`, `@` at the start) are written as they are.
+
 XML attributes map to keys prefixed `@_`, and element text to `#text`. Input is read as
 UTF-8 (a byte-order mark is honoured); output is UTF-8. Files over 200 MB are refused in v1.
 
