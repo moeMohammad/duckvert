@@ -44,6 +44,16 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   copy in `.cache/lo` instead. Installing `libreoffice-writer`, `-calc` and `-impress` fixes
   the system copy.
 
+## Needs files from Excel and Google Sheets
+
+- **XLSX workbooks saved by Excel and Google Sheets** (`tests/fixtures/xlsx/excel-basic.xlsx`,
+  `excel-1904.xlsx`, `excel-strict.xlsx`, `gsheets-basic.xlsx`; how to make each is in
+  `tests/fixtures/xlsx/README.md`). Neither program runs here. U-XLS-26…29 are skipped with
+  that reason, and the M5 "done when" item "XLSX fixtures saved by Excel, LibreOffice and
+  Google Sheets all read correctly" is verified for LibreOffice only.
+- **An XLSX the app writes opens in Excel** (M5, "checked by hand"). Checked in LibreOffice
+  only (I-DAT-04). To check: convert `people.csv` to xlsx and open the result in Excel.
+
 ## Needs your review
 
 - **sharp runs as WebAssembly on Linux.** Native sharp crashes inside Electron on Linux
