@@ -5,6 +5,7 @@ import { announcements } from './lib/announce.ts';
 import { UI } from './lib/messages.ts';
 import { useStore } from './lib/use-store.ts';
 import { ConvertScreen } from './screens/convert.tsx';
+import { PdfToolsScreen } from './screens/pdf-tools.tsx';
 import { NotYet } from './screens/placeholder.tsx';
 import { SettingsScreen } from './screens/settings.tsx';
 import { connect, settings } from './stores/index.ts';
@@ -58,7 +59,7 @@ export function App() {
         <h1>{UI.screens[screen]}</h1>
         {screen === 'convert' && <ConvertScreen />}
         {screen === 'compress' && <NotYet what="Compress" />}
-        {screen === 'pdf' && <NotYet what="PDF tools" />}
+        {screen === 'pdf' && <PdfToolsScreen />}
         {screen === 'settings' && <SettingsScreen />}
       </main>
       <EngineDialog />

@@ -96,7 +96,7 @@ test('U-RND-04 targets for each readable format equal the routes in the descript
     assert.deepEqual(new Set(targetsFor('convert', from)), tos, from);
   assert.deepEqual(
     targetsFor('convert', 'png').sort(),
-    ['avif', 'bmp', 'gif', 'ico', 'jpg', 'tiff', 'webp']
+    ['avif', 'bmp', 'gif', 'ico', 'jpg', 'pdf', 'tiff', 'webp']
       .sort()
       .filter((t) => expected.get('png')?.has(t)),
   );
@@ -191,4 +191,61 @@ test('U-RND-15 last-used options apply to the same route only', () => {
   assert.equal(initialOptions(fields, last[routeKey('convert', 'png', 'webp')]).quality, 82);
   const webp = fieldsFor('convert', ['png'], 'webp');
   assert.equal(initialOptions(webp, { quality: 500 }).quality, 100);
+});
+
+test('U-RND-11 page-range text parses; zero, reversed, letters and pages past the end are rejected', async () => {
+  const { parseRanges, resolveRanges } = await import('../../../shared/pages.ts');
+  const r = parseRanges('1-3, 7, 10-');
+  assert.ok(r.ok);
+  if (r.ok)
+    assert.deepEqual(r.ranges, [
+      { start: 1, end: 3 },
+      { start: 7, end: 7 },
+      { start: 10, end: null },
+    ]);
+  for (const bad of ['0', '5-2', 'a-b', '', '1,,2', '-3']) {
+    const x = parseRanges(bad);
+    assert.equal(x.ok, false, bad);
+    if (!x.ok) assert.ok(x.error.length > 5);
+  }
+  const past = resolveRanges([{ start: 9, end: 12 }], 10);
+  assert.equal(past.ok, false);
+  if (!past.ok) assert.match(past.error, /12.*10 pages/);
+});
+
+test('U-RND-12 split modes give the expected page groups for a 10-page document', async () => {
+  const { splitGroups } = await import('../../../shared/pages.ts');
+  const g = (mode: 'ranges' | 'every' | 'single', o = {}) => {
+    const r = splitGroups(mode, 10, o);
+    return r.ok ? r.groups : r.error;
+  };
+  assert.deepEqual(g('single'), [[1], [2], [3], [4], [5], [6], [7], [8], [9], [10]]);
+  assert.deepEqual(g('every', { every: 4 }), [
+    [1, 2, 3, 4],
+    [5, 6, 7, 8],
+    [9, 10],
+  ]);
+  assert.deepEqual(g('ranges', { ranges: '1-2, 9-' }), [
+    [1, 2],
+    [9, 10],
+  ]);
+  assert.deepEqual(g('ranges', { ranges: '2-4, 3-5' }), [
+    [2, 3, 4],
+    [3, 4, 5],
+  ]);
+  assert.equal(typeof g('every', { every: 0 }), 'string');
+});
+
+test('U-RND-13 reorder: up, down, first, last; out-of-range indices change nothing', async () => {
+  const { moveItem } = await import('./reorder.ts');
+  const l = ['a', 'b', 'c', 'd'];
+  assert.deepEqual(moveItem(l, 2, 'up'), ['a', 'c', 'b', 'd']);
+  assert.deepEqual(moveItem(l, 1, 'down'), ['a', 'c', 'b', 'd']);
+  assert.deepEqual(moveItem(l, 3, 'first'), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveItem(l, 0, 'last'), ['b', 'c', 'd', 'a']);
+  assert.deepEqual(moveItem(l, 0, 'up'), l);
+  assert.deepEqual(moveItem(l, 3, 'down'), l);
+  assert.deepEqual(moveItem(l, 9, 'up'), l);
+  assert.deepEqual(moveItem(l, -1, 'first'), l);
+  assert.deepEqual(moveItem(l, 1, 3), ['a', 'c', 'd', 'b']);
 });

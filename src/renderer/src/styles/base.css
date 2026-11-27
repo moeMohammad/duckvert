@@ -452,3 +452,76 @@ textarea.log {
 .modal progress {
   width: 100%;
 }
+
+.pdf-tools {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+  flex: 1;
+  min-height: 0;
+}
+
+.segmented {
+  display: flex;
+  gap: 0;
+
+  & button {
+    border-radius: 0;
+    margin-left: -1px;
+
+    &:first-child {
+      border-radius: var(--radius) 0 0 var(--radius);
+    }
+
+    &:last-child {
+      border-radius: 0 var(--radius) var(--radius) 0;
+    }
+
+    &[aria-pressed="true"] {
+      background: var(--bg-selected);
+      font-weight: 600;
+    }
+  }
+}
+
+.reorder-list,
+.job-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+
+  & li {
+    display: flex;
+    align-items: center;
+    gap: var(--size-2);
+    padding: var(--size-2) var(--size-3);
+    border-bottom: 1px solid var(--border);
+
+    & .file-name {
+      flex: 1;
+      min-width: 0;
+    }
+  }
+}
+
+.reorder-list li[draggable="true"] {
+  cursor: grab;
+}
+
+.tool-options {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--size-2) var(--size-3);
+
+  & summary {
+    cursor: pointer;
+    font-weight: 600;
+  }
+}
+
+fieldset.segmented {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
