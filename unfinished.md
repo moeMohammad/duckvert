@@ -23,6 +23,18 @@ has never run. Everything below was verified on Fedora Linux x64 only.
 - M1 tests that need Windows or macOS and were not run: X-WIN-01, X-WIN-03, X-WIN-07, X-MAC-03.
 - M2 tests that need Windows or macOS and were not run: X-WIN-02 (taskkill), X-MAC-02 (the
   macOS ffmpeg build is signed and runs on arm64).
+- M3 on Windows and macOS: the LibreOffice download, `msiexec /a` and `hdiutil`/`ditto`
+  installs, `soffice.com` (X-WIN-05) and the engine dialog end to end (E-ENG uses a fake Linux
+  package) have never run. ROADMAP M3 asks for "a clean VM of each OS"; only Fedora 45 was
+  used, with the real 26.8.3.1 download (53 s, then a real conversion). Ubuntu is unverified.
+
+## Machine note
+
+- This machine's system LibreOffice is only `libreoffice-core` (no Writer, Calc or Impress),
+  so it answers `--version` but cannot open documents. The app would pick it up and office
+  jobs would fail with "LibreOffice could not open this document". The tests use a private
+  copy in `.cache/lo` instead. Installing `libreoffice-writer`, `-calc` and `-impress` fixes
+  the system copy.
 
 ## Needs your review
 
