@@ -3,13 +3,35 @@ import { test } from 'node:test';
 import { invalidVariants, VALID_REQUESTS } from '../../tests/helpers/ipc-samples.ts';
 import { INVOKE_CHANNELS, type InvokeChannel } from '../shared/ipc.ts';
 import { ConvertError } from '../shared/jobs.ts';
+import { defaultSettings } from '../shared/settings.ts';
 import { createHandlers, type HandlerDeps } from './handlers.ts';
 import { createDispatcher, type Handlers, registerIpc } from './ipc.ts';
 
 const quietLog = { warn: () => {}, error: () => {} };
 
-function fakeDeps(): HandlerDeps {
-  return { jobs: { list: () => [] } };
+function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
+  return {
+    queue: {
+      enqueue: async () => ({ ids: [], rejected: [] }),
+      cancel: () => {},
+      retry: async () => [],
+      clearFinished: () => {},
+      list: () => [],
+      knownPaths: () => new Set<string>(),
+    },
+    inspect: async (paths) => ({
+      files: paths.map((p) => ({ path: p, name: p, bytes: 1, format: 'png', category: 'image' })),
+      truncated: false,
+    }),
+    dialogs: { pickFiles: async () => [], pickFolder: async () => null },
+    settings: {
+      get: () => defaultSettings(),
+      set: async () => ({ ok: true, value: defaultSettings() }),
+    },
+    shell: { showInFolder: () => {}, openPath: async () => '' },
+    broadcast: () => {},
+    ...overrides,
+  };
 }
 
 function spyHandlers(): { handlers: Handlers; calls: string[] } {
@@ -84,4 +106,44 @@ test('U-IPC-07 requests from a frame other than the main frame are refused', asy
   assert.deepEqual(calls, []);
   const unknown = await dispatch('fs:readEverything', undefined, true);
   assert.equal(unknown.ok, false);
+});
+
+test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs', async () => {
+  const opened: string[] = [];
+  const handlers = createHandlers(
+    fakeDeps({
+      shell: {
+        showInFolder: (p) => opened.push(p),
+        openPath: async (p) => {
+          opened.push(p);
+          return '';
+        },
+      },
+    }),
+  );
+  const dispatch = createDispatcher(handlers, quietLog);
+  const secret = process.platform === 'win32' ? 'C:\\Windows\\system.ini' : '/etc/passwd';
+  const r = await dispatch('shell:openPath', { path: secret }, true);
+  assert.deepEqual(r.ok ? null : r.error.code, 'forbidden');
+  const given = process.platform === 'win32' ? 'C:\\data\\photo.png' : '/data/photo.png';
+  await dispatch('files:inspect', { paths: [given] }, true);
+  assert.ok((await dispatch('shell:showInFolder', { path: given }, true)).ok);
+  assert.deepEqual(opened, [given]);
+});
+
+test('U-IPC-05 settings:set broadcasts settings:changed', async () => {
+  const sent: [string, unknown][] = [];
+  const handlers = createHandlers(fakeDeps({ broadcast: (c, p) => sent.push([c, p]) }));
+  const r = await createDispatcher(handlers, quietLog)('settings:set', { theme: 'dark' }, true);
+  assert.ok(r.ok);
+  assert.equal(sent[0]?.[0], 'settings:changed');
+  const refused = createHandlers(
+    fakeDeps({
+      settings: { get: defaultSettings, set: async () => ({ ok: false, error: 'bad theme' }) },
+      broadcast: (c, p) => sent.push([c, p]),
+    }),
+  );
+  const r2 = await createDispatcher(refused, quietLog)('settings:set', { theme: 'x' }, true);
+  assert.equal(r2.ok, false);
+  assert.equal(sent.length, 1);
 });

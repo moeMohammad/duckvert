@@ -1,13 +1,39 @@
 // The single list of IPC channels. Preload and main are both typed from these maps, so a
 // channel cannot exist on one side only.
-import type { Job, JobEvent } from './jobs.ts';
+import type { FileInfo } from './files.ts';
+import type { Category } from './formats.ts';
+import type { ErrorCode, Job, JobEvent, JobSpec } from './jobs.ts';
+import type { Settings } from './settings.ts';
+
+export interface InspectResult {
+  files: FileInfo[];
+  /** Folder expansion stopped at the file limit. */
+  truncated: boolean;
+}
+
+export interface EnqueueResponse {
+  ids: string[];
+  rejected: { index: number; code: ErrorCode; message: string }[];
+}
 
 export interface IpcInvokeMap {
+  'files:inspect': { request: { paths: string[] }; response: InspectResult };
+  'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
+  'dialog:pickFolder': { request: undefined; response: string | null };
+  'jobs:enqueue': { request: { specs: JobSpec[] }; response: EnqueueResponse };
+  'jobs:cancel': { request: { ids: string[] | 'all' }; response: undefined };
+  'jobs:retry': { request: { ids: string[] }; response: { ids: string[] } };
+  'jobs:clearFinished': { request: undefined; response: undefined };
   'jobs:list': { request: undefined; response: Job[] };
+  'settings:get': { request: undefined; response: Settings };
+  'settings:set': { request: Partial<Settings>; response: Settings };
+  'shell:showInFolder': { request: { path: string }; response: undefined };
+  'shell:openPath': { request: { path: string }; response: undefined };
 }
 
 export interface IpcEventMap {
   'jobs:event': JobEvent;
+  'settings:changed': Settings;
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;
@@ -17,10 +43,22 @@ export type IpcResponse<C extends InvokeChannel> = IpcInvokeMap[C]['response'];
 
 // Records keyed by the channel type make the compiler reject a missing or extra channel.
 const invokeChannels: Record<InvokeChannel, true> = {
+  'files:inspect': true,
+  'files:pick': true,
+  'dialog:pickFolder': true,
+  'jobs:enqueue': true,
+  'jobs:cancel': true,
+  'jobs:retry': true,
+  'jobs:clearFinished': true,
   'jobs:list': true,
+  'settings:get': true,
+  'settings:set': true,
+  'shell:showInFolder': true,
+  'shell:openPath': true,
 };
 const eventChannels: Record<EventChannel, true> = {
   'jobs:event': true,
+  'settings:changed': true,
 };
 
 export const INVOKE_CHANNELS = Object.keys(invokeChannels) as InvokeChannel[];

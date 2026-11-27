@@ -1,15 +1,46 @@
+import { randomUUID } from 'node:crypto';
+import { stat } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
-import { app, BrowserWindow, type IpcMainInvokeEvent, ipcMain, session } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  type IpcMainInvokeEvent,
+  ipcMain,
+  Notification,
+  nativeTheme,
+  session,
+  shell,
+  utilityProcess,
+} from 'electron';
+import { DESCRIPTORS } from '../converters/descriptors.ts';
+import { killTree } from '../converters/lib/spawn.ts';
+import type { Category } from '../shared/formats.ts';
+import { FORMATS } from '../shared/formats.ts';
+import type { IpcEventMap } from '../shared/ipc.ts';
+import type { Lane } from '../shared/jobs.ts';
+import type { Settings } from '../shared/settings.ts';
+import { ffmpegLocation } from './engines/ffmpeg.ts';
 import { createHandlers } from './handlers.ts';
+import { inspectPaths } from './inspect.ts';
 import { createDispatcher, registerIpc } from './ipc.ts';
 import { createLogger } from './log.ts';
+import { hideFolder } from './platform-files.ts';
+import { commitOutputs } from './queue/commit.ts';
+import { createQueue, shouldNotify } from './queue/queue.ts';
+import { createStaging } from './queue/staging.ts';
+import { createWorkerPool, type WorkerProcess } from './queue/worker-pool.ts';
+import { createRegistry } from './registry.ts';
+import { openSettingsStore } from './settings-store.ts';
 import { readTestHooks } from './test-hooks.ts';
 import { mainWindowOptions } from './window-options.ts';
 
 const hooks = readTestHooks(process.env, app.isPackaged);
 if (hooks.userData) app.setPath('userData', hooks.userData);
+const userData = app.getPath('userData');
 
-const log = createLogger({ dir: join(app.getPath('userData'), 'logs'), echo: !app.isPackaged });
+const log = createLogger({ dir: join(userData, 'logs'), echo: !app.isPackaged });
 log.info(`Duckvert ${app.getVersion()} starting`, {
   platform: process.platform,
   arch: process.arch,
@@ -18,6 +49,7 @@ log.info(`Duckvert ${app.getVersion()} starting`, {
 });
 
 let mainWindow: BrowserWindow | null = null;
+let quitting = false;
 
 app.on('web-contents-created', (_event, contents) => {
   contents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -29,34 +61,197 @@ function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   return mainWindow !== null && event.senderFrame === mainWindow.webContents.mainFrame;
 }
 
-const handlers = createHandlers({ jobs: { list: () => [] } });
-
-function createWindow(): void {
-  const win = new BrowserWindow(
-    mainWindowOptions(join(import.meta.dirname, '../preload/index.cjs')),
-  );
-  mainWindow = win;
-  win.once('ready-to-show', () => win.show());
-  win.on('closed', () => {
-    mainWindow = null;
-  });
-  const devUrl = process.env.ELECTRON_RENDERER_URL;
-  if (!app.isPackaged && devUrl) {
-    void win.loadURL(devUrl);
-  } else {
-    void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
-  }
+function send<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
-app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) =>
-    callback(false),
-  );
-  registerIpc(ipcMain, createDispatcher(handlers, log), isTrustedSender);
-  createWindow();
-  log.info('window created');
-});
+function forkWorker(lane: Lane): WorkerProcess {
+  const child = utilityProcess.fork(join(import.meta.dirname, 'worker.js'), [], {
+    serviceName: `Duckvert ${lane} worker`,
+    stdio: 'pipe',
+  });
+  child.stdout?.on('data', (d: Buffer) => log.debug(`worker: ${d.toString().trim()}`));
+  child.stderr?.on('data', (d: Buffer) => log.warn(`worker stderr: ${d.toString().trim()}`));
+  return {
+    get pid() {
+      return child.pid;
+    },
+    postMessage: (m) => child.postMessage(m),
+    onMessage: (l) => child.on('message', l),
+    onExit: (l) => child.on('exit', l),
+    kill: () => {
+      child.kill();
+    },
+  };
+}
 
+function dialogFilters(category: Category | undefined): Electron.FileFilter[] {
+  if (!category) return [];
+  const exts = Object.values(FORMATS)
+    .filter((f) => f.category === category)
+    .flatMap((f) => f.extensions);
+  return [
+    { name: category, extensions: exts },
+    { name: 'All files', extensions: ['*'] },
+  ];
+}
+
+function showOpen(options: Electron.OpenDialogOptions): Promise<Electron.OpenDialogReturnValue> {
+  return mainWindow ? dialog.showOpenDialog(mainWindow, options) : dialog.showOpenDialog(options);
+}
+
+function applyTheme(settings: Settings): void {
+  nativeTheme.themeSource = settings.theme;
+}
+
+async function start(): Promise<void> {
+  const settings = await openSettingsStore({
+    dir: userData,
+    log,
+    onChange: (value) => {
+      applyTheme(value);
+      send('settings:changed', value);
+    },
+  });
+  applyTheme(settings.get());
+  const staging = createStaging({
+    journalFile: join(userData, 'staging-journal.json'),
+    hide: (dir) => hideFolder(dir),
+    log,
+  });
+  const leftovers = await staging.cleanupLeftovers();
+  if (leftovers.length > 0)
+    log.info(`removed ${leftovers.length} leftover staging folders`, leftovers);
+
+  const ffmpeg = ffmpegLocation({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath(),
+    platform: process.platform,
+    arch: process.arch,
+  });
+  const pool = createWorkerPool({ fork: forkWorker, killTree: (pid) => killTree(pid), log });
+  const queue = createQueue({
+    registry: createRegistry(DESCRIPTORS),
+    pool,
+    staging,
+    commit: commitOutputs,
+    settings: () => settings.get(),
+    engines: () => ({ ffmpeg: ffmpeg.ffmpeg, ffprobe: ffmpeg.ffprobe }),
+    emit: (event) => send('jobs:event', event),
+    cores: availableParallelism(),
+    platform: process.platform,
+    statBytes: async (p) => (await stat(p)).size,
+    newId: () => randomUUID(),
+    log,
+    rememberOptions: (key, values) => void settings.rememberOptions(key, values),
+    onDrained: (summary) => {
+      const focused = mainWindow?.isFocused() ?? false;
+      if (
+        !shouldNotify(summary, focused, settings.get().notifyOnFinish) ||
+        !Notification.isSupported()
+      )
+        return;
+      const parts = [`${summary.done} finished`];
+      if (summary.failed > 0) parts.push(`${summary.failed} failed`);
+      new Notification({ title: 'Conversions finished', body: parts.join(', ') }).show();
+    },
+    onProgressBar: (value) => mainWindow?.setProgressBar(value ?? -1),
+  });
+
+  const handlers = createHandlers({
+    queue,
+    inspect: (paths) => inspectPaths(paths),
+    dialogs: {
+      async pickFiles({ multiple, category }) {
+        const r = await showOpen({
+          properties: multiple ? ['openFile', 'multiSelections'] : ['openFile'],
+          filters: dialogFilters(category),
+        });
+        return r.canceled ? [] : r.filePaths;
+      },
+      async pickFolder() {
+        const r = await showOpen({ properties: ['openDirectory', 'createDirectory'] });
+        return r.canceled ? null : (r.filePaths[0] ?? null);
+      },
+    },
+    settings,
+    shell: { showInFolder: (p) => shell.showItemInFolder(p), openPath: (p) => shell.openPath(p) },
+    broadcast: send,
+  });
+  registerIpc(ipcMain, createDispatcher(handlers, log), isTrustedSender);
+
+  const createWindow = () => {
+    const win = new BrowserWindow(
+      mainWindowOptions(join(import.meta.dirname, '../preload/index.cjs')),
+    );
+    mainWindow = win;
+    win.once('ready-to-show', () => win.show());
+    win.on('close', (event) => {
+      if (quitting || queue.activeCount() === 0) return;
+      event.preventDefault();
+      const choice = dialog.showMessageBoxSync(win, {
+        type: 'question',
+        buttons: ['Stop and quit', 'Keep converting'],
+        defaultId: 1,
+        cancelId: 1,
+        message: 'Conversions are still running.',
+        detail: 'Quitting stops them. Nothing half-finished is left behind.',
+      });
+      if (choice !== 0) return;
+      quitting = true;
+      void queue.shutdown().then(() => win.close());
+    });
+    win.on('closed', () => {
+      mainWindow = null;
+    });
+    const devUrl = process.env.ELECTRON_RENDERER_URL;
+    if (!app.isPackaged && devUrl) void win.loadURL(devUrl);
+    else void win.loadFile(join(import.meta.dirname, '../renderer/index.html'));
+    log.info('window created');
+  };
+
+  app.on('second-instance', () => {
+    if (!mainWindow) return;
+    if (mainWindow.isMinimized()) mainWindow.restore();
+    mainWindow.focus();
+  });
+  app.on('before-quit', (event) => {
+    if (quitting || queue.activeCount() === 0) return;
+    event.preventDefault();
+    mainWindow?.close();
+  });
+  app.on('will-quit', () => pool.shutdown());
+  app.on('activate', () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+
+  createWindow();
+}
+
+if (!app.requestSingleInstanceLock()) {
+  log.info('another instance is running; handing over');
+  app.quit();
+} else {
+  app.whenReady().then(async () => {
+    // Deny every permission except writing text to the clipboard (the "Copy" button in Details).
+    session.defaultSession.setPermissionRequestHandler((_wc, permission, callback) =>
+      callback(permission === 'clipboard-sanitized-write'),
+    );
+    try {
+      await start();
+    } catch (err) {
+      log.error('start-up failed', err);
+      dialog.showErrorBox(
+        'Duckvert could not start',
+        err instanceof Error ? err.message : String(err),
+      );
+      app.exit(1);
+    }
+  });
+}
+
+// Closing the last window quits on every platform, macOS included: the queue lives with the window.
 app.on('window-all-closed', () => {
   app.quit();
 });

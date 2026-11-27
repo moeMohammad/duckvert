@@ -91,7 +91,12 @@ type FromShape<S extends Shape, O extends keyof S = never> = {
 } & { [K in O]?: S[K] extends Guard<infer T> ? T : never };
 
 /** Exact object: every required key present, no unknown keys. */
-export function object<S extends Shape, O extends keyof S = never>(
+export function object<S extends Shape>(shape: S): Guard<FromShape<S>>;
+export function object<S extends Shape, O extends keyof S>(
+  shape: S,
+  optional: readonly O[],
+): Guard<FromShape<S, O>>;
+export function object<S extends Shape, O extends keyof S>(
   shape: S,
   optional: readonly O[] = [],
 ): Guard<FromShape<S, O>> {
@@ -123,9 +128,88 @@ export function object<S extends Shape, O extends keyof S = never>(
   }
 }
 
+const CATEGORIES = ['image', 'video', 'audio', 'document', 'pdf', 'markup', 'data'] as const;
+const OPS = ['convert', 'compress', 'merge', 'split'] as const;
+const MAX_IDS = 10_000;
+const MAX_INPUTS = 5_000;
+
+const id: Guard<string> = (value, path = 'id') =>
+  typeof value === 'string' && value.length > 0 && value.length <= 100 && /^[\w-]+$/.test(value)
+    ? pass(value)
+    : fail(`${path} must be a job id`);
+
+const formatId: Guard<string> = (value, path = 'format') =>
+  typeof value === 'string' && /^[a-z0-9]{1,10}$/.test(value)
+    ? pass(value)
+    : fail(`${path} must be a format id`);
+
+/** Option values: a flat object of strings, numbers, booleans and nulls. Checked in depth later. */
+export const optionValues: Guard<Record<string, string | number | boolean | null>> = (
+  value,
+  path = 'options',
+) => {
+  try {
+    if (!isPlainObject(value)) return fail(`${path} must be an object`);
+    const keys = Object.keys(value);
+    if (keys.length > 100) return fail(`${path} has too many fields`);
+    const out: Record<string, string | number | boolean | null> = {};
+    for (const key of keys) {
+      if (!/^[A-Za-z][A-Za-z0-9]{0,63}$/.test(key))
+        return fail(`${path} has an invalid field name`);
+      const v = value[key];
+      if (v !== null && typeof v !== 'string' && typeof v !== 'number' && typeof v !== 'boolean') {
+        return fail(`${path}.${key} has an invalid value`);
+      }
+      if (typeof v === 'string' && v.length > 10_000) return fail(`${path}.${key} is too long`);
+      out[key] = v;
+    }
+    return pass(out);
+  } catch {
+    return fail(`${path} could not be read`);
+  }
+};
+
+export const jobSpec = object({
+  op: oneOf(OPS),
+  inputs: arrayOf(object({ path: absolutePath, format: formatId }), MAX_INPUTS, 1),
+  to: formatId,
+  options: optionValues,
+  outputDir: nullable(absolutePath),
+});
+
+const cancelIds: Guard<string[] | 'all'> = (value, path = 'ids') =>
+  value === 'all' ? pass('all') : arrayOf(id, MAX_IDS)(value, path);
+
+/** Settings patches are checked field by field by the settings code; here only the outer shape. */
+const settingsPatch: Guard<Record<string, unknown>> = (value, path = 'settings') => {
+  try {
+    if (!isPlainObject(value)) return fail(`${path} must be an object`);
+    const out: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      if (key === '__proto__' || key === 'constructor' || key === 'prototype')
+        return fail(`${path} has a forbidden key`);
+      out[key] = value[key];
+    }
+    return pass(out);
+  } catch {
+    return fail(`${path} could not be read`);
+  }
+};
+
 /** Request guard for every invoke channel. Typed so a channel without a guard does not compile. */
 export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
+  'files:inspect': object({ paths: arrayOf(absolutePath, MAX_PATHS, 1) }),
+  'files:pick': object({ multiple: boolean, category: oneOf(CATEGORIES) }, ['category']),
+  'dialog:pickFolder': noPayload,
+  'jobs:enqueue': object({ specs: arrayOf(jobSpec, MAX_SPECS, 1) }),
+  'jobs:cancel': object({ ids: cancelIds }),
+  'jobs:retry': object({ ids: arrayOf(id, MAX_IDS) }),
+  'jobs:clearFinished': noPayload,
   'jobs:list': noPayload,
+  'settings:get': noPayload,
+  'settings:set': settingsPatch as Guard<IpcRequest<'settings:set'>>,
+  'shell:showInFolder': object({ path: absolutePath }),
+  'shell:openPath': object({ path: absolutePath }),
 };
 
 export function validateRequest<C extends InvokeChannel>(

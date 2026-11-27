@@ -79,6 +79,7 @@ export async function openSettingsStore(options: {
     },
     async rememberOptions(key, values) {
       current = withLastOptions(current, key, values);
+      options.onChange?.(current);
       await save(current);
     },
     flush: () => chain,

@@ -18,7 +18,9 @@ test('P-SEC-01 no shell, exec, eval or new Function in src', () => {
     /shell:\s*true/,
     /child_process\.exec\(/,
     /\bexecSync\(/,
-    /\bexec\(/,
+    /\bexecFile(Sync)?\(/,
+    // A bare exec( call; RegExp.prototype.exec (written .exec) is fine.
+    /(?<![.\w])exec\(/,
     /\beval\(/,
     /new Function\(/,
   ];
