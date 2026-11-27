@@ -755,6 +755,16 @@ async function pdf() {
     page.drawImage(img, { x: 0, y: 0, width: A4[0], height: A4[1] });
     await save(doc, p);
   });
+  // One large JPEG (bigger than any Compress level keeps for an A4 page) and one small
+  // FlateDecode RGB image, so both recompression paths of pdf-compress run.
+  await task(g, 'photo-page.pdf', async (p) => {
+    const doc = await textDoc([A4]);
+    const big = await doc.embedJpg(await gradient(1900, 1425).jpeg({ quality: 70 }).toBuffer());
+    doc.getPage(0).drawImage(big, { x: 40, y: 300, width: 515, height: 386 });
+    const flat = await doc.embedPng(await gradient(160, 120).png().toBuffer());
+    doc.getPage(0).drawImage(flat, { x: 40, y: 60, width: 240, height: 180 });
+    await save(doc, p);
+  });
   await task(g, 'cmyk.pdf', async (p) => {
     const doc = await textDoc([A4]);
     const img = await doc.embedJpg(

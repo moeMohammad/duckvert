@@ -5,6 +5,7 @@ import { gifDescriptor } from './gif/descriptor.ts';
 import { imageDescriptor } from './image/descriptor.ts';
 import { markupDescriptor } from './markup/descriptor.ts';
 import { officeDescriptor } from './office/descriptor.ts';
+import { pdfCompressDescriptor } from './pdf-compress/descriptor.ts';
 import { pdfFromImagesDescriptor } from './pdf-from-images/descriptor.ts';
 import { pdfMergeDescriptor } from './pdf-merge/descriptor.ts';
 import { pdfSplitDescriptor } from './pdf-split/descriptor.ts';
@@ -25,5 +26,6 @@ export const DESCRIPTORS: readonly ConverterDescriptor[] = [
   pdfToImagesDescriptor,
   pdfToTextDescriptor,
   dataDescriptor,
+  pdfCompressDescriptor,
   markupDescriptor,
 ];

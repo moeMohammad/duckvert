@@ -5,6 +5,7 @@ import { gifRunner } from './gif/run.ts';
 import { imageRunner } from './image/run.ts';
 import { markupRunner } from './markup/run.ts';
 import { officeRunner } from './office/run.ts';
+import { pdfCompressRunner } from './pdf-compress/run.ts';
 import { pdfFromImagesRunner } from './pdf-from-images/run.ts';
 import { pdfMergeRunner } from './pdf-merge/run.ts';
 import { pdfSplitRunner } from './pdf-split/run.ts';
@@ -25,5 +26,6 @@ export const RUNNERS: readonly ConverterRunner[] = [
   pdfToImagesRunner,
   pdfToTextRunner,
   dataRunner,
+  pdfCompressRunner,
   markupRunner,
 ];

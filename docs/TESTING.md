@@ -720,7 +720,7 @@ absent, except in CI, where it is installed (section 15).
 | I-PDF-14 | Password-protected pdf fails with `encrypted-pdf` in every pdf route |
 | I-PDF-15 | Truncated pdf fails with `input-corrupt` |
 | I-PDF-16 | PDF 2.0 file and a pdf with form fields merge and split without losing pages |
-| I-PDF-17 | Compress, each level: output is smaller for the image-heavy fixture, page count and text are unchanged, images are downsampled |
+| I-PDF-17 | Compress, each level: output is smaller for the image-heavy fixtures (`images.pdf`, `photo-page.pdf`), page count and text are unchanged, the 1900 px image is capped at the level's DPI × the page's long side (at Light it may instead stay untouched, when the downsampled JPEG would be larger), the Flate image becomes JPEG; Strong ≤ Balanced ≤ Light; the name ends in `-compressed` |
 | I-PDF-18 | Compress leaves the CMYK image untouched and still produces a valid file |
 | I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |

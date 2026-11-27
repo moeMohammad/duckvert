@@ -332,3 +332,93 @@ test('I-PDF-01 an EXIF-rotated JPEG is placed upright', async (t) => {
   assert.ok((p.sizes[0]?.height ?? 0) > (p.sizes[0]?.width ?? 0));
   assert.ok(await sharp(fixture('exif-rotated.jpg')).metadata());
 });
+
+function imageStreams(doc: PDFDocument) {
+  const out: { filter: string; width: number; bytes: Uint8Array }[] = [];
+  for (const [, o] of doc.context.enumerateIndirectObjects()) {
+    if (!(o instanceof PDFRawStream)) continue;
+    if (String(o.dict.get(PDFName.of('Subtype'))) !== '/Image') continue;
+    out.push({
+      filter: String(o.dict.get(PDFName.of('Filter'))),
+      width: Number(String(o.dict.get(PDFName.of('Width')))),
+      bytes: o.contents,
+    });
+  }
+  return out;
+}
+
+for (const level of ['light', 'balanced', 'strong'] as const) {
+  test(`I-PDF-17 compress ${level}: smaller, same pages and text, images downsampled`, async (t) => {
+    for (const name of ['photo-page.pdf', 'images.pdf']) {
+      const src = fixture(name);
+      const { job: j, out } = await job(t, 'compress', [[name, 'pdf']], 'pdf', { level });
+      ok(j);
+      assert.ok(j.outputs[0]?.path.endsWith('-compressed.pdf'), j.outputs[0]?.path);
+      const before = await probePdf(src);
+      const after = await probePdf(out);
+      assert.ok(after.bytes.length < before.bytes.length, `${name}: ${after.bytes.length}`);
+      assert.equal(after.pages, before.pages);
+      assert.equal(after.allText(), before.allText());
+      if (name === 'photo-page.pdf') {
+        // A4's long side is 11.69 in; the level's DPI caps the 1900 px image.
+        const cap = { light: 150, balanced: 120, strong: 96 }[level] * 11.69;
+        const imgs = imageStreams(await PDFDocument.load(readFileSync(out)));
+        const big = Math.max(...imgs.map((i) => i.width));
+        // A stream is replaced only when the new one is smaller. At Light (quality 80) the
+        // downsampled image can be bigger than the quality-70 original, which then stays.
+        if (level === 'light') assert.ok(big <= Math.ceil(cap) || big === 1900, `${big} px`);
+        else assert.ok(big <= Math.ceil(cap), `${big} px > ${cap}`);
+        assert.ok(
+          imgs.every((i) => i.filter === '/DCTDecode'),
+          'the Flate image became JPEG',
+        );
+      }
+    }
+  });
+}
+
+test('I-PDF-17 compress levels order: strong ≤ balanced ≤ light', async (t) => {
+  const size = async (level: string) =>
+    (await job(t, 'compress', [['images.pdf', 'pdf']], 'pdf', { level })).job.outputs[0]?.bytes ??
+    0;
+  const [l, b, s] = [await size('light'), await size('balanced'), await size('strong')];
+  assert.ok(s <= b && b <= l, `${s} ${b} ${l}`);
+});
+
+test('I-PDF-18 compress leaves the CMYK image untouched and still produces a valid file', async (t) => {
+  const { compressPdf } = await import('../../src/converters/pdf-compress/run.ts');
+  const bytes = readFileSync(fixture('cmyk.pdf'));
+  const out = await compressPdf(bytes, 'strong', {
+    signal: new AbortController().signal,
+    progress: () => {},
+  });
+  const before = imageStreams(await PDFDocument.load(bytes));
+  const after = imageStreams(await PDFDocument.load(out));
+  assert.equal(after.length, before.length);
+  assert.deepEqual(
+    after.map((i) => Buffer.from(i.bytes).toString('base64')),
+    before.map((i) => Buffer.from(i.bytes).toString('base64')),
+  );
+  const dir = await tempDir(t);
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'out.pdf'), out);
+  assert.equal((await probePdf(join(dir, 'out.pdf'))).pages, 1);
+  // Through the queue the file does not get smaller, so nothing is written.
+  const { job: j } = await job(t, 'compress', [['cmyk.pdf', 'pdf']], 'pdf', { level: 'strong' });
+  assert.equal(j.status, 'done');
+  assert.ok(j.skipped === 'already-optimal' || (j.outputs[0]?.bytes ?? 0) < bytes.length);
+});
+
+test('I-PDF-19 compress on the text-only pdf: already-optimal or smaller, never larger', async (t) => {
+  for (const level of ['light', 'balanced', 'strong']) {
+    const { job: j, dir } = await job(t, 'compress', [['text.pdf', 'pdf']], 'pdf', { level });
+    assert.equal(j.status, 'done');
+    if (j.skipped === 'already-optimal') {
+      // (The helper keeps the queue's journal in the same folder.)
+      const files = readdirSync(dir).filter((n) => !n.startsWith('journal-'));
+      assert.deepEqual(files, ['0-text.pdf']);
+    } else {
+      assert.ok((j.outputs[0]?.bytes ?? 0) < readFileSync(fixture('text.pdf')).length);
+    }
+  }
+});

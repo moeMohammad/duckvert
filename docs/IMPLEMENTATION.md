@@ -813,6 +813,21 @@ edge at `dpi × (longest page side in inches)`, re-encode as JPEG at the level's
 and replace the stream only if it is smaller. Skip CMYK, indexed, masked-with-predictor,
 JBIG2, CCITT and JPX images. Save with object streams.
 
+Settled at M6 (`src/converters/pdf-compress/run.ts`):
+
+- Recompressed: one filter (`DCTDecode`, or `FlateDecode` without `DecodeParms`), 8 bits per
+  component, `DeviceRGB`, `DeviceGray` or `ICCBased` with 1 or 3 components (the colour space
+  entry is kept), at least 2 KB. Skipped as well: image masks, images with `Decode` or `Mask`,
+  and JPEGs that sharp reports as CMYK or with a different channel count from the dictionary.
+- Grey images stay grey (`toColourspace('b-w')`). Soft masks (`SMask`) are kept as they are;
+  a PDF viewer scales them to the image.
+- Because a stream is replaced only when smaller, a JPEG already stored at a lower quality
+  than the level's may keep its size at Light even when it is over the DPI cap.
+- Size and percentage targets run Light, Balanced, Strong in turn on the original and keep
+  the first that fits, or the smallest with `target-size-missed`. A missing size falls back
+  to the level (as for images and media).
+- A result not smaller than the input gives `skipped: 'already-optimal'` (text-only PDFs).
+
 ## 14. IPC — `src/shared/ipc.ts`, `src/preload/index.ts`, `src/main/ipc.ts`
 
 Request/response (`ipcRenderer.invoke`):

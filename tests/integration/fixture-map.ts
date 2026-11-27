@@ -70,6 +70,7 @@ export const COMPRESS_FIXTURE: Record<string, string> = {
   ogg: 'hq.ogg',
   opus: 'hq.opus',
   flac: 'hq.flac',
+  pdf: 'images.pdf',
 };
 
 /** Fixtures the generator cannot make; they must be committed by hand. */
