@@ -6,6 +6,8 @@ import { createJobsStore } from './jobs.ts';
 import { createSettingsStore } from './settings.ts';
 
 export const files = createFilesStore();
+/** The Compress screen keeps its own list. */
+export const compressFiles = createFilesStore();
 export const jobs = createJobsStore();
 export const settings = createSettingsStore();
 export const engines = createEnginesStore();
@@ -22,6 +24,7 @@ export async function connect(): Promise<void> {
   void api.enginesStatus().then((status) => engines.set((s) => ({ ...s, status })));
   const [list, s] = await Promise.all([api.jobsList(), api.settingsGet()]);
   jobs.load(list);
-  files.adoptJobs(list);
+  files.adoptJobs(list, 'convert');
+  compressFiles.adoptJobs(list, 'compress');
   settings.set(s);
 }

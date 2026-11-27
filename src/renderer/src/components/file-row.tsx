@@ -124,12 +124,15 @@ function FileRowView({
   targets,
   fields,
   actions,
+  compress = false,
 }: {
   row: FileRow;
   job: Job | undefined;
   targets: readonly string[];
   fields: readonly OptionField[];
   actions: RowActions;
+  /** Compress rows keep their format and share the screen's settings: no target, no gear. */
+  compress?: boolean;
 }) {
   const [optionsOpen, setOptionsOpen] = useState(false);
   const name = row.file.name;
@@ -151,6 +154,17 @@ function FileRowView({
       </div>
       {job ? (
         <JobState row={row} job={job} actions={actions} />
+      ) : compress ? (
+        <div className="row-controls">
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={`${UI.remove} ${name}`}
+            onClick={() => actions.remove(row)}
+          >
+            <Icon name="x" />
+          </button>
+        </div>
       ) : (
         <div className="row-controls">
           <select

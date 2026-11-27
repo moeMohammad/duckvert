@@ -66,6 +66,14 @@ export const UI = {
   outputLabel: 'Output',
   unsupportedTitle: 'Not supported',
   alreadyOptimal: 'Already optimised — no smaller file was written.',
+  compressSettings: 'Compression',
+  filesToCompress: 'Files to compress',
+  notCompressibleTitle: 'Cannot be compressed',
+  notCompressible: (format: string, suggestion: string | null) =>
+    suggestion
+      ? `${format} files are not compressed here. Convert them to ${suggestion} instead, which is much smaller.`
+      : `${format} files are not compressed here. Convert them to a smaller format instead.`,
+  convertInstead: 'Convert instead',
   status: {
     pending: 'Ready',
     queued: 'Waiting',

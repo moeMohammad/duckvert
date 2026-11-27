@@ -4,9 +4,9 @@ import { Icon, type IconName } from './components/icons.tsx';
 import { announcements } from './lib/announce.ts';
 import { UI } from './lib/messages.ts';
 import { useStore } from './lib/use-store.ts';
+import { CompressScreen } from './screens/compress.tsx';
 import { ConvertScreen } from './screens/convert.tsx';
 import { PdfToolsScreen } from './screens/pdf-tools.tsx';
-import { NotYet } from './screens/placeholder.tsx';
 import { SettingsScreen } from './screens/settings.tsx';
 import { connect, settings } from './stores/index.ts';
 
@@ -58,7 +58,7 @@ export function App() {
       <main className="screen">
         <h1>{UI.screens[screen]}</h1>
         {screen === 'convert' && <ConvertScreen />}
-        {screen === 'compress' && <NotYet what="Compress" />}
+        {screen === 'compress' && <CompressScreen onConvertInstead={() => setScreen('convert')} />}
         {screen === 'pdf' && <PdfToolsScreen />}
         {screen === 'settings' && <SettingsScreen />}
       </main>

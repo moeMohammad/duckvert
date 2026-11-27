@@ -43,14 +43,14 @@ export function createFilesStore() {
         return { rows, unsupported, truncated: s.truncated || truncated };
       });
     },
-    /** After a reload: give every convert job that no row points at a row again. */
-    adoptJobs(jobs: readonly Job[]) {
+    /** After a reload: give every job of this kind that no row points at a row again. */
+    adoptJobs(jobs: readonly Job[], op: 'convert' | 'compress' = 'convert') {
       store.set((s) => {
         const linked = new Set(s.rows.map((r) => r.jobId));
         const rows = [...s.rows];
         for (const job of jobs) {
           const input = job.spec.inputs[0];
-          if (job.spec.op !== 'convert' || linked.has(job.id) || !input) continue;
+          if (job.spec.op !== op || linked.has(job.id) || !input) continue;
           const name = input.path.split(/[\\/]/).pop() ?? input.path;
           rows.push({
             id: `r${nextId++}`,

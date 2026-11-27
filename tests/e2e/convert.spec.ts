@@ -120,8 +120,17 @@ test('E-CNV-06 options show the route fields; quality changes size; the value is
   expect(statSync(join(dir, 'two.jpg')).size).toBeGreaterThan(small);
 });
 
-test('E-CNV-07 max file size through the size input', async () => {
-  test.skip(true, 'Max file size end-to-end check belongs to M6');
+test('E-CNV-07 max file size through the size input yields a file under the limit', async () => {
+  await addFiles(run, [copy('photo.png', 'limit.png')]);
+  await run.page.getByLabel('Target format for limit.png').selectOption('jpg');
+  await run.page.getByRole('button', { name: 'Options for limit.png' }).click();
+  const dialog = run.page.getByRole('dialog');
+  await dialog.getByLabel('Max file size', { exact: true }).fill('12 KB');
+  await dialog.getByLabel('Max file size', { exact: true }).press('Enter');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(row('limit.png')).toContainText('Done', { timeout: 20_000 });
+  expect(statSync(join(dir, 'limit.jpg')).size).toBeLessThanOrEqual(12 * 1024);
 });
 
 test('E-CNV-08 a failure shows a plain message, Details and Retry; Retry succeeds after the fix', async () => {
