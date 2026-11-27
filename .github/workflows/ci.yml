@@ -55,6 +55,10 @@ jobs:
       - name: Integration tests
         run: npm run test:integration
 
+      - name: Integration tests on sharp's WebAssembly build (as the app runs on Linux)
+        if: runner.os == 'Linux'
+        run: npm run test:integration:wasm
+
       - run: npm run build
 
       - name: End-to-end tests (Linux)

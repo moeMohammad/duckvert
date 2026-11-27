@@ -163,6 +163,7 @@ Node and loads no conversion library.
 | `npm run lint` / `lint:fix` | Biome check / write |
 | `npm test` | Unit tests (`node --test`) |
 | `npm run test:integration` | Converter tests against real engines |
+| `npm run test:integration:wasm` | The same suite with sharp forced onto its WebAssembly build, as the app runs it on Linux |
 | `npm run test:e2e` | Build, then Playwright |
 | `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
 | `npm run test:packaged` | Packaged-app tests (K-…) against `dist/<platform>-unpacked`; skipped with a reason when nothing is packaged |
@@ -941,10 +942,23 @@ Confirmed (removed from the table below):
   `@electron/fuses`, already one of its own dependencies); K-05 reads them back.
 - M0, Linux: `node --test` runs the TypeScript sources and tests directly (Node 24 type stripping).
 - M0: a pinned, hash-published darwin-arm64 ffmpeg build exists (see section 10).
+- M1, Linux: **refuted** — sharp's native build cannot run inside Electron on Linux. Any
+  Electron process links the system GLib and leaks its symbols; sharp's prebuilt libvips
+  carries its own GLib, and the worker segfaults on the first conversion (exit 139). This is
+  electron/electron#46323, open and unfixed as of Electron 45. Loading the module with
+  `RTLD_DEEPBIND` turns the crash into an allocator clash (`free(): invalid size`), because
+  Electron replaces `malloc`. **Fallback used:** `src/worker/native-hook.ts` makes the worker
+  refuse `@img/sharp-linux-*`, and sharp falls back to its own WebAssembly build,
+  `@img/sharp-wasm32`, which is part of sharp's dependency tree in `package-lock.json` (no new
+  entry in `package.json`). It reads and writes every format the app needs (libvips 8.18,
+  libheif with AV1, resvg for SVG). The whole image suite passes on it
+  (`npm run test:integration:wasm`). It is slower than native; a batch of 1,000 small PNGs
+  still converts in seconds. Windows and macOS keep the native build.
 
 | Claim | Milestone |
 |---|---|
-| `utilityProcess` can load sharp from `asarUnpack` | M1 |
+| `utilityProcess` can load sharp from `asarUnpack` in the packaged app (Linux: the WebAssembly build, see below) | M1 (X-ALL-01) |
+| sharp's native build works in the worker on Windows and macOS (it crashes on Linux) | M1, CI |
 | The darwin-arm64 ffmpeg build (Martin Riedl 9.1) runs on Apple Silicon and is signed well enough to execute from the app bundle. Its codec list names all required encoders; it has not been run | M0 (CI) |
 | `node --test` runs tests that load sharp | M1 |
 | The bundled ffmpeg decodes HEIC, including tiled images from phones; otherwise HEIC needs a decoder package | M1 |

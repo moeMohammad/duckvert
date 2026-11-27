@@ -106,7 +106,7 @@ engine process IDs it reported.
 
 | Engine | Shipped | Used for |
 |---|---|---|
-| sharp (libvips) | npm native module, unpacked from the app archive | Raster images |
+| sharp (libvips) | npm native module, unpacked from the app archive; on Linux its WebAssembly build (native sharp crashes inside Electron on Linux) | Raster images |
 | ffmpeg, ffprobe | Static binaries in `resources/bin` | Video, audio, GIF, BMP and ICO bridging |
 | pdf-lib (`@cantoo/pdf-lib`) | JavaScript | Build, merge, split and rewrite PDFs |
 | pdfium (`@hyzyla/pdfium`) | WebAssembly | Render PDF pages, extract text |

@@ -19,6 +19,18 @@ has never run. Everything below was verified on Fedora Linux x64 only.
 - TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". Every
   test run so far ran on Linux only.
 
+## Needs your review
+
+- **sharp runs as WebAssembly on Linux.** Native sharp crashes inside Electron on Linux
+  (electron/electron#46323, unfixed). The worker therefore makes sharp fall back to its
+  WebAssembly build, `@img/sharp-wasm32`. That package was already installed as part of
+  sharp's own dependency tree (it is in `package-lock.json`); nothing was added to
+  `package.json` and P-DEP-01 is unchanged. You asked to approve dependency changes, so please
+  confirm this is acceptable. The alternatives are a patched sharp build such as
+  `@janhapke/sharp-electron`, which is a new package, or doing the image work in ffmpeg, which
+  would lose quality search, metadata and colour handling. Details are in IMPLEMENTATION.md
+  section 22.
+
 ## Needs a file from the user
 
 - **HEIC photo from a phone** (`tests/fixtures/phone.heic`, committed). Nothing on this
