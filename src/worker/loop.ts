@@ -56,6 +56,22 @@ export async function checkOutputs(stagingDir: string, outputs: string[]): Promi
   }
 }
 
+/** Every input must still exist and hold data; an empty file never reaches an engine. */
+export async function checkInputs(inputs: { path: string }[]): Promise<void> {
+  for (const input of inputs) {
+    let size: number;
+    try {
+      size = (await stat(input.path)).size;
+    } catch {
+      throw new ConvertError(
+        'input-unreadable',
+        'The file could not be read. It may have been moved or deleted.',
+      );
+    }
+    if (size === 0) throw new ConvertError('input-corrupt', 'The file is empty.');
+  }
+}
+
 function toFailure(err: unknown): WorkerResult {
   if (err instanceof ConvertError)
     return { ok: false, error: { code: err.code, message: err.message } };
@@ -104,6 +120,7 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
         };
       }
       try {
+        await checkInputs(msg.request.inputs);
         const r = await runner.run(msg.request, ctx);
         if (controller.signal.aborted)
           return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
