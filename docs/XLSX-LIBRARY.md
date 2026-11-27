@@ -121,7 +121,9 @@ bit 3) work without special handling. Names are decoded as UTF-8.
 | Method other than 0 or 8 | `input-corrupt` |
 | Declared uncompressed size over the limit in section 7 | `too-large` |
 | Inflated data longer than declared, wrong length, or wrong CRC | `input-corrupt` |
-| More than 10,000 entries | `input-corrupt` |
+| More than 10,000 entries | `too-large` (as in sections 7 and 8) |
+| Two entries with the same name | `input-corrupt` |
+| An entry whose compressed size exceeds 1.2 × its size + 1 KB | `input-corrupt` (a lying header cannot make the reader take an unbounded amount) |
 
 Entries are never extracted to disk, so path traversal in entry names cannot write
 anywhere. Names are used only as lookup keys.
@@ -168,6 +170,7 @@ All parts are parsed with `fast-xml-parser` using one shared configuration:
 | `parseTagValue`, `parseAttributeValue` | `false` | Keep everything as text; `007` must not become `7` |
 | `trimValues` | `false` | Leading and trailing spaces in cells are data |
 | `isArray` | always-array for `sheet`, `Relationship`, `si`, `r`, `row`, `c`, `xf`, `numFmt`, `mergeCell` | One-element lists must not collapse into an object |
+| `processEntities` | `false` | The parser does not decode numeric references (`&#10;`); the library decodes the five XML entities and numeric references itself, in one place, so `&amp;#10;` also comes out right |
 
 Before parsing, reject any part that contains `<!DOCTYPE` (`input-corrupt`). Workbooks never
 need one, and refusing it removes entity-expansion attacks entirely.
@@ -327,8 +330,8 @@ without regard to case. Escape `&`, `<`, `>`, `"` in the attribute.
 
 | Limit | Value | Why |
 |---|---|---|
-| Uncompressed size of one sheet part | 64 MB (about a million cells) | The XML is parsed in memory |
-| Uncompressed size of `sharedStrings.xml` | 64 MB | Same |
+| Uncompressed size of one sheet part | 40 MB (about 600,000 cells) | The XML is parsed in memory. A 64.6 MB part (125,000 rows × 10 columns) peaked at 1.72 GB, over the worker's 1.5 GB budget |
+| Uncompressed size of `sharedStrings.xml` | 40 MB | Same |
 | Cells in one sheet after placement | 5,000,000 | A single stray cell at `XFD1048576` must not allocate a huge grid |
 | ZIP entries | 10,000 | Sanity bound |
 
@@ -389,6 +392,31 @@ Move items out of this list, with the finding, as they are tested.
 
 - Excel opens a workbook with no `styles.xml` and inline strings without a repair prompt.
   If it does not: add a minimal `xl/styles.xml` and switch to a shared-strings part.
-- `fast-xml-parser` keeps significant whitespace in `<t xml:space="preserve">` with `trimValues: false`.
-- Google Sheets exports use only the features listed here.
-- Parsing a 64 MB sheet part stays within about 1.5 GB of memory in the worker; otherwise lower the limit.
+  (LibreOffice 26.8 opens it and every value survives a CSV round trip.)
+- Google Sheets exports use only the features listed here (no export file was available).
+
+Confirmed at M5:
+
+- `fast-xml-parser` keeps significant whitespace in `<t xml:space="preserve">` with
+  `trimValues: false`, including whitespace-only text.
+- Memory: refuted for 64 MB (1.72 GB peak); the limit is now 40 MB (section 7).
+- LibreOffice's own XLSX output uses shared strings with rich runs, `t="e"` error cells with
+  their formula, `t="b"` only for boolean-formatted cells, an empty styled `<c s="4"/>` for the
+  covered half of a merged range, and custom date codes such as `yyyy\-mm\-dd`; the reader
+  handles all of them.
+
+Decisions made while building it:
+
+- The workbook is found through `_rels/.rels` (falling back to `xl/workbook.xml`); shared
+  strings and styles through the workbook's relationships (falling back to fixed paths).
+  Part names match without regard to case; targets are percent-decoded and `..`-normalised.
+- The 5,000,000-cell limit is measured on the bounding rectangle, so one cell at `XFD1048576`
+  is refused before anything is allocated.
+- A sheet named `first` or `all` cannot be picked by name. Names match exactly, then without
+  regard to case. No worksheet at all, or a chart sheet asked for by name: `shape-mismatch`.
+- A non-decimal number and an unexpected `t="b"` value stay text; an empty `<v>` on a formula
+  counts as "not calculated"; a malformed reference (`1A`) is `input-corrupt`.
+- The date rule also removes `_x` and `*x` padding, so currency formats are not taken for dates.
+- The writer escapes `\r` as `_x000D_`, U+FFFE and U+FFFF, and a literal `_xHHHH_` with
+  `_x005F_` so it survives; an empty sheet list writes one empty `Sheet1`; truncation never
+  splits a surrogate pair.

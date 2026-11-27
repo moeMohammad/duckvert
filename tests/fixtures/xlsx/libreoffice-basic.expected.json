@@ -1,0 +1,23 @@
+{
+  "sheets": [
+    {
+      "name": "Data",
+      "rows": [
+        ["Name", "Amount", "Active", "Day", "When", "Double", "Time"],
+        ["Alice", 12.5, true, "2024-03-15", "2024-03-15T13:45:30", 25, "13:45:30"],
+        ["  Bob & Co  ", -3, false, "1999-12-31", "2000-01-01T00:00:01"],
+        ["Merged", null, "007", 0.1],
+        [],
+        ["Ünïcødé 漢字 🦆", null, 1234567.875]
+      ]
+    },
+    {
+      "name": "Second",
+      "rows": [
+        ["Key", "Value"],
+        ["a", 1],
+        ["b", 2]
+      ]
+    }
+  ]
+}

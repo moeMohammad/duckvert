@@ -449,6 +449,16 @@ assigned in that order, plus:
 | U-ZIP-21 | Overlapping entries and a directory offset pointing inside an entry are rejected |
 | U-ZIP-22 | Seeded fuzz, 200 archives: `openZip(writeZip(parts))` returns identical parts |
 | U-ZIP-23 | Flipping any single byte in a small archive never throws anything other than `ConvertError` (200 positions) |
+| U-XLS-15 | Sheet selection: first, all, by name, hidden sheets included, chart sheets skipped with a warning |
+| U-XLS-16 | A compound-document file (old `.xls` or password-protected) is refused with `input-unreadable` |
+| U-XLS-17 | Corrupt input (not a ZIP, missing workbook part) is `input-corrupt` |
+| U-XLS-18 | Text over 32,767 characters is cut with `text-truncated`, never splitting a surrogate pair |
+| U-XLS-19 | The writer leaves out null, NaN and Infinity and refuses sheets over the row or column limit |
+| U-XLS-20 | Writer part order, reproducible output, and an empty sheet list |
+| U-XLS-21 | Strict Open XML namespaces read the same as transitional |
+| U-XLS-22 | The 1904 date system |
+| U-XLS-23 | Parts are found through the relationship files |
+| U-XLS-24…29 | One test per fixture in XLSX-LIBRARY.md section 10 (Excel and Google Sheets ones skip until the files exist) |
 | U-XLS-30 | A sheet part with a `<!DOCTYPE` is rejected |
 | U-XLS-31 | A cell at `XFD1048576` in an otherwise small sheet fails with `too-large` instead of allocating |
 | U-XLS-32 | Seeded fuzz, 200 sheets of random strings, numbers, booleans and nulls: `readXlsx(writeXlsx(s))` equals `s` after trimming trailing nulls |

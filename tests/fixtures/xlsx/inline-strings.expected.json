@@ -1,0 +1,46 @@
+{
+  "sheets": [
+    {
+      "name": "Inline & plain",
+      "rows": [
+        [
+          "id",
+          "  padded  ",
+          "rich text"
+        ],
+        [
+          1,
+          "a & b <c> \"q\" é🦆",
+          "line1\r\nline2 _x0041_",
+          true
+        ],
+        [
+          2500,
+          "",
+          "formula",
+          false
+        ],
+        [],
+        [],
+        [
+          null,
+          null,
+          "007",
+          "2024-03-15T10:00:00"
+        ],
+        [
+          null,
+          -0.125
+        ]
+      ]
+    },
+    {
+      "name": "Hidden",
+      "rows": [
+        [
+          "only"
+        ]
+      ]
+    }
+  ]
+}
