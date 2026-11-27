@@ -21,6 +21,8 @@ has never run. Everything below was verified on Fedora Linux x64 only.
   tree-kill, `attrib +h` on staging folders (X-WIN-03), Windows path rules in commit, native
   sharp in the worker on Windows and macOS.
 - M1 tests that need Windows or macOS and were not run: X-WIN-01, X-WIN-03, X-WIN-07, X-MAC-03.
+- M2 tests that need Windows or macOS and were not run: X-WIN-02 (taskkill), X-MAC-02 (the
+  macOS ffmpeg build is signed and runs on arm64).
 
 ## Needs your review
 
