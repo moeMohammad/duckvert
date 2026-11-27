@@ -3,8 +3,9 @@
 Milestones in build order. Each ends in something that runs and is tested. Do not start a
 milestone before the previous one meets its "done when" list.
 
-Current milestone: **M4**. M0–M3 are done on Linux; CI on Windows and macOS waits for
-permission to push, and the HEIC routes wait for a phone photo (see `unfinished.md`).
+Current milestone: **M7**. M0–M6 are done on Linux; CI on Windows and macOS waits for
+permission to push, the HEIC routes wait for a phone photo, and the Excel and Google Sheets
+XLSX checks wait for files from those programs (see `unfinished.md`).
 
 Every milestone also requires the tests listed for it in [TESTING.md](TESTING.md) section 16
 to exist and pass on all three platforms.

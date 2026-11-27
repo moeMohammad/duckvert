@@ -790,6 +790,7 @@ absent, except in CI, where it is installed (section 15).
 | I-SIZ-08 | PDF, target 50% on the image-heavy fixture: fits; on the text-only fixture: warning |
 | I-SIZ-09 | A size target combined with a manual quality option: the size target wins, as documented |
 | I-SIZ-10 | Percentage target in Compress behaves like the equivalent byte target |
+| I-SIZ-11 | GIF, target 50%: fits and is still animated (with I-SIZ-01, -04, -07 and -08, every Compress fixture type is covered) |
 
 ## 8. Integration tests: pipeline
 

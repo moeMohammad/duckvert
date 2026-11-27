@@ -262,3 +262,12 @@ test('I-SIZ-10 a percentage target in Compress behaves like the equivalent byte 
     assert.equal(statSync(output(byPercent.job)).size, statSync(output(bySize.job)).size, format);
   }
 });
+
+test('I-SIZ-11 GIF, target 50%: fits and still animates', async (t) => {
+  const src = fixture(COMPRESS_FIXTURE.gif ?? '');
+  const target = Math.floor(statSync(src).size / 2);
+  const { job } = await compress(t, 'gif', { mode: 'size', maxBytes: target });
+  const out = output(job);
+  assert.ok(statSync(out).size <= target, `${statSync(out).size} > ${target}`);
+  assert.ok((await probeImage(out)).pages > 1, 'still animated');
+});
