@@ -67,10 +67,13 @@ async function embed(
         autoOrient: true,
         ...(input.format === 'svg' ? { density: 144 } : {}),
       });
-      if (meta.hasAlpha) image = await doc.embedPng(await pipeline.png().toBuffer());
+      // Copied: sharp's wasm build returns a view into its memory, and pdf-lib's PNG decoder
+      // reads the underlying ArrayBuffer from offset 0 ("The input is not a PNG file!").
+      if (meta.hasAlpha)
+        image = await doc.embedPng(new Uint8Array(await pipeline.png().toBuffer()));
       else
         image = await doc.embedJpg(
-          await pipeline.toColourspace('srgb').jpeg({ quality }).toBuffer(),
+          new Uint8Array(await pipeline.toColourspace('srgb').jpeg({ quality }).toBuffer()),
         );
     }
   } catch (err) {
