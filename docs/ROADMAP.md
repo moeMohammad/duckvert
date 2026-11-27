@@ -16,7 +16,7 @@ to exist and pass on all three platforms.
 - Typed IPC skeleton (`shared/ipc.ts`, preload `window.api`, one working round trip)
 - `engines.lock.json`, `scripts/fetch-engines.mjs`, ffmpeg and ffprobe for all three platforms pinned
 - `node:test` and Playwright wired; CI workflow green on the three-OS matrix
-- `git init`, `.gitignore` (`node_modules`, `out`, `dist`, `resources/bin`)
+- `.gitignore` (`node_modules`, `out`, `dist`, `resources/bin`); the repository and its GitHub remote already exist
 
 Done when: `npm run dev` opens the window on Linux; CI passes lint, typecheck, one unit
 test and one e2e launch test on all three OSes; `ffmpeg -version` runs from the fetched binary in CI.

@@ -167,5 +167,15 @@ The user wants as few third-party packages as possible. Treat every dependency a
 
 ## Git
 
-- Commit only when asked. Small commits with imperative subjects ("Add WebP quality search").
+- Commit in small steps as you work, so any step can be undone on its own. One commit per
+  coherent piece: a module with its tests, a converter, a fix, a doc update that goes with
+  the code. Do not save everything up for one commit at the end of a milestone.
+- Commit only a working state: typecheck, lint and the tests for what you touched pass.
+  If you must checkpoint something unfinished, say so in the subject (`WIP: …`).
+- Imperative subjects that say what changed ("Add WebP quality search"). Include the docs
+  a change affects in the same commit as the code.
+- To undo, use `git revert` for commits already pushed, and `git reset` or `git restore`
+  only for your own local, unpushed work. Never force-push, never rewrite pushed history,
+  never discard changes you did not make.
+- Do not push unless the user has said to. The remote is `origin` on GitHub, branch `main`.
 - Never commit `resources/bin/`, `out/`, `dist/`, downloads or generated fixtures over 100 KB.
