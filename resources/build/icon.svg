@@ -2,16 +2,39 @@
   <title>Duckvert</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#1e6fd9"/>
-      <stop offset="1" stop-color="#11a39f"/>
+      <stop offset="0" stop-color="#2f6fe4"/>
+      <stop offset="1" stop-color="#0f9f9a"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.18"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="duck" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe066"/>
+      <stop offset="1" stop-color="#ffc21a"/>
     </linearGradient>
   </defs>
-  <rect x="64" y="64" width="896" height="896" rx="200" fill="url(#bg)"/>
-  <ellipse cx="500" cy="700" rx="300" ry="150" fill="#f5c22c"/>
-  <path d="M230 690 Q200 600 300 610" fill="#f5c22c"/>
-  <circle cx="560" cy="430" r="190" fill="#ffd23f"/>
-  <path d="M728 438 Q856 414 884 478 Q824 540 716 520 Z" fill="#ff8c1a"/>
-  <circle cx="620" cy="378" r="34" fill="#16202a"/>
-  <circle cx="632" cy="366" r="11" fill="#ffffff"/>
-  <path d="M168 196 h150 M278 156 l40 40 l-40 40" stroke="#ffffff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Tile -->
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="216" fill="url(#shine)"/>
+  <!-- Convert ring: two arrows chasing each other -->
+  <g fill="none" stroke="#ffffff" stroke-opacity="0.92" stroke-width="44" stroke-linecap="round">
+    <path d="M192.5 395.7 A340 340 0 0 1 800 380"/>
+    <path d="M831.5 628.3 A340 340 0 0 1 224 644"/>
+  </g>
+  <g fill="#ffffff" fill-opacity="0.92">
+    <path d="M858 470 L894 352 L760 392 Z"/>
+    <path d="M166 554 L130 672 L264 632 Z"/>
+  </g>
+  <!-- Rubber duck -->
+  <g>
+    <path d="M318 560 Q286 486 352 500 Q380 520 392 548 Z" fill="#ffc21a"/>
+    <path d="M300 600 Q300 520 400 528 Q470 534 520 560 L660 560 Q700 600 676 660 Q640 740 480 740 Q320 740 300 600 Z" fill="url(#duck)"/>
+    <circle cx="572" cy="452" r="118" fill="url(#duck)"/>
+    <path d="M420 620 Q486 566 572 604 Q520 676 420 620 Z" fill="#f2a900"/>
+    <path d="M676 452 Q744 440 772 470 Q752 512 668 506 Z" fill="#ff7a1a"/>
+    <path d="M672 486 Q726 492 760 482" fill="none" stroke="#d95f00" stroke-width="8" stroke-linecap="round"/>
+    <circle cx="604" cy="424" r="22" fill="#1b2430"/>
+    <circle cx="612" cy="416" r="7" fill="#ffffff"/>
+  </g>
 </svg>
