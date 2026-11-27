@@ -258,7 +258,11 @@ Engine: LibreOffice in headless mode. Requires LibreOffice (found or downloaded 
 Conversions cross families only towards `pdf`. `xlsx → csv` belongs to the data converter
 (section 9) and needs no LibreOffice; `xls → csv` and `ods → csv` belong to `office`.
 
-Options for `→ pdf`: page range (all), image quality (90), PDF/A-2b (off).
+Options for `→ pdf`: page range (all; e.g. `1-3, 7`), image quality (90), PDF/A-2b (off).
+
+- Text output is UTF-8. CSV output uses commas and quotes only where a value needs it; only
+  the first sheet is exported.
+- A document LibreOffice cannot open fails with "the file seems to be damaged".
 
 Limits:
 

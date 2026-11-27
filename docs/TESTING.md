@@ -83,7 +83,7 @@ Test hooks in the app (environment variables):
 | Variable | Effect | Honoured in |
 |---|---|---|
 | `DUCKVERT_USER_DATA=<dir>` | Use this folder for settings, logs, engines, journal | All builds |
-| `DUCKVERT_TEST_LO=missing` or `=<path>` | Make LibreOffice lookup report "not found", or use this binary | Unpackaged builds only |
+| `DUCKVERT_TEST_LO=missing` or `=<path>` | Hide LibreOffice installed on the system (a path chosen in the app and a private copy installed during the test still count, so every dialog path can run), or use this binary | Unpackaged builds only |
 | `DUCKVERT_TEST_LOCK=<file>` | Use this file in place of `engines.lock.json` | Unpackaged builds only |
 
 A policy test (P-HOOK-01) asserts the last two are ignored when `app.isPackaged` is true.
@@ -972,6 +972,15 @@ tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-0
 **Slow suite.** `[slow]` tests and the real-download test run nightly and before a release,
 not on every push. They live in `tests/slow/*.test.ts` (R-11, R-12 in `media.slow.test.ts`)
 and skip with a reason when the temp folder lacks the free space they need.
+
+**LibreOffice in tests.** `tests/helpers/libreoffice.ts` picks `DUCKVERT_TEST_SOFFICE`, then
+a private copy in `.cache/lo` (made by running the real-download slow test with
+`DUCKVERT_LO_CACHE=.cache/lo`), then a system install — and only one that can really convert a
+file. The office fixtures are committed under `tests/fixtures/office/` and were made by
+`scripts/make-office-fixtures.mjs` from hand-written flat ODF files; the legacy `.ppt` is over
+400 KB however small, so `npm run fixtures` makes it from `slides.odp` when LibreOffice is
+available. The engine-dialog tests (E-ENG) serve a fake Linux package (`tests/helpers/fake-libreoffice.ts`)
+from the local server and skip on Windows and macOS.
 
 **Where platform tests live.** `tests/integration/platform.test.ts` holds X-LNX-01, X-WIN-02,
 X-MAC-02 and R-08 (ffmpeg); each X- test skips on the other operating systems.

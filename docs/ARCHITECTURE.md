@@ -126,7 +126,8 @@ Main owns a small engine manager:
 3. **Run** — always with a private profile folder, so the app's LibreOffice never collides
    with one the user has open.
 
-The download is the app's only network use. Version, URL, size and hash per platform live
+The download is the app's only network use. (The engine dialog can also open LibreOffice's
+own download page in the user's browser, a fixed address; the app itself fetches nothing.) Version, URL, size and hash per platform live
 in a lock file in the repository, so the app can only fetch what was reviewed.
 
 ### HTML to PDF

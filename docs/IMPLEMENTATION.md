@@ -603,12 +603,25 @@ is cached for the session.
 
 | OS | Candidates |
 |---|---|
-| Linux | `soffice` and `libreoffice` on `PATH`; `/usr/bin/soffice`; `/opt/libreoffice*/program/soffice` |
+| Linux | `soffice` and `libreoffice` on `PATH`; `/usr/bin/soffice`; `/usr/lib/libreoffice/program/soffice`, `/usr/lib64/libreoffice/program/soffice`; `/opt/libreoffice*/program/soffice` (newest first, compared numerically) |
 | Windows | `%ProgramFiles%\LibreOffice\program\soffice.com`; `%ProgramFiles(x86)%\…`; the path in `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath` |
 | macOS | `/Applications/LibreOffice.app/Contents/MacOS/soffice`; `~/Applications/…` |
 
 Flatpak and Snap installs are not used (their sandboxes cannot read arbitrary user files).
 On Windows use `soffice.com`, the console wrapper, so exit codes and output are reliable.
+
+Code: `src/main/engines/libreoffice/` — `candidates.ts` (pure candidate lists per OS),
+`locate.ts` (the cached locator; `--version` with a 5 s limit), `download.ts` (the app's only
+network code), `install.ts`, `platform-linux.ts` / `platform-win.ts` / `platform-mac.ts`,
+`ar.ts`, `manager.ts` (status, install, remove, choose; wired to the queue and IPC). The
+argument builders and the profile URL are in `src/shared/soffice.ts`, because the office
+runner needs them too. The private profile is `<userData>/lo-profile`.
+
+A system install is accepted when `--version` answers; it is not test-converted. A Linux
+distribution install without the Writer, Calc and Impress packages answers `--version` but
+cannot open documents (Fedora's `libreoffice-core` alone, for example); such a job fails with
+`input-corrupt` ("LibreOffice could not open this document"). Choosing the private copy in
+Settings avoids it.
 
 ### Lock file — `engines.lock.json`
 
@@ -628,9 +641,15 @@ On Windows use `soffice.com`, the console wrapper, so exit codes and output are 
 ```
 
 Use `downloadarchive.documentfoundation.org/libreoffice/old/<build>/`, which keeps every
-release; the `stable/` tree drops old versions. `scripts/update-engine-lock.mjs` fills
-`sha256` and `size` from the `.mirrorlist` page next to each file, which publishes the
-SHA-256. The dialog shows `size` from this file.
+release; the `stable/` tree drops old versions. File names carry the full build
+(`LibreOffice_26.8.3.1_Linux_x86-64_deb.tar.gz`). `scripts/update-engine-lock.mjs <build>`
+fills URL, `sha256` and `size` from the `.mirrorlist` page next to each file (it redirects to
+`download.documentfoundation.org`, also allowed). The dialog shows `size` from this file.
+Pinned at M3: **26.8.3.1** — Linux 221,377,373 bytes, Windows 376,311,808, macOS 299,927,705.
+
+`engines.lock.json` ships inside the app (electron-builder `files`) and is read at run time
+from the app folder. The unpackaged-only hook `DUCKVERT_TEST_LOCK` replaces it, and only a
+lock file given that way may point at `http://127.0.0.1` (for tests with a local server).
 
 ### Install
 
@@ -641,7 +660,12 @@ install(onProgress, signal): Promise<{ path: string; version: string }>
 
 1. Download to `<userData>/engines/downloads/<file>.part` with redirects followed and
    `Range` resume. HTTPS for the first request; mirrors may redirect, and integrity comes
-   from the hash, not the transport.
+   from the hash, not the transport. Redirects are followed by hand (at most 5; a loop fails
+   with a clear reason); no credentials or cookies are sent. A `Content-Length` (200) or
+   `Content-Range` total (206) that differs from the pinned size is rejected before any data
+   is kept. A connection that delivers nothing for 30 s counts as stalled. A dropped
+   connection is resumed automatically twice from what is on disk; after that the `.part`
+   file stays for the next attempt.
 2. Verify SHA-256. On mismatch delete the file and fail.
 3. Extract into `<userData>/engines/libreoffice/<version>.tmp/`:
 
@@ -655,7 +679,13 @@ install(onProgress, signal): Promise<{ path: string; version: string }>
 5. Rename `<version>.tmp` to `<version>`; delete the download.
 6. On any failure or cancel, delete the partial folder. On Linux, if the self-test fails
    (missing system libraries), the error suggests the distribution package:
-   `sudo dnf install libreoffice` or `sudo apt install libreoffice`.
+   `sudo dnf install libreoffice` or `sudo apt install libreoffice`. Cancel also deletes the
+   download (partial or complete); a hash mismatch deletes it; only a dropped or stalled
+   connection keeps the `.part` file for resume. Two install requests at once share one
+   install.
+
+Windows: the admin-install layout is accepted as either `<dir>\program\soffice.com` or
+`<dir>\LibreOffice\program\soffice.com` (unverified which one 26.8 produces).
 
 ### Run
 
@@ -672,7 +702,14 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
   `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.
 - PDF → DOCX adds `--infilter=writer_pdf_import`. HTML → DOCX adds
   `--infilter="HTML (StarWriter)"` so the document opens in Writer rather than Writer/Web.
-- LibreOffice can exit 0 without writing a file. Treat a missing or empty output as `engine-failed`.
+- LibreOffice can exit 0 without writing a file. Treat a missing or empty output as
+  `engine-failed`. It exits 1, printing "source file could not be loaded" on stdout, for a
+  document it cannot open; that is `input-corrupt`. The runner (`lib/office-run.ts`) converts
+  into `<staging>/.lo-out/`, takes the one file there and renames it.
+- Filters: `txt` is written as `txt:Text (encoded):UTF8` (UTF-8, not the legacy code page);
+  `csv` as `csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true` (comma, double
+  quote, UTF-8, quoting only where needed); the PDF export filter follows the document type
+  (`writer_pdf_Export`, `calc_pdf_Export`, `impress_pdf_Export`), always with `Quality`.
 - Time limit per file from settings (default 300 s); on expiry kill the process tree and fail with `timeout`.
 
 ## 12. Print to PDF — `src/main/host/print-to-pdf.ts`
@@ -759,6 +796,8 @@ Request/response (`ipcRenderer.invoke`):
 | `engines:libreoffice:decline` | — | — |
 | `engines:libreoffice:remove` | — | — |
 | `engines:libreoffice:setPath` | `{ path: string \| null }` | `EngineStatus` |
+| `engines:libreoffice:choose` | — | `EngineStatus \| null` (file dialog, then as setPath; null if cancelled) |
+| `engines:libreoffice:openDownloadPage` | — | — (opens LibreOffice's own download page, a fixed address, in the browser) |
 | `settings:get` | — | `Settings` |
 | `settings:set` | `Partial<Settings>` | `Settings` |
 | `integration:status` | — | `{ supported: boolean; enabled: boolean; detail: string }` |
@@ -998,6 +1037,11 @@ Confirmed (removed from the table below):
   `@electron/fuses`, already one of its own dependencies); K-05 reads them back.
 - M0, Linux: `node --test` runs the TypeScript sources and tests directly (Node 24 type stripping).
 - M0: a pinned, hash-published darwin-arm64 ffmpeg build exists (see section 10).
+- M3, Fedora 45: the official deb tarball, unpacked with the built-in `ar` reader and the
+  system `tar`, runs headless without extra system packages; download, verify, unpack and
+  self-test took 53 s (`tests/slow/libreoffice.slow.test.ts`).
+- M3: `writer_pdf_import` (PDF → DOCX) and the PDF/A option string work with 26.8.3.1.
+- M3: `@hyzyla/pdfium` 3 exposes `page.getText()`; no pdf.js needed for `pdf-to-text`.
 - M1, Linux: **refuted** — sharp's native build cannot run inside Electron on Linux. Any
   Electron process links the system GLib and leaks its symbols; sharp's prebuilt libvips
   carries its own GLib, and the worker segfaults on the first conversion (exit 139). This is
@@ -1021,9 +1065,10 @@ Confirmed (removed from the table below):
 | The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
 | `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |
 | The LibreOffice dmg mounts without an interactive licence prompt, and the copied app runs when fetched by the app (no quarantine attribute) | M3 |
-| LibreOffice unpacked from the deb archive runs headless on a Fedora and an Ubuntu machine without extra system packages | M3 |
-| Filter names: `writer_pdf_import`, `HTML (StarWriter)`, the PDF/A filter-option string | M3, M4, M5 |
-| `@hyzyla/pdfium` exposes page text extraction; otherwise use pdf.js for `pdf-to-text` | M4 |
+
+| Filter name `HTML (StarWriter)` | M5 |
+| LibreOffice unpacked from the deb archive runs headless on Ubuntu without extra packages (Fedora 45: confirmed) | CI |
+
 | `@cantoo/pdf-lib` exposes raw stream access needed for image recompression | M6 |
 | `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
 | A generated `.workflow` bundle is picked up by Finder without opening Automator | M7 |
