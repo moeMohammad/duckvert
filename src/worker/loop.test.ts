@@ -99,7 +99,9 @@ test('U-WRK-08 a second run while one is active is refused', async () => {
 });
 
 test('U-WRK-09 cancel aborts the signal, replies cancelled and exits', async () => {
-  const early = setup([{ id: 'r', run: async () => assert.fail('runner must not start after an early cancel') }]);
+  const early = setup([
+    { id: 'r', run: async () => assert.fail('runner must not start after an early cancel') },
+  ]);
   early.loop.handle(run('/s'));
   early.loop.handle({ type: 'cancel', jobId: 'j1' });
   await early.loop.idle();
@@ -178,7 +180,10 @@ test('U-WRK-12 a missing or empty input fails before the runner starts', async (
     [empty, 'input-corrupt'],
   ] as const) {
     const s = setup([runner]);
-    s.loop.handle({ ...run(dir), request: { ...run(dir).request, inputs: [{ path, format: 'png' }] } });
+    s.loop.handle({
+      ...run(dir),
+      request: { ...run(dir).request, inputs: [{ path, format: 'png' }] },
+    });
     await s.loop.idle();
     const r = result(s.posted)[0];
     assert.ok(r && !r.ok && r.error.code === code, path);

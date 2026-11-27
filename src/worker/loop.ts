@@ -38,7 +38,11 @@ function inside(dir: string, file: string): boolean {
 }
 
 /** A runner's outputs must be non-empty files inside its staging folder. */
-export async function checkOutputs(stagingDir: string, outputs: string[], allowEmpty = false): Promise<void> {
+export async function checkOutputs(
+  stagingDir: string,
+  outputs: string[],
+  allowEmpty = false,
+): Promise<void> {
   for (const out of outputs) {
     if (!inside(stagingDir, out))
       throw new ConvertError('internal', `Output outside the staging folder: ${out}`);
@@ -122,7 +126,8 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
       try {
         await checkInputs(msg.request.inputs);
         // A cancel that arrived while the inputs were being checked must not start the engine.
-        if (controller.signal.aborted) return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
+        if (controller.signal.aborted)
+          return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
         const r = await runner.run(msg.request, ctx);
         if (controller.signal.aborted)
           return { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } };
