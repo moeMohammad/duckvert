@@ -7,9 +7,10 @@ Instructions for coding agents working in this repository.
 Duckvert is an Electron desktop app (Linux, Windows, macOS arm64) that converts and
 compresses files locally: images, video, audio, Office documents, PDFs, and text/data files.
 
-**Status: pre-implementation.** The repository holds the agreed design and no code yet.
-Work starts at M0 in `docs/ROADMAP.md`. When a milestone is finished, update the
-"Current milestone" line there and this paragraph.
+**Status: in development.** M0 (scaffold) is done on Linux; CI on Windows and macOS has not
+run yet. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
+be done or verified. When a milestone is finished, update the "Current milestone" line there
+and this paragraph.
 
 ## Read before changing anything
 
@@ -38,6 +39,8 @@ npm run lint              # npm run lint:fix to apply fixes
 npm test                  # unit tests (node --test)
 npm run test:integration  # converter tests against real engines
 npm run test:e2e          # Playwright against the built app
+npm run test:packaged     # checks on the electron-builder output (after --dir or dist)
+npm run fixtures          # generate test fixtures into tests/fixtures/generated
 npm run build             # production build — run after every change
 npm run dist              # installer for the current platform
 ```
@@ -73,7 +76,8 @@ until all three are done, whether it came from a roadmap item or from a request 
 3. **Report what was done.** Say which docs were updated and that the build passed. If a
    step was skipped, say which and why.
 
-Until M0 creates the project there is nothing to build; step 2 applies from M0 onward.
+Anything that cannot be done or verified goes into `unfinished.md` at the repository root,
+with the reason.
 
 ## Dependencies
 
@@ -138,9 +142,9 @@ The user wants as few third-party packages as possible. Treat every dependency a
 - Named exports. One converter per folder. Files in kebab-case.
 - Throw `ConvertError(code, message)` for expected failures; codes are listed in `src/shared/jobs.ts`.
 - Comments explain why, not what. No commented-out code.
-- Erasable TypeScript syntax only in `src/shared` and `src/converters` (no `enum`, no
-  parameter properties, no path aliases), with `.ts` extensions on relative imports, so
-  `node --test` can run the files directly.
+- Erasable TypeScript syntax only in every `.ts` file under `src` (no `enum`, no parameter
+  properties, no path aliases), with `.ts` extensions on relative imports, so `node --test`
+  can run the files directly. `.tsx` files hold React components only.
 - Styling is plain CSS with the variables in `styles/tokens.css`. Use native elements
   (`<dialog>`, `<select>`, `<details>`, `<progress>`) before building a custom control.
 

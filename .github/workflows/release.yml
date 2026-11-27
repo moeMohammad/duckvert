@@ -1,0 +1,50 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install LibreOffice (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress xvfb rpm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run fixtures --if-present
+      - run: npm run test:integration
+      - name: Installers
+        run: npm run dist
+      - name: Packaged-app tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:packaged
+      - name: Packaged-app tests
+        if: runner.os != 'Linux'
+        run: npm run test:packaged
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            dist/*.AppImage
+            dist/*.rpm
+            dist/*.deb
+            dist/*.exe
+            dist/*.dmg
+          if-no-files-found: error

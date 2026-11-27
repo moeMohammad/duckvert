@@ -2,7 +2,7 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** design agreed, implementation not started. See [docs/ROADMAP.md](docs/ROADMAP.md).
+**Status:** in development. See [docs/ROADMAP.md](docs/ROADMAP.md) and [unfinished.md](unfinished.md).
 
 ## What it will do
 

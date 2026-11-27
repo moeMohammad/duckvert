@@ -42,9 +42,22 @@ Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold
 | `typescript` (strict) | 7 | Language and type checking |
 | `@biomejs/biome` | 2 | Lint and format, one tool |
 | `@playwright/test` | 1 | End-to-end tests against the real app |
-| `@types/node`, `@types/react`, `@types/react-dom` | — | Types only |
+| `@types/node`, `@types/react`, `@types/react-dom` | — | Types only. `@types/node` is pinned to 24.x to match Node 24 and Electron 45's bundled Node |
 
 Runtime: Node.js 24. Package manager: **npm**.
+
+Pinned versions (M0): react and react-dom 19.3.1, sharp 0.35.5, @cantoo/pdf-lib 2.11.1,
+@hyzyla/pdfium 3.0.0, markdown-it 15.0.3, yaml 2.9.1, fast-xml-parser 5.12.1; electron 45.5.0,
+electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.0, typescript 7.0.2, @biomejs/biome 2.6.9,
+@playwright/test 1.65.1, @types/node 24.19.4, @types/react 19.3.3, @types/react-dom 19.3.0.
+
+Notes from scaffolding:
+
+- `markdown-it` ships no type declarations. Instead of adding `@types/markdown-it`, the few
+  functions used are declared in `src/types/markdown-it.d.ts`.
+- `@cantoo/pdf-lib` brings `tslib`, `culori`, `fflate` and `node-html-better-parser` with it.
+- Electron 45 no longer downloads its binary in its own install script, so `postinstall` runs
+  `node node_modules/electron/install.js` before fetching ffmpeg.
 
 ### Written in-house instead of a package
 
@@ -65,9 +78,12 @@ Runtime: Node.js 24. Package manager: **npm**.
 | Job queue, process-tree kill, settings store | p-queue, tree-kill, electron-store | Local modules |
 | `ar` reader, ICO writer, list virtualisation, drag-to-reorder | — | Local modules; reorder uses native HTML drag and drop |
 
-Because tests run directly under Node's TypeScript support, code in `src/shared` and
-`src/converters` uses only erasable TypeScript syntax (no `enum`, no parameter properties,
-no path aliases) and writes relative imports with the `.ts` extension.
+Because tests run directly under Node's TypeScript support, every `.ts` file under `src`
+(not only `src/shared` and `src/converters`: main and renderer logic are unit-tested too) uses
+only erasable TypeScript syntax (no `enum`, no parameter properties, no path aliases) and
+writes relative imports with the `.ts` extension. `tsconfig.base.json` sets
+`erasableSyntaxOnly` and `allowImportingTsExtensions`; policy test P-TS-01 checks it. `.tsx`
+files are only bundled and may contain React components only.
 
 ## 2. Repository layout
 
@@ -123,7 +139,7 @@ duckvert/
    └─ e2e/                   Playwright
 ```
 
-Import rules, enforced by a lint rule or a test:
+Import rules, enforced by a lint rule or a test (P-IMP-01…03):
 
 | Folder | May import |
 |---|---|
@@ -131,8 +147,12 @@ Import rules, enforced by a lint rule or a test:
 | `src/converters/*/descriptor.ts`, `descriptors.ts` | `shared` only |
 | `src/converters/*/run.ts`, `lib`, `runners.ts` | `shared`, Node, conversion libraries; no Electron |
 | `src/worker` | `converters`, `shared`, `process.parentPort` |
-| `src/main` | `shared`, `converters/descriptors`, Electron, Node; never `runners.ts` |
+| `src/main` | `shared`, `converters/descriptors`, `converters/lib/spawn.ts`, Electron, Node; never `runners.ts`, `run.ts` or other `converters/lib` files |
 | `src/renderer` | `shared`, `converters/descriptors`; no Node, no Electron |
+
+Main starts processes too (LibreOffice `--version`, `msiexec`, `hdiutil`, `reg.exe`). Hard
+rule 2 says every process goes through `spawn.ts`, so main imports that one file; it is pure
+Node and loads no conversion library.
 
 ## 3. npm scripts
 
@@ -145,11 +165,14 @@ Import rules, enforced by a lint rule or a test:
 | `npm run test:integration` | Converter tests against real engines |
 | `npm run test:e2e` | Build, then Playwright |
 | `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
+| `npm run test:packaged` | Packaged-app tests (K-…) against `dist/<platform>-unpacked`; skipped with a reason when nothing is packaged |
+| `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
 | `npm run build` | Production bundles into `out/`. Run after every change (see AGENTS.md) |
 | `npm run dist` | Installer for the current platform into `dist/` |
 
-`postinstall` runs `engines:fetch` (skipped when the binaries exist and match the lock file).
+`postinstall` downloads the Electron binary, then runs `engines:fetch` (skipped when the
+binaries exist and match the lock file; `DUCKVERT_SKIP_ENGINES=1` skips it entirely).
 
 ## 4. Format catalogue — `src/shared/formats.ts`
 
@@ -405,20 +428,38 @@ A worker that exits without a result fails its job with `internal` and the exit 
 
 ## 10. ffmpeg — `src/main/engines/ffmpeg.ts`, `src/converters/lib/ffmpeg*.ts`
 
-**Binaries.** `scripts/fetch-engines.mjs` reads `engines.lock.json`, downloads the archive
-for the current platform, checks the SHA-256, and extracts `ffmpeg` and `ffprobe` into
-`resources/bin/<platform>-<arch>/`. Candidate sources (GPL static builds):
+**Binaries.** `scripts/fetch-engines.mjs` reads `engines.lock.json`, downloads the archives
+for the current platform, checks size and SHA-256, and extracts them into
+`resources/bin/<platform>-<arch>/` laid out as `bin/ffmpeg`, `bin/ffprobe` (`.exe` on
+Windows, with the DLLs beside them) and, on Linux, `lib/`. Pinned at M0:
 
-| Platform | Source |
-|---|---|
-| linux-x64, win32-x64 | github.com/BtbN/FFmpeg-Builds release assets (`ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz`, `…-win64-gpl-9.0.zip`) |
-| darwin-arm64 | A maintained arm64 static build; choose and pin at M0 |
+| Platform | Build | Source |
+|---|---|---|
+| linux-x64 | n9.0.2-39 GPL **shared** | BtbN FFmpeg-Builds, tag `autobuild-2026-10-31-12-59`, `…-linux64-gpl-shared-9.0.tar.xz` (65 MB) |
+| win32-x64 | n9.0.2-39 GPL **shared** | Same tag, `…-win64-gpl-shared-9.0.zip` (82 MB) |
+| darwin-arm64 | 9.1 GPL static | ffmpeg.martin-riedl.de release build `1795207104_9.1`, `ffmpeg.zip` and `ffprobe.zip` (27 MB each; SHA-256 published beside each file) |
 
-"latest" assets are replaced daily, so the lock file must point at a dated release tag.
-After fetching, the script runs `ffmpeg -encoders` and fails if any of `libx264`, `libx265`,
-`libvpx-vp9`, `libsvtav1`, `libmp3lame`, `libopus`, `libvorbis`, `aac`, `flac` is missing.
+Why these:
 
-At run time the path is `process.resourcesPath/bin/` when packaged and `resources/bin/<platform>-<arch>/` in development.
+- BtbN replaces "latest" daily and deletes daily builds after about two weeks, but keeps the
+  last build of each month. The lock file therefore points at a month-end tag.
+- The static BtbN builds are 173 MB per binary (ffmpeg and ffprobe each carry every library),
+  which would push installers past the 200 MB budget (K-07). The shared builds carry one copy
+  of the libraries (about 190 MB unpacked, 65 MB compressed).
+- BtbN does not build for macOS. Martin Riedl's arm64 release build has all nine required
+  encoders. It is ffmpeg 9.1 rather than 9.0.2; the arguments the app uses exist in both.
+
+The Linux shared binaries find their libraries through `RPATH=$ORIGIN/../lib`. The fetch
+script replaces each library's version symlinks with the real file under its SONAME, so the
+package carries no symlinks, and removes `ffplay`, headers and pkg-config files.
+
+After fetching, the script runs `ffmpeg -version` and `ffmpeg -encoders` and fails if any of
+`libx264`, `libx265`, `libvpx-vp9`, `libsvtav1`, `libmp3lame`, `libopus`, `libvorbis`, `aac`,
+`flac` is missing.
+
+At run time the engine root is `process.resourcesPath/ffmpeg/` when packaged and
+`resources/bin/<platform>-<arch>/` in development (`src/main/engines/ffmpeg.ts`); the
+executables are `<root>/bin/ffmpeg` and `<root>/bin/ffprobe`. ffmpeg is never taken from `PATH`.
 
 **Invocation.** Every call starts with:
 
@@ -631,7 +672,17 @@ export interface FileInfo {
   are both typed from them, so a channel cannot drift.
 - The preload exposes `window.api` with one function per channel, plus
   `getPathForFile(file: File): string`, which wraps `webUtils.getPathForFile` (dropped
-  `File` objects no longer carry a `path`).
+  `File` objects no longer carry a `path`). Names are derived from the channel: invoke
+  channel `jobs:list` → `jobsList()`, `engines:libreoffice:setPath` → `enginesLibreofficeSetPath()`;
+  event channel `jobs:event` → `onJobsEvent(listener)`, which returns an unsubscribe function.
+- Main answers every invoke with `IpcResult` (`{ ok: true, value }` or
+  `{ ok: false, error: { code, message } }`); the preload unwraps it and rejects with an
+  `Error` whose `name` is the code. A handler that throws something other than a
+  `ConvertError` is logged and returned as `internal` with a generic message.
+- Handlers are built by `createHandlers(deps)` in `src/main/handlers.ts` from injected
+  services, and dispatched by `createDispatcher` in `src/main/ipc.ts`, so both can be tested
+  without Electron. A request whose sender is not the main window's main frame is refused
+  with code `forbidden` (U-IPC-07).
 - Main validates every request with a guard from `src/shared/validate.ts` before acting. `shell:*` accept only
   paths that are job outputs or inputs known to main.
 
@@ -721,7 +772,9 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 
 ## 19. Security checklist
 
-Verified by a unit test over the window options and by review:
+Verified by a unit test over the window options (`src/main/window-options.ts`) and by review.
+Beyond the list, the main window also sets `webviewTag: false`, `allowRunningInsecureContent: false`,
+denies every permission request on the default session, and prevents `will-attach-webview`.
 
 - [ ] `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity: true`
 - [ ] CSP meta tag: `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'`
@@ -731,7 +784,7 @@ Verified by a unit test over the window options and by review:
 - [ ] No `shell: true`, no command strings, anywhere
 - [ ] ffmpeg always gets `-protocol_whitelist file,pipe` and absolute paths
 - [ ] Print window: scripts off, no preload, network blocked
-- [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on
+- [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on (Electron checks asar integrity on macOS and Windows only; on Linux this fuse has no effect). Also `EnableCookieEncryption` on, `LoadBrowserProcessSpecificV8Snapshot` off, `GrantFileProtocolExtraPrivileges` off
 - [ ] Downloads only from URLs in `engines.lock.json`, verified by SHA-256
 
 ## 20. Testing
@@ -744,6 +797,22 @@ hooks is in [TESTING.md](TESTING.md).
 | Unit | `node:test` | Registry uniqueness, option validation, naming and collisions, size-target arithmetic, ffmpeg argument builders, progress parser, data shape rules, CSV parser, ZIP reader and writer, XLSX reader and writer, format signatures, validators, `ar` reader, ICO writer, import-boundary rules |
 | Integration | `node:test`, real engines | One test per route: convert a fixture, assert the output's detected format and key properties (dimensions, duration ± 0.2 s, page count, parsed data equality). Max-size tests assert `bytes ≤ maxBytes`. LibreOffice tests skip with a visible notice when it is absent |
 | End to end | Playwright | Launch, add a file, convert, see "done", output exists; cancel a video job; engine-missing dialog (LibreOffice path forced to missing) |
+| Packaged | `node:test` | The app built by electron-builder: starts, fuses, bundled engines (TESTING.md section 13) |
+
+End-to-end tests run against the unpackaged build in `out/` with the stock Electron binary.
+Playwright drives Electron through the Node inspector, which the packaged app's
+`EnableNodeCliInspectArguments` fuse switches off, so the packaged app is tested without
+Playwright: K-01 starts it with `DUCKVERT_USER_DATA` and reads the start-up line
+(`Duckvert <version> starting`, `"packaged":true`) from `logs/main.log`; K-05 reads the fuse
+wire back from the binary with `tests/helpers/fuses.ts`.
+
+Test hooks (environment variables, read only in `src/main/test-hooks.ts`):
+
+| Variable | Effect | Honoured in |
+|---|---|---|
+| `DUCKVERT_USER_DATA=<dir>` | Use this folder for settings, logs, engines, journal | All builds |
+| `DUCKVERT_TEST_LO=missing` or `=<path>` | Make LibreOffice lookup report "not found", or use this binary | Unpackaged builds only |
+| `DUCKVERT_TEST_LOCK=<file>` | Use this file in place of `engines.lock.json` | Unpackaged builds only |
 | Manual | Checklist in ROADMAP.md, M8 | Installers, right-click entry, LibreOffice download on a clean machine, each OS |
 
 Fixtures are generated by `scripts/make-fixtures.mjs` (ffmpeg test sources, sharp-generated
@@ -756,7 +825,8 @@ files committed to the repository.
 
 - `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, `asar: true`
 - `asarUnpack`: `node_modules/sharp/**`, `node_modules/@img/**`
-- `extraResources`: `resources/bin/${platform}-${arch}` → `bin`
+- `extraResources`: `resources/bin/${platform}-${arch}` → `ffmpeg` (the stamp file is excluded)
+- `publish: null` (no update metadata is written; auto-update is out of scope)
 - `fileAssociations`: every readable extension, `role: Viewer`, `rank: Alternate`
 - Linux: `AppImage`, `rpm`, `deb`, category `Utility`
 - Windows: `nsis`, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
@@ -767,20 +837,29 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci` | push, pull request | install, `engines:fetch`, lint, typecheck, unit, integration, build, e2e |
-| `release` | tag `v*` | all of `ci`, then `npm run dist`, upload installers as artifacts |
+| `ci` | push, pull request | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
+| `release` | tag `v*` | the same checks, then `npm run dist`, upload installers as artifacts |
 
 ## 22. Confirm by running
 
 These came from documentation and memory. Each must be tried on the real platform in the
 milestone named, and this file corrected if reality differs.
 
+Confirmed (removed from the table below):
+
+- M0, Linux: electron-vite 6 builds the worker as a second entry of the main build
+  (`out/main/worker.js`); the preload must be forced to CommonJS (`index.cjs`) because the
+  package is `"type": "module"` and a sandboxed preload cannot be an ES module.
+- M0, Linux: electron-builder 26 flips fuses through `electronFuses` (it runs
+  `@electron/fuses`, already one of its own dependencies); K-05 reads them back.
+- M0, Linux: `node --test` runs the TypeScript sources and tests directly (Node 24 type stripping).
+- M0: a pinned, hash-published darwin-arm64 ffmpeg build exists (see section 10).
+
 | Claim | Milestone |
 |---|---|
-| electron-vite 6 can build the worker as a second entry of the main bundle, and `utilityProcess` can load sharp from `asarUnpack` | M0, M1 |
-| A pinned, dated ffmpeg build exists for darwin-arm64 with all required encoders | M0 |
-| electron-builder 26 flips fuses through `electronFuses`; otherwise add `@electron/fuses` as a build tool | M0 |
-| `node --test` runs the TypeScript tests directly, including ones that load sharp | M0, M1 |
+| `utilityProcess` can load sharp from `asarUnpack` | M1 |
+| The darwin-arm64 ffmpeg build (Martin Riedl 9.1) runs on Apple Silicon and is signed well enough to execute from the app bundle. Its codec list names all required encoders; it has not been run | M0 (CI) |
+| `node --test` runs tests that load sharp | M1 |
 | The bundled ffmpeg decodes HEIC, including tiled images from phones; otherwise HEIC needs a decoder package | M1 |
 | The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
 | `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |

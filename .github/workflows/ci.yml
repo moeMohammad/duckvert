@@ -1,0 +1,83 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    env:
+      DUCKVERT_CI: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Cache engines
+        uses: actions/cache@v4
+        with:
+          path: resources/bin
+          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+
+      - name: Install LibreOffice (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress xvfb
+      - name: Install LibreOffice (macOS)
+        if: runner.os == 'macOS'
+        run: brew install --cask libreoffice
+      - name: Install LibreOffice (Windows)
+        if: runner.os == 'Windows'
+        run: choco install libreoffice-fresh -y --no-progress
+
+      - name: Install (also fetches ffmpeg)
+        run: npm ci
+
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Unit and policy tests
+        run: npm test
+
+      - name: Fixtures
+        run: npm run fixtures --if-present
+
+      - name: Integration tests
+        run: npm run test:integration
+
+      - run: npm run build
+
+      - name: End-to-end tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npx playwright test
+      - name: End-to-end tests
+        if: runner.os != 'Linux'
+        run: npx playwright test
+
+      - name: Package (unpacked)
+        run: npx electron-builder --dir --publish never
+
+      - name: Packaged-app tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:packaged
+      - name: Packaged-app tests
+        if: runner.os != 'Linux'
+        run: npm run test:packaged
+
+      - name: Upload test artifacts on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-${{ matrix.os }}
+          path: test-results/
+          if-no-files-found: ignore
