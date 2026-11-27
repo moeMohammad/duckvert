@@ -167,6 +167,7 @@ Node and loads no conversion library.
 | `npm run test:e2e` | Build, then Playwright |
 | `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
 | `npm run test:packaged` | Packaged-app tests (K-…) against `dist/<platform>-unpacked`; skipped with a reason when nothing is packaged |
+| `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (X-ALL-01, K-02) |
 | `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
 | `npm run build` | Production bundles into `out/`. Run after every change (see AGENTS.md) |
@@ -467,7 +468,11 @@ Settled at M1:
 5. Remove the staging folder and its journal entry, and only then publish the job's terminal
    status, so whoever sees `done` or `failed` also sees a clean destination.
 6. At start-up, delete every folder still in the journal (only folders named
-   `.duckvert-partial-*`; symlinks are skipped).
+   `.duckvert-partial-*`; symlinks are skipped). The journal entry is written *before* the
+   staging folder is created, so a crash between the two cannot leave an unrecorded folder;
+   interrupted journal writes (`staging-journal.json.*.tmp`) are deleted at start-up. If the
+   staging folder itself cannot be removed (its parent became read-only), its contents are
+   deleted and the journal keeps the entry for the next start.
 
 Details: the staging folder is created with a non-recursive `mkdir`, so an existing entry of
 that name (including a planted symlink) makes the job fail with `permission-denied` instead
@@ -872,7 +877,7 @@ denies every permission request on the default session, and prevents `will-attac
 - [ ] No `shell: true`, no command strings, anywhere
 - [ ] ffmpeg always gets `-protocol_whitelist file,pipe` and absolute paths
 - [ ] Print window: scripts off, no preload, network blocked
-- [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on (Electron checks asar integrity on macOS and Windows only; on Linux this fuse has no effect). Also `EnableCookieEncryption` on, `LoadBrowserProcessSpecificV8Snapshot` off, `GrantFileProtocolExtraPrivileges` off
+- [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on (Electron checks asar integrity on macOS and Windows only; on Linux this fuse has no effect). Also `EnableCookieEncryption` on, `LoadBrowserProcessSpecificV8Snapshot` off. `GrantFileProtocolExtraPrivileges` stays on (Electron's default): with it off, the packaged app cannot load its own `file://…/app.asar/out/renderer/index.html` (ERR_FILE_NOT_FOUND)
 - [ ] Downloads only from URLs in `engines.lock.json`, verified by SHA-256
 
 ## 20. Testing
@@ -892,7 +897,9 @@ Playwright drives Electron through the Node inspector, which the packaged app's
 `EnableNodeCliInspectArguments` fuse switches off, so the packaged app is tested without
 Playwright: K-01 starts it with `DUCKVERT_USER_DATA` and reads the start-up line
 (`Duckvert <version> starting`, `"packaged":true`) from `logs/main.log`; K-05 reads the fuse
-wire back from the binary with `tests/helpers/fuses.ts`.
+wire back from the binary with `tests/helpers/fuses.ts`. Tests that need to convert inside a
+packaged app (X-ALL-01, K-02) run against a second package in `dist/e2e`, built with the same
+configuration except `electronFuses.enableNodeCliInspectArguments=true`.
 
 Test hooks (environment variables, read only in `src/main/test-hooks.ts`):
 
@@ -913,7 +920,11 @@ files committed to the repository.
 
 - `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, `asar: true`
 - `asarUnpack`: `node_modules/sharp/**`, `node_modules/@img/**`
-- `extraResources`: `resources/bin/${platform}-${arch}` → `ffmpeg` (the stamp file is excluded)
+- `extraResources`: `resources/bin/${platform}-${arch}` → `ffmpeg` (the stamp file is excluded).
+  Linux also ships sharp's WebAssembly build as `sharp-wasm/node_modules/@img/sharp-wasm32` and
+  `sharp-wasm/node_modules/@emnapi` (npm lists the package as extraneous, so electron-builder's
+  dependency walk leaves it out, and it drops nested `node_modules` folders). The worker puts
+  `sharp-wasm/node_modules` on its module path (`NODE_PATH` + `Module._initPaths()`).
 - `publish: null` (no update metadata is written; auto-update is out of scope)
 - `fileAssociations`: every readable extension, `role: Viewer`, `rank: Alternate`
 - Linux: `AppImage`, `rpm`, `deb`, category `Utility`
@@ -957,7 +968,7 @@ Confirmed (removed from the table below):
 
 | Claim | Milestone |
 |---|---|
-| `utilityProcess` can load sharp from `asarUnpack` in the packaged app (Linux: the WebAssembly build, see below) | M1 (X-ALL-01) |
+| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows and macOS (on Linux the WebAssembly build is used; X-ALL-01 passes there) | CI |
 | sharp's native build works in the worker on Windows and macOS (it crashes on Linux) | M1, CI |
 | The darwin-arm64 ffmpeg build (Martin Riedl 9.1) runs on Apple Silicon and is signed well enough to execute from the app bundle. Its codec list names all required encoders; it has not been run | M0 (CI) |
 | `node --test` runs tests that load sharp | M1 |

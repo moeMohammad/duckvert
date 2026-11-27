@@ -17,11 +17,18 @@ export interface Launched {
 }
 
 export async function launch(
-  options: { args?: string[]; env?: Record<string, string>; userData?: string } = {},
+  options: {
+    args?: string[];
+    env?: Record<string, string>;
+    userData?: string;
+    executablePath?: string;
+  } = {},
 ): Promise<Launched> {
   const userData = options.userData ?? mkdtempSync(join(tmpdir(), 'duckvert-e2e-'));
   const app = await electron.launch({
-    args: [ROOT, ...(options.args ?? [])],
+    ...(options.executablePath
+      ? { executablePath: options.executablePath, args: options.args ?? [] }
+      : { args: [ROOT, ...(options.args ?? [])] }),
     cwd: ROOT,
     env: { ...process.env, DUCKVERT_USER_DATA: userData, ...options.env } as Record<string, string>,
   });

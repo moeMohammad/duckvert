@@ -68,6 +68,13 @@ jobs:
         if: runner.os != 'Linux'
         run: npx playwright test
 
+      - name: Packaged-app end-to-end tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:e2e:packaged
+      - name: Packaged-app end-to-end tests
+        if: runner.os != 'Linux'
+        run: npm run test:e2e:packaged
+
       - name: Package (unpacked)
         run: npx electron-builder --dir --publish never
 

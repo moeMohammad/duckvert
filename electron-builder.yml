@@ -29,8 +29,16 @@ electronFuses:
   enableEmbeddedAsarIntegrityValidation: true
   onlyLoadAppFromAsar: true
   loadBrowserProcessSpecificV8Snapshot: false
-  grantFileProtocolExtraPrivileges: false
+  grantFileProtocolExtraPrivileges: true
 linux:
+  # sharp's WebAssembly build (used on Linux, see src/worker/native-hook.ts). npm lists it as
+  # extraneous, so electron-builder's dependency walk leaves it out; ship it beside the app.
+  extraResources:
+    - from: node_modules/@img/sharp-wasm32
+      to: sharp-wasm/node_modules/@img/sharp-wasm32
+    # Its one dependency; electron-builder drops nested node_modules folders from the copy above.
+    - from: node_modules/@img/sharp-wasm32/node_modules/@emnapi
+      to: sharp-wasm/node_modules/@emnapi
   target:
     - AppImage
     - rpm

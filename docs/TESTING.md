@@ -779,7 +779,7 @@ harness allows and `fakeWorker` otherwise.
 | I-PIP-04 | Kill the main process during a batch, start again: staging folders are removed at start-up; no final file is partial |
 | I-PIP-05 | Input deleted after queueing but before running: `input-unreadable`, other jobs continue |
 | I-PIP-06 | Destination folder deleted while a job runs: the job fails cleanly |
-| I-PIP-07 | Destination becomes read-only before commit: `permission-denied`, staging removed |
+| I-PIP-07 | Destination becomes read-only before commit: `permission-denied`, staging emptied (a folder cannot be removed from a read-only parent; the journal removes it at the next start) |
 | I-PIP-08 | Two jobs with the same input and target finish with distinct names |
 | I-PIP-09 | Same input queued for five different targets at once: all succeed (input opened read-only, shared) |
 | I-PIP-10 | An input that is being written by another process while converting fails or succeeds, never hangs |
