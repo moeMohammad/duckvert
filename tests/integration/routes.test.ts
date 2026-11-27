@@ -9,6 +9,7 @@ import { detectFromBytes, readHead } from '../../src/main/inspect.ts';
 import { getFormat } from '../../src/shared/formats.ts';
 import type { JobSpec, Op } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
+import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { runJob } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
@@ -55,7 +56,11 @@ async function detected(path: string): Promise<string | null> {
 
 for (const route of ROUTES) {
   const label = `${route.converterId} ${route.op} ${route.from} → ${route.to}`;
-  const { name, skip } = fixtureFor(route.op, route.from);
+  const fx = fixtureFor(route.op, route.from);
+  const name = fx.name;
+  const needsLo =
+    route.converterId === 'office' || (route.converterId === 'markup' && route.to === 'docx');
+  const skip = needsLo && !testSoffice() ? NO_LIBREOFFICE : fx.skip;
 
   test(`I-ALL-01 ${label}: converts with defaults and the output is the target format`, {
     skip,

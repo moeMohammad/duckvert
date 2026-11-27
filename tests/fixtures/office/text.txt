@@ -1,0 +1,7 @@
+﻿Duckvert office fixture
+This document has a heading, a table and an image. Quack.
+Name	Value
+Ducks	42
+
+Second heading
+The end of the fixture.

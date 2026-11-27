@@ -2,7 +2,7 @@
 // Electron: runners execute in this process through the same worker loop the app uses.
 
 import { stat } from 'node:fs/promises';
-import { cpus } from 'node:os';
+import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
 import { killTree } from '../../src/converters/lib/spawn.ts';
@@ -16,6 +16,7 @@ import type { Job, JobEvent, JobSpec } from '../../src/shared/jobs.ts';
 import { defaultSettings, type Settings } from '../../src/shared/settings.ts';
 import { createWorkerLoop } from '../../src/worker/loop.ts';
 import { FFMPEG } from './engines.ts';
+import { testSoffice } from './libreoffice.ts';
 
 /** A pool that runs each job in this process, one worker loop per job. */
 export function inProcessPool(): PoolLike & { pids: number[] } {
@@ -79,8 +80,21 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
     }),
     commit: commitOutputs,
     settings: () => settings,
-    engines: () => ({ ffmpeg: FFMPEG.ffmpeg, ffprobe: FFMPEG.ffprobe, ...options.engines }),
-    ...(options.libreoffice ? { libreoffice: options.libreoffice } : {}),
+    engines: () => ({
+      ffmpeg: FFMPEG.ffmpeg,
+      ffprobe: FFMPEG.ffprobe,
+      officeTimeoutMs: 180_000,
+      ...options.engines,
+    }),
+    libreoffice: options.libreoffice ?? {
+      available: async () => {
+        const soffice = testSoffice();
+        return soffice
+          ? { soffice, profileDir: join(tmpdir(), `duckvert-test-lo-profile-${process.pid}`) }
+          : null;
+      },
+      requestInstall: () => {},
+    },
     emit: (e) => {
       events.push(e);
       if (e.type === 'updated' && e.patch.status === 'running') options.onRunning?.(queue, e.id);

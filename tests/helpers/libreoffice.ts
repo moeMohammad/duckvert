@@ -1,0 +1,64 @@
+// The LibreOffice the tests use: DUCKVERT_TEST_SOFFICE if set, else a system install that can
+// really convert (an install with only the core package cannot open any document).
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { systemCandidates } from '../../src/main/engines/libreoffice/candidates.ts';
+import { sofficeConvertArgs } from '../../src/shared/soffice.ts';
+import { REPO_ROOT } from './paths.ts';
+
+let cached: string | null | undefined;
+
+function works(soffice: string): boolean {
+  const dir = mkdtempSync(join(tmpdir(), 'duckvert-lo-check-'));
+  try {
+    writeFileSync(join(dir, 'a.txt'), 'check\n');
+    const r = spawnSync(
+      soffice,
+      sofficeConvertArgs({
+        profileDir: join(dir, 'p'),
+        filter: 'pdf',
+        outDir: dir,
+        input: join(dir, 'a.txt'),
+        platform: process.platform,
+      }),
+      {
+        timeout: 120_000,
+      },
+    );
+    return r.status === 0 && existsSync(join(dir, 'a.pdf'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function testSoffice(): string | null {
+  if (cached !== undefined) return cached;
+  const devCopy = join(REPO_ROOT, '.cache', 'lo', 'engines', 'libreoffice');
+  const dev = existsSync(devCopy)
+    ? readdirSync(devCopy)
+        .flatMap((v) => {
+          const opt = join(devCopy, v, 'opt');
+          return existsSync(opt)
+            ? readdirSync(opt).map((d) => join(opt, d, 'program', 'soffice'))
+            : [];
+        })
+        .filter((p) => existsSync(p))
+    : [];
+  const candidates = [
+    process.env.DUCKVERT_TEST_SOFFICE,
+    ...dev,
+    ...systemCandidates({
+      platform: process.platform,
+      env: process.env,
+      home: homedir(),
+      listDir: (d) => (existsSync(d) ? readdirSync(d) : []),
+    }),
+  ].filter((p): p is string => Boolean(p) && existsSync(p as string));
+  cached = candidates.find((p) => works(p)) ?? null;
+  return cached;
+}
+
+export const NO_LIBREOFFICE =
+  'LibreOffice is not available here (or cannot open documents); set DUCKVERT_TEST_SOFFICE or run the [slow] install test with DUCKVERT_LO_CACHE=.cache/lo';

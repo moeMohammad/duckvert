@@ -3,7 +3,7 @@
 // solid so they compress. Run with `npm run fixtures`; existing files are kept unless --force.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
@@ -690,7 +690,40 @@ async function audio() {
   );
 }
 
-const groups = { images, hostile, names, video, audio };
+// ---------- office (only what cannot be committed) ----------
+async function office() {
+  // A PowerPoint 97 file is over 400 KB however small its content, so it is made here, from the
+  // committed slides.odp, with whichever LibreOffice the tests use.
+  if (!want('office', 'slides.ppt')) return;
+  const { testSoffice } = await import('../tests/helpers/libreoffice.ts');
+  const soffice = testSoffice();
+  if (!soffice) {
+    console.warn('fixtures: no working LibreOffice; slides.ppt not made');
+    return;
+  }
+  const work = join(OUT, '.ppt-work');
+  mkdirSync(work, { recursive: true });
+  const r = spawnSync(
+    soffice,
+    [
+      '--headless',
+      '--norestore',
+      `-env:UserInstallation=${new URL(`file://${join(work, 'profile')}`).href}`,
+      '--convert-to',
+      'ppt:MS PowerPoint 97',
+      '--outdir',
+      work,
+      join(ROOT, 'tests', 'fixtures', 'office', 'slides.odp'),
+    ],
+    { encoding: 'utf8' },
+  );
+  if (r.status !== 0) throw new Error(`soffice failed: ${r.stderr}`);
+  copyFileSync(join(work, 'slides.ppt'), path('slides.ppt'));
+  rmSync(work, { recursive: true, force: true });
+  made.push('slides.ppt');
+}
+
+const groups = { images, hostile, names, video, audio, office };
 for (const [name, fn] of Object.entries(groups)) {
   if (!only || only === name) await fn();
 }

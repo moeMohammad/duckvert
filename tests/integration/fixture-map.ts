@@ -32,6 +32,18 @@ export const CONVERT_FIXTURE: Record<string, string> = {
   opus: 'tone.opus',
   aiff: 'tone.aiff',
   wma: 'tone.wma',
+  doc: 'office/text.doc',
+  docx: 'office/text.docx',
+  odt: 'office/text.odt',
+  rtf: 'office/text.rtf',
+  txt: 'office/text.txt',
+  xls: 'office/sheets.xls',
+  xlsx: 'office/sheets.xlsx',
+  ods: 'office/sheets.ods',
+  ppt: 'slides.ppt',
+  pptx: 'office/slides.pptx',
+  odp: 'office/slides.odp',
+  pdf: 'text.pdf',
 };
 
 /** Larger fixtures for compress routes, where a tiny file is already optimal. */
@@ -56,6 +68,9 @@ export const COMPRESS_FIXTURE: Record<string, string> = {
 /** Fixtures the generator cannot make; they must be committed by hand. */
 export const MISSING_REASON: Record<string, string> = {
   'phone.heic': 'needs a HEIC photo taken on a phone (committed fixture); see unfinished.md',
+  'slides.ppt':
+    'made by the office tests from slides.odp with LibreOffice; run npm run fixtures with LibreOffice available',
+  'text.pdf': 'PDF fixtures arrive with the PDF converters (M4)',
 };
 
 export function fixtureFor(

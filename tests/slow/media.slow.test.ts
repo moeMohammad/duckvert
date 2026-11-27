@@ -49,7 +49,7 @@ test('R-11 [slow] stream copy of a 1 GB mkv → mp4 finishes in under 60 s', {
     return;
   }
   const src = join(dir, 'big.mkv');
-  makeLarge(src, 600, '13M');
+  makeLarge(src, 660, '13M');
   const started = Date.now();
   const job = await runJob(
     {
