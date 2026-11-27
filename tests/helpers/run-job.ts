@@ -78,6 +78,8 @@ export interface RunJobOptions {
   /** Called once the job is running, e.g. to cancel it. */
   onRunning?(queue: ReturnType<typeof createQueue>, id: string): void;
   userData?: string;
+  /** Default true. Long runs (the soak) turn it off: every progress event would be kept. */
+  keepEvents?: boolean;
 }
 
 export interface Harness {
@@ -120,7 +122,7 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
       requestInstall: () => {},
     },
     emit: (e) => {
-      events.push(e);
+      if (options.keepEvents !== false) events.push(e);
       if (e.type === 'updated' && e.patch.status === 'running') options.onRunning?.(queue, e.id);
       for (const w of waiters.splice(0)) w();
     },

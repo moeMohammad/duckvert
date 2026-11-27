@@ -249,7 +249,12 @@ test('R-13 when the disk fills up, the job fails with disk-full and frees what i
 });
 
 test('X-LNX-02 output is not staged in /tmp: conversions work with /tmp read-only', {
-  skip: canUnshare ? false : NO_UNSHARE,
+  // The test hides /tmp, which would hide a checkout that lives there too.
+  skip: !canUnshare
+    ? NO_UNSHARE
+    : REPO_ROOT.startsWith('/tmp/')
+      ? 'the repository is under /tmp, which this test replaces'
+      : false,
   timeout: 300_000,
 }, async () => {
   // The work folder must be outside /tmp, which is about to become read-only.

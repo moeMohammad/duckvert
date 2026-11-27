@@ -921,7 +921,7 @@ change a budget only with a note explaining why.
 | R-07 | Worker memory for the 8000×8000 image | under 1.5 GB |
 | R-08 | Cancel latency for ffmpeg, LibreOffice and an in-process converter | under 2 s each |
 | R-09 | Progress event rate with 8 jobs running | at most 10 per second per job |
-| R-10 | Soak `[slow]`: 30 minutes of repeated mixed batches with random cancels (seeded) | no leaked processes, staging folders, file handles or memory growth beyond 50 MB |
+| R-10 | Soak `[slow]`: 30 minutes of repeated mixed batches with random cancels (seeded), in real worker processes | no leaked processes, staging folders or file handles; the post-collection JavaScript heap of the main side grows by less than 50 MB (lowest value in the last third against the first third, after a 2-minute warm-up). RSS is reported but not judged: glibc keeps and returns memory in steps of tens of MB (161 → 269 → 161 MB in one run) |
 | R-11 | Stream copy of a 1 GB mkv → mp4 `[slow]` | under 60 s; destination free space needed ≈ output size only |
 | R-12 | 2 GB video encode `[slow]` completes with correct duration | — |
 | R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
