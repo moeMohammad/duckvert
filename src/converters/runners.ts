@@ -1,5 +1,6 @@
 // Every converter runner. Imported by the worker only: these modules load native code.
 import { audioRunner } from './audio/run.ts';
+import { dataRunner } from './data/run.ts';
 import { gifRunner } from './gif/run.ts';
 import { imageRunner } from './image/run.ts';
 import { officeRunner } from './office/run.ts';
@@ -22,4 +23,5 @@ export const RUNNERS: readonly ConverterRunner[] = [
   pdfSplitRunner,
   pdfToImagesRunner,
   pdfToTextRunner,
+  dataRunner,
 ];

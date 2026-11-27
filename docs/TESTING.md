@@ -615,7 +615,7 @@ absent, except in CI, where it is installed (section 15).
 | I-ALL-03 | For every route: nothing is left in the destination except the outputs |
 | I-ALL-04 | For every one-to-one route: running it twice gives two files (` (1)` suffix) |
 | I-ALL-05 | For every route: each "Names" fixture variant of the input converts successfully |
-| I-ALL-06 | For every route: the zero-byte and truncated inputs fail with `input-corrupt` or `input-unreadable`, within 30 s, leaving nothing behind |
+| I-ALL-06 | For every route: the zero-byte and truncated inputs fail with `input-corrupt` or `input-unreadable` (a truncated data file may also fail with `shape-mismatch`, since half a YAML or JSON file can parse into another shape), within 30 s, leaving nothing behind |
 
 ### 7.2 Images
 
@@ -752,7 +752,7 @@ absent, except in CI, where it is installed (section 15).
 | ID | Test |
 |---|---|
 | I-DAT-01 | Every pair among csv, tsv, json, yaml, xml, xlsx converts the standard fixture and the parsed result equals the expected value |
-| I-DAT-02 | xlsx with two sheets → csv with "all sheets" gives two files named after the sheets |
+| I-DAT-02 | xlsx with two sheets → csv with "all sheets" gives two files named after the sheets, in a folder named after the workbook |
 | I-DAT-03 | xlsx with two sheets → json with "all sheets" gives an object keyed by sheet name |
 | I-DAT-04 | csv → xlsx writes numbers as numbers; the result opens in LibreOffice (when present) |
 | I-DAT-05 | Each `shape-mismatch` case surfaces as a failed job with the explanation in the message |

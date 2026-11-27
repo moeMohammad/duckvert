@@ -44,6 +44,11 @@ export const CONVERT_FIXTURE: Record<string, string> = {
   pptx: 'office/slides.pptx',
   odp: 'office/slides.odp',
   pdf: 'text.pdf',
+  csv: 'people.csv',
+  tsv: 'people.tsv',
+  json: 'flat.json',
+  yaml: 'anchors.yaml',
+  xml: 'rich.xml',
 };
 
 /** Larger fixtures for compress routes, where a tiny file is already optimal. */
@@ -70,7 +75,6 @@ export const MISSING_REASON: Record<string, string> = {
   'phone.heic': 'needs a HEIC photo taken on a phone (committed fixture); see unfinished.md',
   'slides.ppt':
     'made by the office tests from slides.odp with LibreOffice; run npm run fixtures with LibreOffice available',
-  'text.pdf': 'PDF fixtures arrive with the PDF converters (M4)',
 };
 
 export function fixtureFor(

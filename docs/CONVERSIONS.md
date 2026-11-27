@@ -337,7 +337,7 @@ XLSX support covers cell values only:
 |---|---|
 | Reading | Numbers, text and booleans keep their types. Dates and times become ISO 8601 text (`2026-11-27`, `2026-11-27T14:30:00`). A formula gives its last calculated result. A merged cell gives its value once, in the top-left position. Error cells (`#DIV/0!`) become empty and add a warning |
 | Writing | One sheet (or one per input when the source has several), with numbers, text and booleans typed. Dates are written as ISO text. No formatting, column widths or formulas |
-| Not supported | Password-protected workbooks, the legacy `.xls` binary format (use the office route), sheets over 64 MB of XML (about a million cells), charts, images and styling |
+| Not supported | Password-protected workbooks, the legacy `.xls` binary format (use the office route), sheets over 40 MB of XML (about 600,000 cells), charts, images and styling |
 
 The XLSX code is Duckvert's own; its specification is [XLSX-LIBRARY.md](XLSX-LIBRARY.md).
 
@@ -347,8 +347,28 @@ values are type-detected too (`"3"` is a number); numbers follow
 stay text); ragged rows are padded to the widest row; CSV and TSV output use CRLF line
 endings. Formula-like values (`=`, `+`, `-`, `@` at the start) are written as they are.
 
-XML attributes map to keys prefixed `@_`, and element text to `#text`. Input is read as
-UTF-8 (a byte-order mark is honoured); output is UTF-8. Files over 200 MB are refused in v1.
+XML attributes map to keys prefixed `@_`, and element text to `#text`. Element and attribute
+values that are exactly a number (the CSV rule above) or `true`/`false` are typed; anything
+else stays text. CDATA is read as text and namespace prefixes are kept in key names
+(`dc:title`). A document that declares entities (`<!ENTITY`) is refused as `input-corrupt`,
+which stops entity-expansion bombs. A file that is `<rows><row>…</row></rows>`, the shape
+Duckvert writes, reads back as the array of rows. Element names that are not valid XML are
+replaced (`bad name` → `bad_name`) with a warning. XML → tabular uses the first repeated
+element as the rows.
+
+JSON: numbers too large to hold exactly (integers past 2^53) are kept as text with a warning;
+a repeated key keeps its last value; an invalid file reports the line and column of the first
+error. YAML is read as YAML 1.2 (core schema), so `no`, `on`, `yes` and dates stay text; a
+file with several documents becomes an array of them; anchors and merge keys are resolved.
+YAML output quotes strings that would otherwise read back as numbers or booleans.
+
+xlsx with "All sheets" gives one CSV or TSV per sheet, named after the sheet, in a folder
+named after the workbook; to json, yaml or xml it gives an object keyed by sheet name; to
+xlsx it copies every sheet.
+
+Input is read as UTF-8 (a byte-order mark is honoured); a file that is not valid UTF-8 is
+read as Latin-1 (Windows-1252) with a warning. Output is UTF-8. Files over 200 MB are
+refused in v1 before they are read.
 
 ## 10. Adding a conversion
 

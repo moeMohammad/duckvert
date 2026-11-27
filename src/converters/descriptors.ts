@@ -1,5 +1,6 @@
 // Every converter descriptor. Imported by main (registry) and the renderer (targets, forms).
 import { audioDescriptor } from './audio/descriptor.ts';
+import { dataDescriptor } from './data/descriptor.ts';
 import { gifDescriptor } from './gif/descriptor.ts';
 import { imageDescriptor } from './image/descriptor.ts';
 import { officeDescriptor } from './office/descriptor.ts';
@@ -22,4 +23,5 @@ export const DESCRIPTORS: readonly ConverterDescriptor[] = [
   pdfSplitDescriptor,
   pdfToImagesDescriptor,
   pdfToTextDescriptor,
+  dataDescriptor,
 ];
