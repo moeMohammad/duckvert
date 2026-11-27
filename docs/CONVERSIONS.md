@@ -73,11 +73,12 @@ Options:
 |---|---|---|
 | Quality (1–100) | jpg, webp, avif | 82 (avif 55) |
 | Lossless | webp, avif | off |
-| Resize: none, max width × height, percent | all | none |
+| Resize: none, max width × height (never enlarges), percent (1–100) | all | none |
 | Background colour when transparency is lost | jpg, bmp | white |
 | PNG palette (reduce to 256 colours) | png | off |
 | Raster density for vector input (DPI) | svg input | 144 |
 | ICO sizes | ico | 16, 24, 32, 48, 64, 128, 256 |
+| Enlarge for sizes bigger than the image | ico | off (larger sizes are left out with a warning) |
 | Remove metadata | all | off |
 | Max file size | jpg, webp, avif, png, gif | none |
 
@@ -87,6 +88,11 @@ Behaviour:
 - Colour profiles are converted to sRGB unless the target keeps the embedded profile (jpg, png, tiff, webp, avif keep it).
 - Animated GIF ↔ animated WebP keeps all frames. Any other target takes the first frame and adds a warning.
 - Multi-page TIFF takes the first page and adds a warning.
+- Transparency becomes the background colour for jpg and bmp only; the others keep it.
+- CMYK sources are converted to sRGB (their profile is not kept).
+- Images larger than 16,383 × 16,383 pixels are refused with "too large" before decoding.
+- An ICO input uses its largest image.
+- Max file size for GIF output lowers the palette (256, 128, 64 colours) and then the size.
 
 `image → pdf` (single file) is handled by converter `pdf-from-images`, see section 6.
 
@@ -171,7 +177,9 @@ Output format equals input format.
 | flac | `audio` | compression level 8 (lossless) | same | same |
 | pdf | `pdf-compress` | images to 150 DPI, quality 80 | 120 DPI, quality 65 | 96 DPI, quality 50 |
 
-Instead of a level, the user can set a max file size or a percentage of the original.
+Instead of a level, the user can set a max file size or a percentage of the original. In
+the descriptors this is one set of fields shared by every Compress route: `mode` (level,
+size, percent), `level`, `maxBytes`, `percent` (5–95, step 5, default 50).
 Compress removes metadata from images by default (orientation is applied first).
 WAV, AIFF, BMP and TIFF are not offered in Compress; the app suggests converting them instead.
 

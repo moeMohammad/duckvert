@@ -199,6 +199,27 @@ signature matches, use it. Otherwise fall back to the extension — text
 formats (csv, json, md, svg, html, txt) have no signature. If content and extension
 disagree, content wins and the file row shows a note.
 
+Details settled while building it (M1):
+
+- Generic MP4 brands (`isom`, `mp42`, …) with no more specific compatible brand keep an
+  `.m4a`, `.mov`, `.3gp` or `.mp4/.m4v` extension; otherwise the file is `mp4`. `mif1`/`msf1`
+  with an `avif` compatible brand is AVIF, without it HEIC.
+- MPEG-TS needs the `0x47` sync byte at offsets 0 and 188 (and 376), so a TypeScript source
+  named `.ts` is not taken for video.
+- `%PDF-` must be at offset 0 unless the extension is `.pdf` (then anywhere in the first
+  1,024 bytes). BMP needs a valid DIB header, ICO an image count ≥ 1, MPEG audio a valid
+  bitrate and sample rate. A file starting with a UTF-16 byte-order mark is never MP3.
+- Text formats (csv, json, md, …) containing a zero byte in the head and no UTF-16 mark are
+  refused as binary.
+- An ODF `mimetype` other than text/spreadsheet/presentation, and a ZIP named `.odt/.ods/.odp`
+  without that entry, are unsupported.
+- Folder expansion keeps the order of paths given directly and never skips them even when
+  hidden; inside folders it sorts by name, skips hidden entries, `.duckvert-partial-*`,
+  named pipes, sockets and devices, and de-duplicates by real path. Errors (broken links,
+  unreadable paths) become rows with a reason and do not count towards the 5,000-file limit.
+- `FileInfo` carries `reason` for unsupported files. The first extension of `tiff` is `tiff`;
+  the image runner names its output `.tif`.
+
 ## 5. Converter contract — `src/converters/types.ts`
 
 ```ts
@@ -209,8 +230,9 @@ export type Lane = 'light' | 'heavy' | 'office';
 export interface Route {
   op: Op;
   from: string[];   // format IDs accepted as input
-  to: string[];     // format IDs produced; for 'compress', equals the input's format
+  to: string[];     // format IDs produced; empty for 'compress' (output = input format)
   arity: Arity;
+  minInputs?: number; // many-to-one only; default 2
 }
 
 export interface ConverterDescriptor {
@@ -237,7 +259,8 @@ export interface RunContext {
   signal: AbortSignal;
   progress(fraction: number | null, note?: string): void;   // null = indeterminate
   log(line: string): void;
-  engines: { ffmpeg: string; ffprobe: string; soffice?: string; loProfileDir?: string };
+  spawned(pid: number): void;   // report a child so main can tree-kill it
+  engines: { ffmpeg: string; ffprobe: string; soffice?: string; loProfileDir?: string; officeTimeoutMs?: number };
   host: { printToPdf(htmlPath: string, outPath: string, page: PageSetup): Promise<void> };
 }
 
@@ -245,6 +268,7 @@ export interface RunResult {
   outputs: string[];        // paths inside stagingDir, in order
   warnings: Warning[];      // { code, message }
   skipped?: 'already-optimal';
+  keepNames?: boolean;      // several outputs keep their own names (one CSV per sheet)
 }
 
 export interface ConverterRunner {
@@ -256,6 +280,8 @@ export interface ConverterRunner {
 Rules for runners:
 
 - Open inputs read-only. Write only under `stagingDir`.
+- Run engines through `lib/engine.ts` (`runEngine(ctx, cmd, args)`), which wires the signal,
+  PID reporting and the job log into `lib/spawn.ts`.
 - Start child processes only through `lib/spawn.ts`, which takes an argument array, never
   uses a shell, registers the child for cancel, and reports its PID to main.
 - Honour `ctx.signal`; throw `ConvertError('cancelled')` when aborted.
@@ -405,6 +431,22 @@ Cancel sequence:
 
 A worker that exits without a result fails its job with `internal` and the exit code in the log.
 
+Settled at M1:
+
+- The protocol types live in `src/converters/types.ts` (`RunMessage`, `WorkerToMain`, …),
+  which main may import. The worker's message loop is `src/worker/loop.ts`, separate from the
+  `parentPort` wiring in `src/worker/index.ts`, so it can be tested in-process.
+- Main shape-checks every worker message and ignores (and logs) malformed ones. `host-call`
+  arguments are checked before `printToPdf` runs; an unknown method returns an error.
+- A worker that was sent `cancel` is marked retiring and never takes another job, even if
+  it answers; it exits by itself and is killed when its result arrives.
+- When main gives up on a worker (cancel timeout, ready timeout), it settles the job first and
+  then kills the process, so the exit that follows is not reported as a crash.
+- POSIX tree-kill uses `SIGKILL` on the process group straight away. On Windows `taskkill` is
+  run by full path (`%SystemRoot%\System32\taskkill.exe`) so a file in the current folder
+  cannot stand in for it. PIDs ≤ 1 are never killed.
+- Children get a cleaned environment: every `ELECTRON_*` and `NODE_*` variable is removed.
+
 ## 9. Staging, commit and naming — `src/main/queue/staging.ts`, `commit.ts`, `src/shared/naming.ts`
 
 1. Destination folder = `spec.outputDir` or the folder of the first input. If it is not
@@ -421,8 +463,20 @@ A worker that exits without a result fails its job with `internal` and the exit 
      `skip` ends the job as done with a `skipped-existing` warning.
    - Reserve the final name by creating it with the exclusive flag (`wx`), then rename
      over it, so two jobs finishing together cannot pick the same name.
-5. Remove the staging folder and its journal entry.
-6. At start-up, delete every folder still in the journal.
+5. Remove the staging folder and its journal entry, and only then publish the job's terminal
+   status, so whoever sees `done` or `failed` also sees a clean destination.
+6. At start-up, delete every folder still in the journal (only folders named
+   `.duckvert-partial-*`; symlinks are skipped).
+
+Details: the staging folder is created with a non-recursive `mkdir`, so an existing entry of
+that name (including a planted symlink) makes the job fail with `permission-denied` instead
+of writing through it. A name reserved with `wx` is removed again if the move fails. Several
+outputs normally become `<stem>-001.<ext>`; with `keepNames` they keep the runner's names.
+Collision checks compare names through `nameKey` (NFC, and case-folded on Windows and macOS).
+Folder names use `pickFreeName(…, 'folder')`, which treats the whole name as the stem
+(`archive.tar (1)`, not `archive (1).tar`). Windows reserved names get `_` after the part
+before the first dot (`com1_.tar.gz`). The file operations commit uses are in the exported
+`commitFs` object so tests can simulate `ENOSPC`.
 
 `skipped: 'already-optimal'` from a Compress runner commits nothing; the job is `done` with that flag.
 
@@ -586,10 +640,16 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 
 Numbers here are starting values; tune them against the fixtures.
 
-**Images (jpg, webp, avif).** Binary-search quality between 20 and 95 for the highest value
-whose encoded buffer is ≤ `maxBytes` (at most 7 encodes, in memory). If quality 20 is still
-too big, scale both dimensions by `sqrt(maxBytes / size) × 0.95` and search again; at most
-4 rounds.
+**Images (jpg, webp, avif).** Try quality 95 first (a generous target costs one encode);
+otherwise binary-search 20–94 for the highest value whose encoded buffer is ≤ `maxBytes`. That
+is at most 8 encodes per round, in memory: 7 probes are needed to resolve 76 values exactly,
+plus the first try at 95. If quality 20 is still too big, scale both dimensions by
+`sqrt(maxBytes / size) × 0.95` and search again; at most 4 rounds. A size target wins over the
+quality option.
+
+**GIF written by the `image` converter (still or animated, via sharp).** Palette of 256, 128,
+then 64 colours, then the 64-colour version scaled down as above. The frame-rate ladder below
+is for the ffmpeg-based `gif` converter.
 
 **PNG.** Try, in order, and stop at the first that fits: lossless at maximum effort;
 palette with 256, 128, 64 colours; then palette 64 with dimensions scaled as above.
@@ -634,8 +694,8 @@ Request/response (`ipcRenderer.invoke`):
 
 | Channel | Request | Response |
 |---|---|---|
-| `files:inspect` | `{ paths: string[] }` | `FileInfo[]` (folders expanded, at most 5,000 files) |
-| `files:pick` | `{ multiple: boolean; category?: Category }` | `FileInfo[]` |
+| `files:inspect` | `{ paths: string[] }` | `{ files: FileInfo[]; truncated: boolean }` (folders expanded, at most 5,000 files) |
+| `files:pick` | `{ multiple: boolean; category?: Category }` | same as `files:inspect` |
 | `dialog:pickFolder` | — | `string \| null` |
 | `jobs:enqueue` | `{ specs: JobSpec[] }` | `{ ids: string[]; rejected: { index: number; code: ErrorCode; message: string }[] }` |
 | `jobs:cancel` | `{ ids: string[] \| 'all' }` | — |
@@ -702,7 +762,25 @@ export interface Settings {
 ```
 
 Stored as `<userData>/settings.json`: checked field by field on load (invalid or missing
-fields fall back to defaults), written to a temporary file and renamed.
+fields fall back to defaults; unknown fields are dropped), written to a temporary file and
+renamed, one save at a time so the last one wins. A file that is not valid JSON is renamed to
+`settings.json.bad` and defaults are used. Ranges: `concurrency.light` is `'auto'` or 1–16,
+`heavy` 1–2, `libreoffice.timeoutSeconds` 10–3600 (values outside are clamped).
+`lastOptions` keeps the 200 most recently used routes. `settings:set` applies a partial
+object; any invalid field rejects the whole update (`invalid-settings`), and success
+broadcasts `settings:changed`.
+
+## 15a. Window and quitting
+
+- Closing the window while jobs are active asks for confirmation (a native message box:
+  "Stop and quit" / "Keep converting"). Confirming cancels every job, waits until running
+  jobs have removed their staging folders (at most 5 s), then closes. `before-quit` (Cmd-Q,
+  the app menu) goes through the same question.
+- Closing the last window quits the app on every platform, macOS included: the queue lives
+  with the window, and a hidden app with running jobs would be confusing.
+- The default session denies every permission request except `clipboard-sanitized-write`,
+  which the Details dialog's Copy button needs.
+- A second launch focuses the existing window (intake of its arguments arrives with M7).
 
 ## 16. Intake and shell integration
 
@@ -764,8 +842,17 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 
 - Runners throw `ConvertError(code, message)`. Engine stderr goes through `ctx.log`.
 - `lib/spawn.ts` maps common engine failures to codes: "No space left on device" →
-  `disk-full`; `EACCES`/`EPERM` → `permission-denied`; "Invalid data found when processing
-  input" → `input-corrupt`.
+  `disk-full`; "Permission denied", "Operation not permitted", `EACCES`/`EPERM` →
+  `permission-denied`; "Invalid data found when processing input", "moov atom not found", and
+  "Invalid argument" after "Error opening input" → `input-corrupt`; "Unknown encoder" /
+  "Encoder not found" → `engine-failed`. A missing executable (ENOENT, EACCES, ENOTDIR at
+  spawn) is `engine-missing`. stderr is split on `\n`, `\r\n` and lone `\r` (ffmpeg redraws
+  with `\r`); lines are capped at 4,096 characters and the last 200 are kept.
+- File-system errors in main map the same way (`src/main/queue/errors.ts`): `ENOSPC` →
+  `disk-full`; `EACCES`/`EPERM`/`EROFS` → `permission-denied`; a missing output folder →
+  `permission-denied` with a message saying the folder is gone.
+- sharp errors: "pixel limit" → `too-large`; missing file → `input-unreadable`; anything else
+  → `input-corrupt`. Images over 16,383 × 16,383 pixels are refused from their header.
 - Main logs to `<userData>/logs/main.log` with the local logger (5 MB, one rotation). File
   paths are logged; file contents never are.
 - The renderer shows the message for the code and offers the log under "Details", with a copy button.

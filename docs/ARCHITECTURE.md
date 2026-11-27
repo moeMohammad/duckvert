@@ -159,7 +159,9 @@ The app handles untrusted files with powerful native tools, so:
 - IPC payloads are validated in main. Paths the renderer may ask main to open or reveal
   are limited to paths main itself produced or received from the user.
 - Engines are started with argument arrays, never through a shell, so file names are
-  never interpreted. Paths passed to engines are absolute.
+  never interpreted. Paths passed to engines are absolute. Every process, including the few
+  main starts itself (LibreOffice detection, `msiexec`, `reg.exe`), goes through the one
+  module `converters/lib/spawn.ts`.
 - ffmpeg is restricted to local-file protocols, so a crafted playlist cannot make it fetch URLs.
 - Untrusted HTML renders in a locked-down window (section 5).
 - Electron fuses disable running the app as plain Node and loading code from outside the app archive.

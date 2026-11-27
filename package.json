@@ -24,7 +24,8 @@
     "engines:fetch": "node scripts/fetch-engines.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",
     "postinstall": "node node_modules/electron/install.js && node scripts/fetch-engines.mjs",
-    "dist": "npm run build && electron-builder --publish never"
+    "dist": "npm run build && electron-builder --publish never",
+    "test:integration:wasm": "node --import ./tests/helpers/force-sharp-wasm.ts --test --test-concurrency=4 --test-timeout=300000 \"tests/integration/**/*.test.ts\""
   },
   "dependencies": {
     "@cantoo/pdf-lib": "2.11.1",

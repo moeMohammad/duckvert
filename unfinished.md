@@ -18,3 +18,13 @@ has never run. Everything below was verified on Fedora Linux x64 only.
 - **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
 - TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". Every
   test run so far ran on Linux only.
+
+## Needs a file from the user
+
+- **HEIC photo from a phone** (`tests/fixtures/phone.heic`, committed). Nothing on this
+  machine can write HEIC: the bundled ffmpeg has no HEIF muxer, ImageMagick has no HEIC
+  delegate, and sharp's prebuilt libvips reads AVIF only. Until it exists, the 8 HEIC route
+  tests (I-ALL-01…04, 06 for heic → each target, 40 test cases) and I-IMG-16 are skipped with
+  that reason, and the IMPLEMENTATION.md section 22 point "the bundled ffmpeg decodes HEIC,
+  including tiled images from phones" is **unverified**. If ffmpeg turns out not to compose
+  tiled HEIC images, the fallback in section 22 (a decoder package) needs the user's approval.

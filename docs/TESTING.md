@@ -175,7 +175,7 @@ Each under 100 KB.
 | U-NAM-08 | A file with no extension, a dot-file (`.env`), and a name ending in a dot are handled without losing the stem |
 | U-NAM-09 | Result never exceeds 255 bytes; a long stem is shortened, keeping the suffix and extension |
 | U-NAM-10 | On Windows rules: reserved names (`CON`, `NUL`, `COM1`) get a suffix; trailing dots and spaces are removed; characters `<>:"/\|?*` are replaced |
-| U-NAM-11 | Collision check is case-insensitive when told the file system is |
+| U-NAM-11 | Collision check is case-insensitive when told the file system is; `fileSystemRules` gives the rules per platform |
 | U-NAM-12 | Unicode names are preserved and compared after normalisation (NFC and NFD forms of the same name collide) |
 | U-NAM-13 | Seeded fuzz, 500 cases: output is always a valid single path segment, never equals an existing name under `rename`, and never contains a path separator |
 
@@ -368,6 +368,12 @@ With `fakeEngine`.
 | U-SPN-09 | The child's PID is reported before any output is read |
 | U-SPN-10 | The environment passed to the child does not include Electron variables that change engine behaviour (`ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`) |
 | U-SPN-11 | stdin is closed, so an engine that prompts cannot hang |
+| U-SPN-12 | `mapEngineError` maps each documented stderr pattern to its code |
+| U-SPN-13 | An already-aborted signal never starts the process; aborting after completion changes nothing |
+| U-SPN-14 | The stdout capture limit is enforced and reported as truncated |
+| U-SPN-15 | `allowExitCodes` accepts the listed non-zero codes |
+| U-SPN-16 | stderr lines split on a lone `\r` (ffmpeg's status redraws) |
+| U-SPN-17 | A callback that throws kills the child and rejects |
 
 ### 6.14 LibreOffice manager — `src/main/engines/libreoffice/`
 
@@ -474,7 +480,7 @@ With a fake encoder whose output size is a known function of its settings.
 | ID | Test |
 |---|---|
 | U-SIZ-01 | Image quality search returns the highest quality whose size is ≤ target |
-| U-SIZ-02 | The search uses at most 7 encodes |
+| U-SIZ-02 | The search uses at most 8 encodes (one at the top quality, then 7 binary-search probes) |
 | U-SIZ-03 | Target larger than the best-quality result → best quality, one encode |
 | U-SIZ-04 | Target below the lowest quality → dimensions are scaled and the search repeats, at most 4 rounds |
 | U-SIZ-05 | Unreachable target → smallest result returned with `target-size-missed` and the size reached |
@@ -611,7 +617,7 @@ absent, except in CI, where it is installed (section 15).
 | I-IMG-07 | Transparency is kept for png, webp, avif, gif, tiff, ico |
 | I-IMG-08 | Resize by maximum box keeps aspect ratio and never upscales; resize by percent; odd results are rounded consistently |
 | I-IMG-09 | "Remove metadata" removes EXIF, GPS and XMP; without it they are kept for formats that support them |
-| I-IMG-10 | A Display P3 source converts to visually equivalent sRGB or keeps its profile, per the documented rule for each target |
+| I-IMG-10 | A Display P3 source keeps its profile for png, webp, avif and tiff (jpg → jpg is not a route) and becomes visually equivalent sRGB for gif |
 | I-IMG-11 | CMYK jpg and 16-bit png convert to 8-bit RGB targets without colour inversion (checked against reference pixels) |
 | I-IMG-12 | Animated gif ↔ animated webp keeps frame count and total duration |
 | I-IMG-13 | Animated source to a still target takes the first frame and adds a warning |
@@ -624,7 +630,7 @@ absent, except in CI, where it is installed (section 15).
 | I-IMG-20 | 1×1 image converts in every pair |
 | I-IMG-21 | 8000×8000 image converts within the memory budget |
 | I-IMG-22 | Decompression-bomb header is refused with `too-large` before pixels are allocated |
-| I-IMG-23 | svg with an external entity and a remote image renders without fetching either (asserted with the local server receiving no request) |
+| I-IMG-23 | svg with a remote image renders without fetching it; svg with an external entity either fails with `input-corrupt` (librsvg refuses undefined entities) or renders without the entity's content; the local server receives no request in either case |
 
 ### 7.3 Video
 

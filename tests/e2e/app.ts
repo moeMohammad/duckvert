@@ -46,3 +46,40 @@ export async function launch(
     },
   };
 }
+
+/** Make the next file dialogs return these paths (the file picker, then folder pickers). */
+export async function stubOpenDialog(app: ElectronApplication, paths: string[]): Promise<void> {
+  await app.evaluate(({ dialog }, filePaths) => {
+    dialog.showOpenDialog = (async () => ({
+      canceled: false,
+      filePaths,
+    })) as typeof dialog.showOpenDialog;
+  }, paths);
+}
+
+/** Record shell calls instead of opening anything. */
+export async function stubShell(app: ElectronApplication): Promise<void> {
+  await app.evaluate(({ shell }) => {
+    const calls: string[][] = [];
+    (globalThis as unknown as { __shellCalls: string[][] }).__shellCalls = calls;
+    shell.showItemInFolder = (p: string) => {
+      calls.push(['showItemInFolder', p]);
+    };
+    shell.openPath = async (p: string) => {
+      calls.push(['openPath', p]);
+      return '';
+    };
+  });
+}
+
+export async function shellCalls(app: ElectronApplication): Promise<string[][]> {
+  return app.evaluate(
+    () => (globalThis as unknown as { __shellCalls?: string[][] }).__shellCalls ?? [],
+  );
+}
+
+/** Add files through the "Add files…" button with a stubbed dialog. */
+export async function addFiles(run: Launched, paths: string[]): Promise<void> {
+  await stubOpenDialog(run.app, paths);
+  await run.page.getByRole('button', { name: 'Add files…' }).click();
+}
