@@ -77,12 +77,19 @@ until all three are done, whether it came from a roadmap item or from a request 
 
 2. **Rebuild and reinstall the app on this machine.** Run `npm run app:install` and confirm it
    succeeds. It runs `npm run build`, packages the app and installs it for the current user,
-   so the installed Duckvert in the app launcher and menus always matches the code (on Linux
-   in `~/.local/opt/duckvert`; on macOS in `~/Applications`). There is no CI to do this
-   elsewhere. Do not leave the working tree in a state that does not build. If the build or
-   install fails, fix it before reporting the work as done; if it cannot be fixed, say so and
-   show the error. Tell the user to restart Duckvert if it was running. (On Windows, where
-   there is no per-user install script, run `npm run build`.)
+   so the installed Duckvert in the app launcher and menus always matches the code. The same
+   command works on every supported OS; what it does differs:
+
+   | OS | Packages with | Installs to | Then |
+   |---|---|---|---|
+   | Linux | `electron-builder --dir` | `~/.local/opt/duckvert`, plus a desktop entry and icons in `~/.local/share` | Tell the user to restart Duckvert if it was running |
+   | Windows | `electron-builder --win nsis` | Runs `dist/Duckvert Setup <version>.exe /S`: per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu | The installer closes a running Duckvert; tell the user to start it again |
+   | macOS | `electron-builder --dir` | `~/Applications/Duckvert.app` | Tell the user to restart Duckvert if it was running |
+
+   There is no CI to do this elsewhere. Do not leave the working tree in a state that does not
+   build. If the build or install fails, fix it before reporting the work as done; if it cannot
+   be fixed, say so and show the error. Never use `sudo` or an administrator prompt for it.
+   Install instructions for people are in README.md, "Installing from source".
 
 3. **Report what was done.** Say which docs were updated and that the build and install passed. If a
    step was skipped, say which and why.

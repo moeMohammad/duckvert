@@ -20,7 +20,7 @@ const SCRIPT = join(REPO_ROOT, 'scripts', 'install-local.mjs');
 const built = existsSync(join(REPO_ROOT, 'dist', 'linux-unpacked', 'duckvert'));
 
 function run(home: string, ...args: string[]) {
-  const r = spawnSync(process.execPath, [SCRIPT, ...args], {
+  const r = spawnSync(process.execPath, [SCRIPT, '--no-package', ...args], {
     env: { ...process.env, HOME: home, XDG_DATA_HOME: join(home, '.local', 'share') },
     encoding: 'utf8',
     timeout: 120_000,

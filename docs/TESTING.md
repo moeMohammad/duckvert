@@ -974,7 +974,7 @@ app's log instead.
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine |
-| K-11 | `npm run app:install` (scripts/install-local.mjs) into a throw-away home: the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and the `~/.local/bin` link exist; a second install replaces the copy; `--uninstall` removes all of it, including a right-click entry that points at this copy, and leaves other files in `~/.local/bin` and another copy's right-click entry alone (Linux) |
+| K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and the `~/.local/bin` link exist; a second install replaces the copy; `--uninstall` removes all of it, including a right-click entry that points at this copy, and leaves other files in `~/.local/bin` and another copy's right-click entry alone (Linux only; the Windows and macOS branches have no test yet, see `unfinished.md`) |
 
 ## 14. Manual checks
 

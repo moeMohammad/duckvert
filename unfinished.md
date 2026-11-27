@@ -33,6 +33,11 @@ workflow run) to finish.
 - M4–M8 tests written for Windows and macOS and never run: X-WIN-06 (locked file), X-MAC-05
   (closing the window), K-09 (NSIS silent install and uninstall; the `installer.nsh` macro is
   untested), and the macOS and Windows sides of K-02, K-04, K-07 and E-UI-02.
+- **`npm run app:install` on Windows and macOS has never run.** The Windows branch (NSIS
+  installer run with `/S`, uninstaller with `/S`) and the macOS branch (copy to
+  `~/Applications`, Quick Action removal) are written from electron-builder's defaults and
+  K-09; only the Linux branch is tested (K-11). Check that Duckvert appears in the Start menu
+  and in Launchpad after the first run.
 - **Installers for Windows and macOS have never been built.** `npm run dist` was run on Linux
   only (AppImage 167 MB, deb 169 MB, rpm 144 MB after `compression: maximum`). The NSIS and dmg
   sizes against the 200 MB budget (K-07) are unknown.

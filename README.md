@@ -39,15 +39,31 @@ npm install     # installs dependencies and fetches ffmpeg for your platform
 npm run dev     # start the app
 npm test        # unit tests
 npm run dist    # build an installer for your platform
-npm run app:install    # build and install for your user account (Linux, macOS)
+npm run app:install    # build and install for your user account
+npm run app:uninstall  # remove it again
 ```
 
-`npm run app:install` builds the app and installs it for the current user, so Duckvert shows
-in the app launcher and menus like any installed program. On Linux it goes to
-`~/.local/opt/duckvert` with a desktop entry and icons in `~/.local/share` (and a `duckvert`
-command in `~/.local/bin` when that folder exists); on macOS to `~/Applications`. Run it again
-after every change to update the installed copy; restart Duckvert to pick it up.
-`npm run app:uninstall` removes it, with its right-click entry. On Windows, run `npm run dist` and the installer instead.
+## Installing from source
+
+`npm run app:install` builds the app, packages it and installs it for the current user, so
+Duckvert shows in the app launcher and menus like any installed program. No administrator
+rights are needed. Run it again after every change to update the installed copy, then restart
+Duckvert. `npm run app:uninstall` removes it, together with the right-click entry it added.
+The first `npm install` needs the internet (packages, Electron and ffmpeg); after that,
+building and installing work offline.
+
+| | Linux | Windows | macOS (Apple Silicon) |
+|---|---|---|---|
+| Needs | Node.js 24, npm | Node.js 24, npm | Node.js 24, npm |
+| Packaged as | Unpacked app (`electron-builder --dir`) | Per-user NSIS installer, run silently | `Duckvert.app` (`electron-builder --dir`) |
+| Installed to | `~/.local/opt/duckvert` | `%LOCALAPPDATA%\Programs\duckvert` | `~/Applications/Duckvert.app` |
+| Shows in | App menu and launcher, through `~/.local/share/applications/duckvert.desktop` and icons in `~/.local/share/icons`; "Open With" for every supported type; a `duckvert` command when `~/.local/bin` exists | Start menu, and Settings → Apps (which can also uninstall it) | Launchpad and Spotlight; in Finder under your home folder's Applications folder |
+| Right-click entry | Added on first start for Dolphin, Nautilus and Nemo | Added on first start ("Convert with Duckvert" for any file) | Added on first start as a Quick Action |
+| If Duckvert is running | Keeps the old version until restarted | The installer closes it; start it again | Keeps the old version until restarted |
+| Notes | Some desktops need a log out and back in before a new menu entry appears | SmartScreen does not prompt for an installer you built yourself | A copy built on the same Mac has no quarantine flag, so Gatekeeper does not block it |
+
+Commands run in a normal terminal: PowerShell or Command Prompt on Windows, Terminal on macOS.
+On Windows and macOS this command has not been run yet (see `unfinished.md`).
 
 ## Installing unsigned builds
 
