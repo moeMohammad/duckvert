@@ -13,6 +13,7 @@ import { formatBytes } from '../lib/format.ts';
 import { errorMessage, UI } from '../lib/messages.ts';
 import { moveItem } from '../lib/reorder.ts';
 import { fieldsFor, initialOptions } from '../lib/routes.ts';
+import { createStore } from '../lib/store.ts';
 import { useStore } from '../lib/use-store.ts';
 import { jobs } from '../stores/index.ts';
 
@@ -26,6 +27,38 @@ const TOOLS: { id: Tool; label: string; category: 'pdf' | 'image'; ordered: bool
 ];
 
 const selectJobs = (s: ReturnType<typeof jobs.get>) => s;
+
+interface PdfToolsState {
+  tool: Tool;
+  lists: Record<Tool, FileInfo[]>;
+  values: Record<string, OptionValues>;
+  imageFormat: string;
+  started: string[];
+}
+
+// Outside the component, so the lists survive a visit to another screen.
+const pdfTools = createStore<PdfToolsState>({
+  tool: 'merge',
+  lists: { merge: [], split: [], images: [], 'pdf-images': [] },
+  values: {},
+  imageFormat: 'png',
+  started: [],
+});
+const selectPdfTools = (s: PdfToolsState) => s;
+type Update<T> = T | ((old: T) => T);
+function setter<K extends keyof PdfToolsState>(key: K) {
+  return (u: Update<PdfToolsState[K]>) =>
+    pdfTools.set((s) => ({
+      ...s,
+      [key]:
+        typeof u === 'function' ? (u as (old: PdfToolsState[K]) => PdfToolsState[K])(s[key]) : u,
+    }));
+}
+const setTool = setter('tool');
+const setLists = setter('lists');
+const setValues = setter('values');
+const setImageFormat = setter('imageFormat');
+const setStarted = setter('started');
 
 function routeFor(
   tool: Tool,
@@ -151,16 +184,7 @@ function JobLine({ job }: { job: Job }) {
 }
 
 export function PdfToolsScreen() {
-  const [tool, setTool] = useState<Tool>('merge');
-  const [lists, setLists] = useState<Record<Tool, FileInfo[]>>({
-    merge: [],
-    split: [],
-    images: [],
-    'pdf-images': [],
-  });
-  const [values, setValues] = useState<Record<string, OptionValues>>({});
-  const [imageFormat, setImageFormat] = useState('png');
-  const [started, setStarted] = useState<string[]>([]);
+  const { tool, lists, values, imageFormat, started } = useStore(pdfTools, selectPdfTools);
   const [error, setError] = useState<string | null>(null);
   const jobMap = useStore(jobs, selectJobs);
   const meta = TOOLS.find((t) => t.id === tool) ?? (TOOLS[0] as (typeof TOOLS)[number]);

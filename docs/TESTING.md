@@ -859,6 +859,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-PDF-02 | Split with ranges; an invalid range shows an inline error and disables Start |
 | E-PDF-03 | Images to PDF with reordering and page size |
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
+| E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
 | E-ENG-01 | With `DUCKVERT_TEST_LO=missing`, starting a docx → pdf shows the dialog with size and source; the row shows "waiting" |
 | E-ENG-02 | "Not now" fails the office row with the "LibreOffice is required" message; an image row in the same batch finishes |
 | E-ENG-03 | "Choose existing install…" with a valid path runs the job; with an invalid path shows an error and keeps the dialog |
@@ -879,7 +880,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-A11Y-06 | Text contrast meets 4.5:1 in light and dark themes (computed from the CSS variables) |
 | E-A11Y-07 | At 200% zoom and at a 800×600 window nothing is clipped or overlapping |
 | E-UI-01 | Very long file names are truncated with the full name available on hover and to assistive technology |
-| E-UI-02 | Screenshot comparison of each screen in light and dark themes, empty and populated |
+| E-UI-02 | Screenshot comparison of each screen in light and dark themes, empty and populated. Baselines (`tests/e2e/a11y.spec.ts-snapshots/`) are recorded on the development machine with `--update-snapshots`; the test is skipped in CI, where fonts differ |
 
 ## 10. Security tests
 

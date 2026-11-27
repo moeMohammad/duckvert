@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { probePdf } from '../helpers/probes.ts';
-import { type Launched, launch, stubOpenDialog } from './app.ts';
+import { addFiles, type Launched, launch, stubOpenDialog } from './app.ts';
 
 let run: Launched;
 let dir: string;
@@ -89,4 +89,18 @@ test('E-PDF-04 PDF to images with DPI and page range; outputs land in a folder n
   await expect(results()).toContainText('Done', { timeout: 20_000 });
   expect(existsSync(join(dir, 'pages'))).toBe(true);
   expect(readdirSync(join(dir, 'pages')).sort()).toEqual(['pages-001.jpg', 'pages-002.jpg']);
+});
+
+test('E-PDF-05 the PDF tools lists and the Compress settings survive a visit to another screen', async () => {
+  await run.page.getByRole('button', { name: 'PDF tools' }).click();
+  await addFiles(run, [copy('text.pdf', 'keep-a.pdf'), copy('mixed.pdf', 'keep-b.pdf')]);
+  await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('keep-b.pdf');
+  await run.page.getByRole('button', { name: 'Compress' }).click();
+  await run.page.getByLabel('Compress by').selectOption('percent');
+  await run.page.getByRole('button', { name: 'Settings' }).click();
+  await run.page.getByRole('button', { name: 'PDF tools' }).click();
+  await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('keep-a.pdf');
+  await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('keep-b.pdf');
+  await run.page.getByRole('button', { name: 'Compress' }).click();
+  await expect(run.page.getByLabel('Compress by')).toHaveValue('percent');
 });

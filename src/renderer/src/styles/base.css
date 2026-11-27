@@ -465,6 +465,9 @@ textarea.log {
 .segmented {
   display: flex;
   gap: 0;
+  /* At 200% zoom in a small window the tools do not fit on one line (E-A11Y-07). */
+  flex-wrap: wrap;
+  row-gap: var(--size-1);
 
   & button {
     border-radius: 0;

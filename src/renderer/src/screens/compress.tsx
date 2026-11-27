@@ -13,6 +13,7 @@ import { VirtualList } from '../components/virtual-list.tsx';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
 import { fieldsFor, formatLabel, initialOptions, targetsFor } from '../lib/routes.ts';
+import { createStore } from '../lib/store.ts';
 import { useStore } from '../lib/use-store.ts';
 import type { FileRow } from '../stores/files.ts';
 import { compressFiles, files, jobs } from '../stores/index.ts';
@@ -39,12 +40,23 @@ export function compressOptions(format: string, values: OptionValues): OptionVal
   return visibleValues(fields, merged);
 }
 
+// Outside the component, so the settings and the "convert instead" list survive a visit to
+// another screen, as the file list does.
+const FIELDS = compressFields();
+const compressUi = createStore<{ values: OptionValues; elsewhere: FileInfo[] }>({
+  values: initialOptions(FIELDS, undefined),
+  elsewhere: [],
+});
+const selectUi = (s: { values: OptionValues; elsewhere: FileInfo[] }) => s;
+const setValues = (values: OptionValues) => compressUi.set((s) => ({ ...s, values }));
+const setElsewhere = (u: (old: FileInfo[]) => FileInfo[]) =>
+  compressUi.set((s) => ({ ...s, elsewhere: u(s.elsewhere) }));
+
 export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void }) {
   const state = useStore(compressFiles, selectRows);
   const jobMap = useStore(jobs, selectJobs);
-  const fields = useMemo(() => compressFields(), []);
-  const [values, setValues] = useState<OptionValues>(() => initialOptions(fields, undefined));
-  const [elsewhere, setElsewhere] = useState<FileInfo[]>([]);
+  const fields = FIELDS;
+  const { values, elsewhere } = useStore(compressUi, selectUi);
   const [rejections, setRejections] = useState<Record<string, string>>({});
   const [starting, setStarting] = useState(false);
 
@@ -171,13 +183,13 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
               type="button"
               onClick={() => {
                 files.add(elsewhere);
-                setElsewhere([]);
+                setElsewhere(() => []);
                 onConvertInstead();
               }}
             >
               {UI.convertInstead}
             </button>{' '}
-            <button type="button" onClick={() => setElsewhere([])}>
+            <button type="button" onClick={() => setElsewhere(() => [])}>
               {UI.close}
             </button>
           </details>

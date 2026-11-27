@@ -176,7 +176,7 @@ The app handles untrusted files with powerful native tools, so:
 
 | State | Lives in | Persisted |
 |---|---|---|
-| File list, selected targets, option forms | Renderer stores | No |
+| File list, selected targets, option forms; the Compress settings and PDF tools lists | Renderer stores (kept while switching screens) | No |
 | Jobs and their progress | Main (source of truth), mirrored to the renderer by events | No — the queue is per session |
 | Settings, last-used options per route | Main, `settings.json` in the app's data folder | Yes |
 | Staging journal | Main, app's data folder | Yes |
