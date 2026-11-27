@@ -634,7 +634,10 @@ test('U-LO-22 filter strings for each target, with PDF options and input filters
   );
   const o = { pageRange: '', imageQuality: 90, pdfa: false };
   assert.equal(convertFilter('odt', 'docx', o), 'docx:MS Word 2007 XML');
-  assert.equal(convertFilter('ods', 'csv', o), 'csv:Text - txt - csv (StarCalc):44,34,76,1');
+  assert.equal(
+    convertFilter('ods', 'csv', o),
+    'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true',
+  );
   assert.equal(convertFilter('docx', 'txt', o), 'txt:Text (encoded):UTF8');
   assert.equal(convertFilter('ppt', 'pptx', o), 'pptx:Impress MS PowerPoint 2007 XML');
   assert.equal(inputFilter('pdf', 'docx'), 'writer_pdf_import');

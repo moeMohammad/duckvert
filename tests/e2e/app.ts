@@ -48,6 +48,12 @@ export async function launch(
     consoleErrors,
     failedRequests,
     close: async () => {
+      // Jobs may still be waiting: answer the "stop and quit?" question instead of hanging.
+      await app
+        .evaluate(({ dialog }) => {
+          dialog.showMessageBoxSync = (() => 0) as typeof dialog.showMessageBoxSync;
+        })
+        .catch(() => {});
       await app.close().catch(() => {});
       if (!options.userData) rmSync(userData, { recursive: true, force: true });
     },

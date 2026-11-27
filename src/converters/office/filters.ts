@@ -32,8 +32,9 @@ const TARGET_FILTERS: Record<string, string> = {
   txt: 'txt:Text (encoded):UTF8',
   xlsx: 'xlsx:Calc MS Excel 2007 XML',
   ods: 'ods:calc8',
-  // Comma, double quote, UTF-8 (76), first line kept as is.
-  csv: 'csv:Text - txt - csv (StarCalc):44,34,76,1',
+  // Comma, double quote, UTF-8 (76), first line, default format, system language, quote only
+  // where needed (not every text cell), detect special numbers, save cells as shown.
+  csv: 'csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true',
   pptx: 'pptx:Impress MS PowerPoint 2007 XML',
   odp: 'odp:impress8',
 };

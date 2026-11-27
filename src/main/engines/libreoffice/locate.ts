@@ -67,11 +67,11 @@ export function createLocator(d: LocateDeps) {
       const v = await probe(d.testHook.path);
       return v ? { path: d.testHook.path, version: v, source: 'test' } : null;
     }
-    // The "missing" test hook hides the custom and system installs; a private copy installed
-    // during the test still counts, so the whole install flow can be exercised.
+    // The "missing" test hook hides installs found on the system; a path the user chooses and a
+    // private copy installed during the test still count, so every dialog path can be tested.
     const hidden = d.testHook?.mode === 'missing';
     const lists: [Found['source'], string[]][] = [
-      ['custom', hidden ? [] : [d.customPath()].filter((p): p is string => Boolean(p))],
+      ['custom', [d.customPath()].filter((p): p is string => Boolean(p))],
       ['private', privateCandidates(d)],
       ['system', hidden ? [] : systemCandidates(d)],
     ];

@@ -152,3 +152,50 @@ export async function pixelDiff(a: string | Buffer, b: string | Buffer): Promise
   for (let i = 0; i < ra.data.length; i++) sum += Math.abs((ra.data[i] ?? 0) - (rb.data[i] ?? 0));
   return sum / ra.data.length;
 }
+
+export interface PdfProbe {
+  pages: number;
+  sizes: { width: number; height: number }[];
+  text(page: number): string;
+  allText(): string;
+  imageCount(page: number): number;
+  bytes: Buffer;
+}
+
+let pdfium: Promise<import('@hyzyla/pdfium').PDFiumLibrary> | null = null;
+
+/** Page count, page sizes (points), text and image counts, via pdfium. */
+export async function probePdf(file: string): Promise<PdfProbe> {
+  const { readFileSync } = await import('node:fs');
+  const { PDFiumLibrary } = await import('@hyzyla/pdfium');
+  pdfium ??= PDFiumLibrary.init();
+  const lib = await pdfium;
+  const bytes = readFileSync(file);
+  const doc = await lib.loadDocument(new Uint8Array(bytes));
+  try {
+    const pages = doc.getPageCount();
+    const sizes: { width: number; height: number }[] = [];
+    const texts: string[] = [];
+    const images: number[] = [];
+    for (let i = 0; i < pages; i++) {
+      const page = doc.getPage(i);
+      const s = page.getOriginalSize();
+      sizes.push({ width: s.originalWidth, height: s.originalHeight });
+      texts.push(page.getText());
+      let n = 0;
+      for (const o of page.objects()) if (o.type === 'image') n++;
+      images.push(n);
+      page.close();
+    }
+    return {
+      pages,
+      sizes,
+      text: (p) => texts[p] ?? '',
+      allText: () => texts.join('\n'),
+      imageCount: (p) => images[p] ?? 0,
+      bytes,
+    };
+  } finally {
+    doc.destroy();
+  }
+}
