@@ -105,6 +105,7 @@ All in `tests/helpers/`, written in-house.
 | `httpFixtureServer()` | Local `node:http` server with switches: honour or ignore `Range`, redirect chain, stall after N bytes, drop the connection, wrong `Content-Length`, HTTP 404/500 |
 | `fakeWorker()` | An in-process stand-in for a worker process that speaks the worker protocol, with scripted behaviour (succeed, fail, hang, exit, never reply) |
 | `runJob(spec)` | Integration helper: runs one job through the real registry, runner and commit code without Electron, returning the finished `Job` |
+| `testPrintHost()` | Integration helper (`tests/helpers/print-host.ts`): starts Electron once per test process on `print-host-main.mjs`, which runs the app's real print host and window. `runJob` sends print calls there after the same checks main makes, so markup → PDF integration tests print for real. It needs a display (`xvfb-run` on Linux CI) |
 | `listTree(dir)` | Recursive file listing, used to assert "nothing left behind" |
 | `processAlive(pid)` | Whether a process still exists, used after cancel |
 
@@ -519,6 +520,16 @@ With a fake encoder whose output size is a known function of its settings.
 | U-PRT-03 | Calls are serialised: two requests never load at the same time |
 | U-PRT-04 | A page that never finishes loading times out and fails the call |
 | U-PRT-05 | Page setup options map to `printToPDF` arguments |
+| U-PRT-06 | Main checks each print call against the running job (`src/main/host/print-call.ts`): the page must be the job's input or a file in staging, the PDF must be a `.pdf` in staging, the page setup must be valid; the allowed folders are the page's folder plus, for a staged page, the source's folder. Anything else is refused |
+
+### 6.21 Markup rendering — `src/converters/markup/render.ts`
+
+| ID | Test |
+|---|---|
+| U-MRK-01 | `- [ ]` and `- [x]` list items become disabled checkboxes; `[x]` elsewhere is text; with GitHub extensions off there are no tables, task boxes, strikethrough or bare links |
+| U-MRK-02 | Raw HTML in Markdown is escaped (`<script>` shown as text); the page carries a content security policy without scripts; the title is escaped; the stylesheet option adds or removes the `<style>` |
+| U-MRK-03 | HTML for LibreOffice: remote URLs in `src`, `srcset`, `<link>`, `<iframe>`, inline styles and `<style>` (`url()`, `@import`), `//host`, `\\server` and `file://server` are replaced, including when written with character references or behind a `>` inside quotes; `<a href>`, text, relative paths and `file:///` stay; old `<base>` tags go and one pointing at the source folder is added |
+| U-MRK-04 | Page options (size, margins none/narrow/normal/wide, landscape, backgrounds) map to the print page setup, with defaults for missing or unknown values |
 
 ### 6.21 Shell integration — `src/main/shell-integration/`
 
@@ -741,10 +752,10 @@ absent, except in CI, where it is installed (section 15).
 | I-MRK-01 | md → html contains each element from the fixture (heading, table, task list, code block) |
 | I-MRK-02 | Raw `<script>` in Markdown is not executed in md → pdf, and is escaped or kept inert in md → html per the documented rule |
 | I-MRK-03 | md → pdf: page count ≥ 1, text present, the relative image is embedded |
-| I-MRK-04 | html → pdf with the hostile fixture: no request reaches the local server; the script's marker text is absent; the outside `file:` link is not loaded |
+| I-MRK-04 | html → pdf with the hostile fixture: no request reaches the local server (stylesheet, `@import`, background, meta refresh, image, object, video); the script's marker text is absent; an outside `file:` frame and image are not loaded (checked by rendering: the solid-green outside image's colour is absent) |
 | I-MRK-05 | Page size, margin, landscape and background options change the output page geometry |
 | I-MRK-06 | md → docx and html → docx contain the text (LibreOffice) |
-| I-MRK-07 | A long document (200 pages) prints within the time limit |
+| I-MRK-07 | A long document (at least 200 pages) prints within 120 s |
 | I-MRK-08 | Two print jobs at once both succeed (serialised in main) |
 | I-MRK-09 | Non-ASCII text (Arabic, Chinese, emoji) appears in the pdf text layer |
 

@@ -801,27 +801,112 @@ async function pdf() {
 async function data() {
   const g = 'data';
   const w = (name, text) => task(g, name, (p) => writeFileSync(p, text));
-  await w('people.csv', 'name,age,city,active\r\nAda,36,London,true\r\nGrace,85,"New York, NY",false\r\n"Linus ""the"" Penguin",54,Helsinki,true\r\n');
-  await w('quoted.csv', 'id,note\n1,"line one\nline two"\n2,"comma, inside"\n3,"quote "" inside"\n');
+  await w(
+    'people.csv',
+    'name,age,city,active\r\nAda,36,London,true\r\nGrace,85,"New York, NY",false\r\n"Linus ""the"" Penguin",54,Helsinki,true\r\n',
+  );
+  await w(
+    'quoted.csv',
+    'id,note\n1,"line one\nline two"\n2,"comma, inside"\n3,"quote "" inside"\n',
+  );
   await w('semicolon.csv', 'name;score\nAda;1,5\nGrace;2\n');
-  await task(g, 'bom.csv', (p) => writeFileSync(p, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('name,age\nAda,36\n')])));
+  await task(g, 'bom.csv', (p) =>
+    writeFileSync(
+      p,
+      Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('name,age\nAda,36\n')]),
+    ),
+  );
   await w('crlf.csv', 'a,b\r\n1,2\r\n3,4\r\n');
   await w('ragged.csv', 'a,b,c\n1,2\n3,4,5,6\n');
   await w('zeros.csv', 'zip,big,plain\n00123,12345678901234567890,42\n');
   await w('people.tsv', 'name\tage\nAda\t36\nGrace\t85\n');
-  await w('flat.json', JSON.stringify([{ name: 'Ada', age: 36, active: true }, { name: 'Grace', age: 85, active: false }], null, 2));
-  await w('nested.json', JSON.stringify([{ name: 'Ada', address: { city: 'London', zip: 'NW1' }, tags: ['math', 'code'] }, { name: 'Grace', address: { city: 'New York' }, tags: [] }], null, 2));
+  await w(
+    'flat.json',
+    JSON.stringify(
+      [
+        { name: 'Ada', age: 36, active: true },
+        { name: 'Grace', age: 85, active: false },
+      ],
+      null,
+      2,
+    ),
+  );
+  await w(
+    'nested.json',
+    JSON.stringify(
+      [
+        { name: 'Ada', address: { city: 'London', zip: 'NW1' }, tags: ['math', 'code'] },
+        { name: 'Grace', address: { city: 'New York' }, tags: [] },
+      ],
+      null,
+      2,
+    ),
+  );
   await w('scalar.json', '42\n');
   await w('wrapped.json', JSON.stringify({ meta: { count: 2 }, items: [{ id: 1 }, { id: 2 }] }));
-  await w('anchors.yaml', 'base: &b\n  colour: blue\n  size: 2\nitems:\n  - <<: *b\n    name: one\n  - <<: *b\n    name: two\n');
+  await w(
+    'anchors.yaml',
+    'base: &b\n  colour: blue\n  size: 2\nitems:\n  - <<: *b\n    name: one\n  - <<: *b\n    name: two\n',
+  );
   await w('multi.yaml', '---\nname: first\n---\nname: second\n');
   await w('norway.yaml', 'country: no\nswitch: on\nanswer: yes\nwhen: 2026-11-27\nzip: 01234\n');
-  await w('rich.xml', '<?xml version="1.0" encoding="UTF-8"?>\n<catalog xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <book id="1"><dc:title>Ducks</dc:title><price>9.5</price><note><![CDATA[<b>bold</b> & more]]></note></book>\n  <book id="2"><dc:title>Geese</dc:title><price>12</price><note>mixed <i>content</i> here</note></book>\n</catalog>\n');
-  await w('bomb.xml', '<?xml version="1.0"?>\n<!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;"><!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">]>\n<lolz>&lol3;</lolz>\n');
-  await task(g, 'latin1.csv', (p) => writeFileSync(p, Buffer.from('name,city\nJosé,Málaga\nZoë,Köln\n', 'latin1')));
+  await w(
+    'rich.xml',
+    '<?xml version="1.0" encoding="UTF-8"?>\n<catalog xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <book id="1"><dc:title>Ducks</dc:title><price>9.5</price><note><![CDATA[<b>bold</b> & more]]></note></book>\n  <book id="2"><dc:title>Geese</dc:title><price>12</price><note>mixed <i>content</i> here</note></book>\n</catalog>\n',
+  );
+  await w(
+    'bomb.xml',
+    '<?xml version="1.0"?>\n<!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;"><!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">]>\n<lolz>&lol3;</lolz>\n',
+  );
+  await task(g, 'latin1.csv', (p) =>
+    writeFileSync(p, Buffer.from('name,city\nJosé,Málaga\nZoë,Köln\n', 'latin1')),
+  );
 }
 
 // ---------- office (only what cannot be committed) ----------
+// ---------- markup ----------
+async function markup() {
+  const g = 'markup';
+  mkdirSync(path('markup'), { recursive: true });
+  const w = (name, text) => task(g, `markup/${name}`, (p) => writeFileSync(p, text));
+  await task(g, 'markup/pic.png', (p) => gradient().png().toFile(p));
+  await w(
+    'doc.md',
+    [
+      '# Duck report',
+      '',
+      'Some *emphasis*, **strong** text and `inline code`.',
+      '',
+      '| Name | Count |',
+      '|------|------:|',
+      '| Mallard | 12 |',
+      '| Teal | 3 |',
+      '',
+      '- [ ] count the ducks',
+      '- [x] feed the ducks',
+      '',
+      '```js',
+      "const quack = () => 'quack';",
+      '```',
+      '',
+      '![A gradient](pic.png)',
+      '',
+      '<script>document.title = "SCRIPT-RAN"; document.body.innerHTML = "SCRIPT-RAN";</script>',
+      '',
+      'The end.',
+      '',
+    ].join('\n'),
+  );
+  await w(
+    'page.html',
+    '<!doctype html>\n<html><head><meta charset="utf-8"><title>Page</title><style>h1 { color: #036; } .box { background: #fde; padding: 1em; }</style></head>\n<body><h1>Page heading</h1><p class="box">A paragraph in a box.</p><img src="pic.png" alt="gradient"><table><tr><th>A</th><th>B</th></tr><tr><td>1</td><td>2</td></tr></table></body></html>\n',
+  );
+  await w(
+    'intl.md',
+    '# Ducks around the world\n\nArabic: مرحبا بالبط\n\nChinese: 你好，鸭子\n\nEmoji: 🦆🦆\n',
+  );
+}
+
 async function office() {
   // A PowerPoint 97 file is over 400 KB however small its content, so it is made here, from the
   // committed slides.odp, with whichever LibreOffice the tests use.
@@ -854,7 +939,7 @@ async function office() {
   made.push('slides.ppt');
 }
 
-const groups = { images, hostile, names, video, audio, pdf, data, office };
+const groups = { images, hostile, names, video, audio, pdf, data, markup, office };
 for (const [name, fn] of Object.entries(groups)) {
   if (!only || only === name) await fn();
 }

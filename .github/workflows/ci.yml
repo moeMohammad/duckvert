@@ -52,12 +52,17 @@ jobs:
       - name: Fixtures
         run: npm run fixtures --if-present
 
+      # Markup → PDF tests start Electron for the print window, so Linux needs a display.
+      - name: Integration tests (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:integration
       - name: Integration tests
+        if: runner.os != 'Linux'
         run: npm run test:integration
 
       - name: Integration tests on sharp's WebAssembly build (as the app runs on Linux)
         if: runner.os == 'Linux'
-        run: npm run test:integration:wasm
+        run: xvfb-run -a npm run test:integration:wasm
 
       - run: npm run build
 

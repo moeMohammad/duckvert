@@ -112,7 +112,7 @@ duckvert/
 │  │  ├─ types.ts            ConverterDescriptor, ConverterRunner, RunRequest, RunContext
 │  │  ├─ descriptors.ts      all descriptors (imported by main and renderer)
 │  │  ├─ runners.ts          all runners (imported by the worker only)
-│  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge
+│  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge, zip, text
 │  │  └─ <id>/               descriptor.ts, run.ts, *.test.ts — one folder per converter
 │  ├─ main/
 │  │  ├─ index.ts            lifecycle, single-instance lock, window
@@ -122,7 +122,7 @@ duckvert/
 │  │  ├─ registry.ts         route → descriptor lookup
 │  │  ├─ queue/              queue.ts, worker-pool.ts, staging.ts, commit.ts
 │  │  ├─ engines/            ffmpeg.ts, libreoffice/{locate,install,lock,platform-*}.ts
-│  │  ├─ host/print-to-pdf.ts
+│  │  ├─ host/              print-to-pdf.ts, print-window.ts, print-call.ts
 │  │  ├─ shell-integration/  index.ts, windows.ts, macos.ts, linux.ts
 │  │  └─ settings-store.ts
 │  ├─ worker/index.ts        utilityProcess entry: message loop around runners
@@ -729,6 +729,27 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 - Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.
 - Calls are serialised. Markdown is rendered to a temporary HTML file in the staging folder
   first, with a `<base href>` pointing at the source folder so relative images resolve.
+
+Settled at M5:
+
+- Three files: `print-to-pdf.ts` (pure: preferences, request filter, page setup, the
+  serialised host with a 120 s limit per page), `print-window.ts` (the Electron window and
+  session; denies permissions, downloads, navigation, redirects, pop-ups and webviews) and
+  `print-call.ts` (checks a worker's call).
+- The worker does not choose what the window may read. Main checks each `printToPdf` call
+  against the running job: the page must be the job's input or a file in its staging folder,
+  the PDF a `.pdf` in staging, the page setup one of the documented values. The allowed
+  folders are the page's folder and, for a staged page, the source's folder. The request
+  filter then allows `file:` URLs inside those folders (after resolving `..` and symlinks),
+  `data:` sub-resources, and nothing else; `file://server/…` is refused.
+- The staged page is `<staging>/duckvert-page.html`, deleted after printing.
+- After a failed or timed-out page the window is destroyed; the next call makes a new one.
+- The print window counts as a window, so main closes it when the main window closes;
+  otherwise `window-all-closed` would not fire and the app would not quit.
+- Markup → DOCX writes the page through `offlineHtml` (`src/converters/markup/render.ts`)
+  before LibreOffice opens it, and LibreOffice's profile blocks its network access (section 11).
+- Integration tests print with this same code in a helper Electron process
+  (`tests/helpers/print-host.ts`); see TESTING.md.
 
 ## 13. Max file size and compression — `src/converters/lib/size-target.ts`
 

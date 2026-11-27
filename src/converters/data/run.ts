@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseAllDocuments, stringify } from 'yaml';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { sanitizeSegment } from '../../shared/naming.ts';
+import { decodeText } from '../lib/text.ts';
 import type { ConverterRunner, RunRequest } from '../types.ts';
 import { type CsvDelimiter, parseCsv, writeCsv } from './csv.ts';
 import { TABULAR } from './descriptor.ts';
@@ -19,6 +20,8 @@ import {
 import { readXlsx, writeXlsx } from './xlsx.ts';
 import { readXml, writeXml } from './xml.ts';
 
+export { decodeText };
+
 export const MAX_DATA_BYTES = 200 * 1024 * 1024;
 
 type Source =
@@ -26,22 +29,6 @@ type Source =
   | { kind: 'tree'; value: unknown };
 
 const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
-
-/** UTF-8 (byte-order mark removed); anything else is read as Latin-1 with a warning. */
-export function decodeText(bytes: Uint8Array, warnings: Warning[]): string {
-  let start = 0;
-  if (bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) start = 3;
-  try {
-    return new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(start));
-  } catch {
-    warnings.push({
-      code: 'encoding-not-utf8',
-      message:
-        'The file is not UTF-8 text; it was read as Latin-1 (Western European). Check accented characters.',
-    });
-    return new TextDecoder('latin1').decode(bytes);
-  }
-}
 
 /** JSON with line and column in errors, and integers beyond 2^53 kept as text. */
 export function parseJson(text: string, warnings: Warning[]): unknown {

@@ -101,3 +101,64 @@ test('S-06 an HTML file is added as a file to convert and never loaded into the 
   expect(run.page.url()).toBe(before);
   expect(await run.page.locator('#loaded').count()).toBe(0);
 });
+
+test('S-07 the print window has no preload, no scripts, and shares no session or storage with the app', async () => {
+  const md = join(dir, 'note.md');
+  writeFileSync(md, '# Note\n\nPrinted by S-07.\n');
+  await addFiles(run, [md]);
+  await run.page.getByLabel('Target format for note.md').selectOption('pdf');
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(run.page.locator('.file-row', { hasText: 'note.md' })).toContainText('Done', {
+    timeout: 30_000,
+  });
+  const info = await run.app.evaluate(async ({ session, webContents }) => {
+    // Present at runtime but missing from Electron's type declarations.
+    type Prefs = {
+      javascript?: boolean;
+      sandbox?: boolean;
+      contextIsolation?: boolean;
+      nodeIntegration?: boolean;
+      preload?: string;
+    };
+    const prefsOf = (wc: Electron.WebContents) =>
+      (wc as unknown as { getLastWebPreferences(): Prefs | null }).getLastWebPreferences();
+    await session.defaultSession.cookies.set({
+      url: 'http://localhost/',
+      name: 'app',
+      value: 'secret',
+    });
+    const print = webContents.getAllWebContents().find((wc) => prefsOf(wc)?.javascript === false);
+    if (!print) return null;
+    const prefs = prefsOf(print);
+    let api: string;
+    try {
+      api = String(await print.executeJavaScript('typeof window.api + "/" + typeof require'));
+    } catch (err) {
+      api = `refused: ${String(err)}`;
+    }
+    return {
+      sandbox: prefs?.sandbox,
+      contextIsolation: prefs?.contextIsolation,
+      nodeIntegration: prefs?.nodeIntegration,
+      preload: prefs?.preload ?? null,
+      sessionPreloads: print.session.getPreloadScripts().length,
+      sameSession: print.session === session.defaultSession,
+      persistent: print.session.storagePath !== null,
+      cookies: (await print.session.cookies.get({})).length,
+      api,
+    };
+  });
+  expect(info).not.toBeNull();
+  expect(info).toMatchObject({
+    sandbox: true,
+    contextIsolation: true,
+    nodeIntegration: false,
+    preload: null,
+    sessionPreloads: 0,
+    sameSession: false,
+    persistent: false,
+    cookies: 0,
+  });
+  // Scripts are off; if Electron runs this one anyway, it still finds no bridge and no Node.
+  expect(info?.api).toMatch(/^(refused|undefined\/undefined)/);
+});

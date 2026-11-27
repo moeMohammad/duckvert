@@ -4,6 +4,7 @@
 
 import type { PageSetup, RunMessage, WorkerResult, WorkerToMain } from '../../converters/types.ts';
 import type { Lane } from '../../shared/jobs.ts';
+import { checkPrintCall } from '../host/print-call.ts';
 
 export interface WorkerProcess {
   readonly pid: number | undefined;
@@ -24,7 +25,12 @@ export interface RunHandle {
 }
 
 export interface Host {
-  printToPdf(htmlPath: string, outPath: string, page: PageSetup): Promise<void>;
+  printToPdf(
+    htmlPath: string,
+    outPath: string,
+    page: PageSetup,
+    folders: readonly string[],
+  ): Promise<void>;
 }
 
 export interface PoolOptions {
@@ -168,17 +174,13 @@ export function createWorkerPool(options: PoolOptions): WorkerPool {
         reply(false, `Unknown host method ${msg.method}`);
         return;
       }
-      const [htmlPath, outPath, page] = msg.args as [unknown, unknown, unknown];
-      if (
-        typeof htmlPath !== 'string' ||
-        typeof outPath !== 'string' ||
-        typeof page !== 'object' ||
-        page === null
-      ) {
-        reply(false, 'Bad arguments');
+      const call = checkPrintCall(msg.args, slot.job?.message.request ?? null);
+      if (!call.ok) {
+        options.log?.warn('refused a print call', { error: call.error });
+        reply(false, call.error);
         return;
       }
-      options.host.printToPdf(htmlPath, outPath, page as PageSetup).then(
+      options.host.printToPdf(call.htmlPath, call.outPath, call.page, call.folders).then(
         () => reply(true),
         (err: unknown) => reply(false, err instanceof Error ? err.message : String(err)),
       );

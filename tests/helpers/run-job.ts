@@ -9,6 +9,7 @@ import { killTree } from '../../src/converters/lib/spawn.ts';
 import { RUNNERS } from '../../src/converters/runners.ts';
 import type { EnginePaths, RunMessage, WorkerResult } from '../../src/converters/types.ts';
 import { ensureOfflineProfile } from '../../src/main/engines/libreoffice/profile.ts';
+import { checkPrintCall } from '../../src/main/host/print-call.ts';
 import { commitOutputs } from '../../src/main/queue/commit.ts';
 import { createQueue, type LibreOfficeGate, type PoolLike } from '../../src/main/queue/queue.ts';
 import { createStaging } from '../../src/main/queue/staging.ts';
@@ -18,6 +19,7 @@ import { defaultSettings, type Settings } from '../../src/shared/settings.ts';
 import { createWorkerLoop } from '../../src/worker/loop.ts';
 import { FFMPEG } from './engines.ts';
 import { testSoffice } from './libreoffice.ts';
+import { testPrintHost } from './print-host.ts';
 
 /** A pool that runs each job in this process, one worker loop per job. */
 export function inProcessPool(): PoolLike & { pids: number[] } {
@@ -33,7 +35,27 @@ export function inProcessPool(): PoolLike & { pids: number[] } {
           if (m.type === 'progress') callbacks.onProgress(m.fraction, m.note);
           else if (m.type === 'log') callbacks.onLog(m.line);
           else if (m.type === 'spawned') pids.push(m.pid);
-          else if (m.type === 'result') {
+          else if (m.type === 'host-call') {
+            // The same checks main applies, then the real print window in a helper Electron.
+            const reply = (ok: boolean, error?: string) =>
+              loop.handle({
+                type: 'host-result',
+                callId: m.callId,
+                ok,
+                ...(error ? { error } : {}),
+              });
+            const call = checkPrintCall(m.args, message.request);
+            if (m.method !== 'printToPdf' || !call.ok) {
+              reply(false, call.ok ? `Unknown host method ${m.method}` : call.error);
+              return;
+            }
+            testPrintHost()
+              .then((h) => h.printToPdf(call.htmlPath, call.outPath, call.page, call.folders))
+              .then(
+                () => reply(true),
+                (err: unknown) => reply(false, err instanceof Error ? err.message : String(err)),
+              );
+          } else if (m.type === 'result') {
             done = true;
             const { type: _t, jobId: _j, ...result } = m;
             callbacks.onResult(result as WorkerResult);

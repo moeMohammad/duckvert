@@ -49,6 +49,8 @@ export const CONVERT_FIXTURE: Record<string, string> = {
   json: 'flat.json',
   yaml: 'anchors.yaml',
   xml: 'rich.xml',
+  md: 'markup/doc.md',
+  html: 'markup/page.html',
 };
 
 /** Larger fixtures for compress routes, where a tiny file is already optimal. */

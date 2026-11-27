@@ -3,6 +3,7 @@ import { audioDescriptor } from './audio/descriptor.ts';
 import { dataDescriptor } from './data/descriptor.ts';
 import { gifDescriptor } from './gif/descriptor.ts';
 import { imageDescriptor } from './image/descriptor.ts';
+import { markupDescriptor } from './markup/descriptor.ts';
 import { officeDescriptor } from './office/descriptor.ts';
 import { pdfFromImagesDescriptor } from './pdf-from-images/descriptor.ts';
 import { pdfMergeDescriptor } from './pdf-merge/descriptor.ts';
@@ -24,4 +25,5 @@ export const DESCRIPTORS: readonly ConverterDescriptor[] = [
   pdfToImagesDescriptor,
   pdfToTextDescriptor,
   dataDescriptor,
+  markupDescriptor,
 ];

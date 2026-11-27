@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { resolve } from 'node:path';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { fakeWorkers, settle } from '../../../tests/helpers/fake-worker.ts';
 import type { RunMessage, WorkerResult } from '../../converters/types.ts';
@@ -115,28 +116,43 @@ test('U-WRK-05 malformed worker messages are ignored and logged', async () => {
 });
 
 test('U-WRK-06 host-call printToPdf is forwarded and answered with the same callId', async () => {
-  const printed: string[] = [];
+  const printed: string[][] = [];
   const { fork, workers } = fakeWorkers('hang');
   const pool = createWorkerPool({
     fork,
     killTree: () => {},
-    host: { printToPdf: async (html) => void printed.push(html) },
+    host: {
+      printToPdf: async (html, _out, _page, folders) => void printed.push([html, ...folders]),
+    },
   });
   pool.run('light', msg('j1'), collector().callbacks);
   await settle();
   const w = workers[0];
+  const page = { pageSize: 'A4', landscape: false, marginMm: 20, printBackground: true };
   w?.send({
     type: 'host-call',
     callId: 7,
     method: 'printToPdf',
-    args: ['/a.html', '/a.pdf', { pageSize: 'A4' }],
+    args: ['/s/a.html', '/s/a.pdf', page],
   });
   w?.send({ type: 'host-call', callId: 8, method: 'readSecrets', args: [] });
+  w?.send({
+    type: 'host-call',
+    callId: 9,
+    method: 'printToPdf',
+    args: ['/s/a.html', '/elsewhere/a.pdf', page],
+  });
   await settle();
-  assert.deepEqual(printed, ['/a.html']);
+  assert.deepEqual(printed, [[resolve('/s/a.html'), resolve('/s'), resolve('/')]]);
   const replies = w?.received.filter((m) => (m as { type: string }).type === 'host-result');
   assert.deepEqual(replies, [
     { type: 'host-result', callId: 8, ok: false, error: 'Unknown host method readSecrets' },
+    {
+      type: 'host-result',
+      callId: 9,
+      ok: false,
+      error: 'The PDF must be written in the staging folder.',
+    },
     { type: 'host-result', callId: 7, ok: true },
   ]);
 });

@@ -297,11 +297,31 @@ Limits:
 | md → docx | markdown-it, then LibreOffice | yes |
 | html → docx | LibreOffice | yes |
 
-Options for `→ pdf`: page size (A4), margins (normal), landscape (off), print backgrounds (on).
-Options for `md →`: GitHub-flavoured extensions such as tables and task lists (on), built-in stylesheet (on).
+Options for `→ pdf`: page size (A4, Letter, Legal, A3, A5; default A4), margins (none 0 mm,
+narrow 10 mm, normal 20 mm, wide 30 mm; default normal), landscape (off), print backgrounds (on).
+Options for `md →`: GitHub-flavoured extensions — tables, task lists, strikethrough and bare
+links (on); built-in stylesheet (on).
 
 Scripts in the source never run. Images referenced by relative path next to the source file
 load; remote images and stylesheets are blocked.
+
+Details:
+
+- Raw HTML inside Markdown is escaped and shown as text (markdown-it `html: false`), so a
+  `<script>` in a Markdown file appears literally in the output and never runs. Task lists are
+  Duckvert's own: `- [ ]` and `- [x]` become disabled checkboxes.
+- md → html writes a complete page with a content security policy that allows images and
+  inline styles only, so the page cannot run scripts even when opened in a browser. Relative
+  image paths are kept as written; they resolve when the page sits next to its images.
+- → pdf prints in a hidden window with scripts off. It may read files in the source's folder
+  and nothing else: no network, no other folders, no network shares. A page that has not
+  finished loading after 120 s fails with `timeout`.
+- → docx goes through LibreOffice (HTML (StarWriter) import). Before LibreOffice sees the
+  page, every URL that names another machine is removed from tags and style sheets (links
+  stay, so the document keeps its hyperlinks), and LibreOffice's own network access is
+  blocked by its profile.
+- Input is UTF-8 (a byte-order mark is honoured; other encodings are read as Latin-1 with a
+  warning). Empty files fail with `input-corrupt`; files over 50 MB with `too-large`.
 
 ## 9. Data — converter `data`, lane `light`
 

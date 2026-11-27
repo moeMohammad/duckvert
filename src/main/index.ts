@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import {
@@ -29,6 +29,8 @@ import { createLibreOfficeManager } from './engines/libreoffice/manager.ts';
 import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
 import { parseLibreOfficeLock } from './engines/lock.ts';
 import { createHandlers } from './handlers.ts';
+import { createPrintHost } from './host/print-to-pdf.ts';
+import { createPrintWindow } from './host/print-window.ts';
 import { inspectPaths } from './inspect.ts';
 import { createDispatcher, registerIpc } from './ipc.ts';
 import { createLogger } from './log.ts';
@@ -138,7 +140,17 @@ async function start(): Promise<void> {
     platform: process.platform,
     arch: process.arch,
   });
-  const pool = createWorkerPool({ fork: forkWorker, killTree: (pid) => killTree(pid), log });
+  // HTML → PDF runs in a hidden, locked-down window owned by main (IMPLEMENTATION.md section 12).
+  const printHost = createPrintHost({
+    createWindow: createPrintWindow,
+    writeFile: (path, data) => writeFile(path, data),
+  });
+  const pool = createWorkerPool({
+    fork: forkWorker,
+    killTree: (pid) => killTree(pid),
+    log,
+    host: printHost,
+  });
 
   // LibreOffice: pinned download, locator, installer and manager.
   const lockPath = hooks.lockFile ?? join(app.getAppPath(), 'engines.lock.json');
@@ -301,6 +313,8 @@ async function start(): Promise<void> {
     });
     win.on('closed', () => {
       mainWindow = null;
+      // The hidden print window would otherwise keep "window-all-closed" from firing.
+      printHost.close();
     });
     const devUrl = process.env.ELECTRON_RENDERER_URL;
     if (!app.isPackaged && devUrl) void win.loadURL(devUrl);
@@ -320,7 +334,7 @@ async function start(): Promise<void> {
   });
   app.on('will-quit', () => pool.shutdown());
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (!mainWindow) createWindow();
   });
 
   createWindow();
