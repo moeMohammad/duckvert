@@ -1,0 +1,314 @@
+# Conversions
+
+The authoritative list of what the app converts, which engine does it, and which options
+each conversion exposes. If code and this file disagree, fix one of them in the same change.
+
+Terms used here:
+
+- **Format ID** — the lowercase key used in code (`jpg`, `mp4`, `docx`). Aliases map to one ID.
+- **Op** — `convert`, `compress`, `merge` or `split`.
+- **Lane** — which queue the job runs in: `light`, `heavy` or `office` (see ARCHITECTURE.md).
+
+## 1. Format catalogue
+
+| ID | Extensions | Category |
+|---|---|---|
+| `png` | .png | image |
+| `jpg` | .jpg .jpeg | image |
+| `webp` | .webp | image |
+| `avif` | .avif | image |
+| `gif` | .gif | image |
+| `tiff` | .tif .tiff | image |
+| `bmp` | .bmp | image |
+| `heic` | .heic .heif | image (read only) |
+| `svg` | .svg | image (read only) |
+| `ico` | .ico | image |
+| `mp4` | .mp4 .m4v | video |
+| `mkv` | .mkv | video |
+| `webm` | .webm | video |
+| `mov` | .mov | video |
+| `avi` | .avi | video |
+| `flv` `wmv` `mpeg` `3gp` `ts` | .flv .wmv .mpg .mpeg .3gp .ts | video (read only) |
+| `mp3` | .mp3 | audio |
+| `wav` | .wav | audio |
+| `flac` | .flac | audio |
+| `m4a` | .m4a | audio |
+| `aac` | .aac | audio |
+| `ogg` | .ogg .oga | audio |
+| `opus` | .opus | audio |
+| `aiff` | .aif .aiff | audio |
+| `wma` | .wma | audio (read only) |
+| `doc` `docx` `odt` `rtf` `txt` | same | document (text) |
+| `xls` `xlsx` `ods` | same | document (spreadsheet) |
+| `ppt` `pptx` `odp` | same | document (presentation) |
+| `pdf` | .pdf | pdf |
+| `md` | .md .markdown | markup |
+| `html` | .html .htm | markup |
+| `csv` `tsv` `json` `yaml` `xml` | .csv .tsv .json .yaml .yml .xml | data |
+
+`xlsx` belongs to both the spreadsheet family (LibreOffice, for PDF and other office
+formats) and the data family (the app's own XLSX reader and writer, no LibreOffice). Each (op, from, to) triple has exactly one converter; the tables below say which.
+
+## 2. Images — converter `image`, lane `light`
+
+Any readable image format converts to any writable one.
+
+| Reads | Writes |
+|---|---|
+| png, jpg, webp, avif, gif, tiff, bmp, heic, svg, ico | png, jpg, webp, avif, gif, tiff, bmp, ico |
+
+Engine per format:
+
+| Format | Read | Write |
+|---|---|---|
+| png, jpg, webp, avif, gif, tiff | sharp | sharp |
+| svg | sharp (librsvg) | — |
+| heic | ffmpeg to PNG, then sharp | — |
+| bmp | ffmpeg to PNG, then sharp | sharp to PNG, then ffmpeg |
+| ico | ffmpeg to PNG, then sharp | sharp renders PNGs at each size; own ICO writer packs them |
+
+Options:
+
+| Option | Applies to | Default |
+|---|---|---|
+| Quality (1–100) | jpg, webp, avif | 82 (avif 55) |
+| Lossless | webp, avif | off |
+| Resize: none, max width × height, percent | all | none |
+| Background colour when transparency is lost | jpg, bmp | white |
+| PNG palette (reduce to 256 colours) | png | off |
+| Raster density for vector input (DPI) | svg input | 144 |
+| ICO sizes | ico | 16, 24, 32, 48, 64, 128, 256 |
+| Remove metadata | all | off |
+| Max file size | jpg, webp, avif, png, gif | none |
+
+Behaviour:
+
+- EXIF orientation is always applied to pixels.
+- Colour profiles are converted to sRGB unless the target keeps the embedded profile (jpg, png, tiff, webp, avif keep it).
+- Animated GIF ↔ animated WebP keeps all frames. Any other target takes the first frame and adds a warning.
+- Multi-page TIFF takes the first page and adds a warning.
+
+`image → pdf` (single file) is handled by converter `pdf-from-images`, see section 6.
+
+## 3. Video — converter `video`, lane `heavy`
+
+| Reads | Writes |
+|---|---|
+| mp4, mkv, webm, mov, avi, flv, wmv, mpeg, 3gp, ts | mp4, mkv, webm, mov, avi |
+
+Engine: ffmpeg. Defaults per container:
+
+| Target | Video codec | Audio codec | Alternatives offered |
+|---|---|---|---|
+| mp4 | H.264 (`libx264`), yuv420p, faststart | AAC 160k | H.265, AV1 |
+| mkv | H.264 | AAC 160k | H.265, VP9, AV1 |
+| webm | VP9 (`libvpx-vp9`) | Opus 128k | AV1 (`libsvtav1`) |
+| mov | H.264 | AAC 160k | H.265 |
+| avi | MPEG-4 Part 2 | MP3 192k | H.264 |
+
+Options:
+
+| Option | Values | Default |
+|---|---|---|
+| Video codec | per table above | per table above |
+| Quality | High, Balanced, Small, or a custom CRF | Balanced |
+| Resolution | Keep, 2160p, 1440p, 1080p, 720p, 480p, 360p (never upscales) | Keep |
+| Frame rate | Keep, 60, 30, 24, 15 | Keep |
+| Encoder speed | Faster, Balanced, Slower | Balanced |
+| Audio bitrate | 64–320 kbps | per table above |
+| Remove audio | on/off | off |
+| Copy streams when possible | on/off | on |
+| Max file size | size | none |
+
+CRF by quality preset:
+
+| Codec | High | Balanced | Small |
+|---|---|---|---|
+| H.264 | 19 | 23 | 28 |
+| H.265 | 22 | 26 | 31 |
+| VP9 | 26 | 32 | 38 |
+| AV1 | 26 | 32 | 40 |
+
+Behaviour:
+
+- **Stream copy.** With "Copy streams when possible" on, and no option that forces a
+  re-encode (resolution, frame rate, custom quality, max size), streams whose codecs the
+  target container accepts are copied without re-encoding. MKV → MP4 with H.264 and AAC
+  finishes in seconds and loses nothing.
+- Container metadata and chapters are kept.
+- Text subtitles are kept where the container supports them (converted to `mov_text` for
+  mp4/mov, copied for mkv, WebVTT for webm). Bitmap subtitles are dropped with a warning.
+- Only the first video stream is kept. All audio streams are kept for mkv, the first for other targets.
+- HDR sources are not tone-mapped; a warning is added.
+
+### Video → audio — converter `video`, lane `heavy`
+
+Any readable video → any writable audio format. Uses the audio options in section 5. The
+audio stream is copied when its codec already matches the target.
+
+### Video ↔ GIF — converter `gif`, lane `heavy`
+
+| Route | Options (default) |
+|---|---|
+| video → gif | Frame rate (12), width (480), loop (forever), max file size |
+| gif → mp4, webm, mov, mkv | Quality (Balanced) |
+
+Video → GIF uses a two-step palette (`palettegen`, `paletteuse`) for colour quality.
+
+## 4. Compress — op `compress`
+
+Output format equals input format.
+
+| Format | Converter | Light | Balanced | Strong |
+|---|---|---|---|---|
+| jpg | `image` | quality 85 | 75 | 60 |
+| webp | `image` | quality 85 | 75 | 60 |
+| avif | `image` | quality 60 | 50 | 40 |
+| png | `image` | lossless, maximum effort | palette, 256 colours | palette, 64 colours |
+| gif | `gif` | re-optimise palette | 15 fps cap, 80% size | 10 fps cap, 60% size |
+| mp4, mkv, webm, mov | `video` | CRF as "High" | CRF as "Balanced" | CRF as "Small", capped at 720p |
+| mp3, m4a, aac, ogg, opus | `audio` | 192 kbps | 128 kbps | 96 kbps |
+| flac | `audio` | compression level 8 (lossless) | same | same |
+| pdf | `pdf-compress` | images to 150 DPI, quality 80 | 120 DPI, quality 65 | 96 DPI, quality 50 |
+
+Instead of a level, the user can set a max file size or a percentage of the original.
+Compress removes metadata from images by default (orientation is applied first).
+WAV, AIFF, BMP and TIFF are not offered in Compress; the app suggests converting them instead.
+
+PDF compression recompresses embedded JPEG and simple 8-bit RGB/grey images and repacks
+the file's structure. Text, vectors and fonts are untouched. PDFs made mostly of text
+shrink very little.
+
+## 5. Audio — converter `audio`, lane `light`
+
+| Reads | Writes |
+|---|---|
+| mp3, wav, flac, m4a, aac, ogg, opus, aiff, wma | mp3, wav, flac, m4a, aac, ogg, opus, aiff |
+
+Engine: ffmpeg.
+
+| Target | Encoder | Default |
+|---|---|---|
+| mp3 | `libmp3lame` | 192 kbps |
+| m4a, aac | `aac` | 160 kbps |
+| ogg | `libvorbis` | 160 kbps |
+| opus | `libopus` | 128 kbps |
+| flac | `flac` | level 5 |
+| wav, aiff | PCM | 16-bit |
+
+Options: bitrate (lossy targets), sample rate (keep, 48000, 44100, 22050), channels (keep,
+stereo, mono), bit depth (wav, aiff, flac: 16 or 24), max file size (lossy targets).
+Tags and cover art are kept where the target supports them.
+
+## 6. PDF
+
+| Route | Op | Converter | Engine | Lane | Arity |
+|---|---|---|---|---|---|
+| images → pdf | `convert` (1 file), `merge` (several) | `pdf-from-images` | sharp + pdf-lib | light | one-to-one, many-to-one |
+| pdf + pdf … → pdf | `merge` | `pdf-merge` | pdf-lib | light | many-to-one |
+| pdf → pdf parts | `split` | `pdf-split` | pdf-lib | light | one-to-many |
+| pdf → pdf smaller | `compress` | `pdf-compress` | pdf-lib + sharp | light | one-to-one |
+| pdf → png, jpg, webp | `convert` | `pdf-to-images` | pdfium + sharp | light | one-to-many |
+| pdf → txt | `convert` | `pdf-to-text` | pdfium | light | one-to-one |
+| pdf → docx | `convert` | `office` | LibreOffice | office | one-to-one |
+
+Options:
+
+| Tool | Options (default) |
+|---|---|
+| Images to PDF | Page size: fit image, A4, Letter (fit image). Orientation: auto. Margin in mm (0). Image quality for non-JPEG sources (90) |
+| Merge | Input order |
+| Split | Mode: ranges such as `1-3, 7, 10-`; every N pages; one file per page |
+| PDF to images | Format (png), DPI (150; range 72–600), page range (all), quality for jpg/webp (85) |
+
+Limits:
+
+- Password-protected PDFs fail with a clear message.
+- PDF → DOCX is a best-effort reconstruction. Complex layouts will not match the original.
+  The UI says so next to the target.
+- PDF → TXT returns the text layer. Scanned PDFs produce an empty file and a warning (no OCR).
+
+## 7. Office documents — converter `office`, lane `office`
+
+Engine: LibreOffice in headless mode. Requires LibreOffice (found or downloaded on demand).
+
+| Family | Reads | Writes |
+|---|---|---|
+| Text | doc, docx, odt, rtf, txt | pdf, docx, odt, rtf, txt |
+| Spreadsheet | xls, xlsx, ods | pdf, xlsx, ods, csv (from xls and ods only) |
+| Presentation | ppt, pptx, odp | pdf, pptx, odp |
+
+Conversions cross families only towards `pdf`. `xlsx → csv` belongs to the data converter
+(section 9) and needs no LibreOffice; `xls → csv` and `ods → csv` belong to `office`.
+
+Options for `→ pdf`: page range (all), image quality (90), PDF/A-2b (off).
+
+Limits:
+
+- Layout depends on the fonts installed on the machine. A missing font is substituted, which can move line and page breaks.
+- No progress percentage is available; rows show an indeterminate indicator.
+- Each file has a time limit (default 5 minutes).
+
+## 8. Markup — converter `markup`, lane `light`
+
+| Route | Engine | Needs LibreOffice |
+|---|---|---|
+| md → html | markdown-it | no |
+| md → pdf | markdown-it, then Chromium print-to-PDF | no |
+| html → pdf | Chromium print-to-PDF | no |
+| md → docx | markdown-it, then LibreOffice | yes |
+| html → docx | LibreOffice | yes |
+
+Options for `→ pdf`: page size (A4), margins (normal), landscape (off), print backgrounds (on).
+Options for `md →`: GitHub-flavoured extensions such as tables and task lists (on), built-in stylesheet (on).
+
+Scripts in the source never run. Images referenced by relative path next to the source file
+load; remote images and stylesheets are blocked.
+
+## 9. Data — converter `data`, lane `light`
+
+Every pair among csv, tsv, json, yaml, xml and xlsx.
+
+Engines: the app's own CSV/TSV parser, the app's own XLSX reader and writer, built-in JSON,
+`yaml`, `fast-xml-parser`. None of these routes needs LibreOffice.
+
+Two shapes exist: **tabular** (csv, tsv, xlsx) and **tree** (json, yaml, xml).
+
+| Direction | Rule |
+|---|---|
+| tabular → tabular | Cells copied. xlsx with several sheets: the chosen sheet, or one output per sheet |
+| tree → tree | Structure copied |
+| tabular → tree | An array of objects, one per row, keyed by header |
+| tree → tabular | The value must be an array of objects, or an object with exactly one array-of-objects property. Nested objects flatten to `a.b` columns. Nested arrays are written as JSON text in the cell. Anything else fails with "this data is not a table" |
+
+Options:
+
+| Option | Applies to | Default |
+|---|---|---|
+| First row is a header | csv, tsv, xlsx input | on |
+| Delimiter | csv | auto-detect in, `,` out |
+| Detect numbers and booleans | csv, tsv input | on (values with leading zeros or more than 15 digits stay text). XLSX cells already carry their type |
+| Sheet | xlsx input | first; or "all sheets" |
+| Indent | json, yaml, xml output | 2 spaces |
+| Root and row element names | xml output | `rows`, `row` |
+| Add byte-order mark (for Excel) | csv, tsv output | off |
+
+XLSX support covers cell values only:
+
+| | Behaviour |
+|---|---|
+| Reading | Numbers, text and booleans keep their types. Dates and times become ISO 8601 text (`2026-11-27`, `2026-11-27T14:30:00`). A formula gives its last calculated result. A merged cell gives its value once, in the top-left position. Error cells (`#DIV/0!`) become empty and add a warning |
+| Writing | One sheet (or one per input when the source has several), with numbers, text and booleans typed. Dates are written as ISO text. No formatting, column widths or formulas |
+| Not supported | Password-protected workbooks, the legacy `.xls` binary format (use the office route), sheets over 64 MB of XML (about a million cells), charts, images and styling |
+
+The XLSX code is Duckvert's own; its specification is [XLSX-LIBRARY.md](XLSX-LIBRARY.md).
+
+XML attributes map to keys prefixed `@_`, and element text to `#text`. Input is read as
+UTF-8 (a byte-order mark is honoured); output is UTF-8. Files over 200 MB are refused in v1.
+
+## 10. Adding a conversion
+
+1. Add the format to the catalogue if it is new.
+2. Add the route to an existing converter's descriptor, or create a converter (see IMPLEMENTATION.md, "Converter contract").
+3. Add a fixture and an integration test.
+4. Update this file.

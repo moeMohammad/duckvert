@@ -1,0 +1,171 @@
+# AGENTS.md
+
+Instructions for coding agents working in this repository.
+
+## What this is
+
+Duckvert is an Electron desktop app (Linux, Windows, macOS arm64) that converts and
+compresses files locally: images, video, audio, Office documents, PDFs, and text/data files.
+
+**Status: pre-implementation.** The repository holds the agreed design and no code yet.
+Work starts at M0 in `docs/ROADMAP.md`. When a milestone is finished, update the
+"Current milestone" line there and this paragraph.
+
+## Read before changing anything
+
+| File | Read it when |
+|---|---|
+| `SPEC.md` | Deciding what the product should do, or whether something is in scope |
+| `docs/ARCHITECTURE.md` | Touching process boundaries, the queue, engines or security |
+| `docs/IMPLEMENTATION.md` | Writing any code: it defines the contracts, file layout and algorithms |
+| `docs/CONVERSIONS.md` | Adding or changing a format, route or option |
+| `docs/XLSX-LIBRARY.md` | Touching the in-house ZIP or XLSX code |
+| `docs/TESTING.md` | Writing any code: it lists the tests each module and milestone must have |
+| `docs/ROADMAP.md` | Choosing what to build next and what "done" means |
+
+The docs are the source of truth. If the code must differ from them, change the doc in the
+same change and say why. Do not let them drift (see "After every change").
+
+## Commands
+
+Available once M0 is complete:
+
+```
+npm install               # also fetches ffmpeg/ffprobe for this platform
+npm run dev               # run the app with hot reload
+npm run typecheck
+npm run lint              # npm run lint:fix to apply fixes
+npm test                  # unit tests (node --test)
+npm run test:integration  # converter tests against real engines
+npm run test:e2e          # Playwright against the built app
+npm run build             # production build — run after every change
+npm run dist              # installer for the current platform
+```
+
+Use npm. Do not introduce pnpm, yarn or bun.
+
+## After every change
+
+These three steps are part of the change, not follow-up work. A change is not finished
+until all three are done, whether it came from a roadmap item or from a request in conversation.
+
+1. **Update the docs.** Whenever something is implemented, or a decision or behaviour
+   changes, edit every document it affects in the same change:
+
+   | What changed | Update |
+   |---|---|
+   | What the product does, scope, user-visible behaviour | `SPEC.md` |
+   | A format, route, option, default or limit | `docs/CONVERSIONS.md` |
+   | A contract, type, file location, algorithm, command or dependency | `docs/IMPLEMENTATION.md` |
+   | A process boundary, data flow, security rule or design decision | `docs/ARCHITECTURE.md` |
+   | The ZIP or XLSX code, or anything learned from a real workbook | `docs/XLSX-LIBRARY.md` |
+   | A test added, removed or changed in meaning; a new behaviour that needs a test | `docs/TESTING.md` |
+   | Milestone progress or a "done when" item | `docs/ROADMAP.md` |
+   | A rule for agents, a command, the project status | `AGENTS.md` |
+   | Install or usage instructions | `README.md` |
+
+   Search the docs for the old name or value; the same fact often appears in more than one file.
+
+2. **Rebuild the app on this machine.** Run `npm run build` and confirm it succeeds. Do not
+   leave the working tree in a state that does not build. If the build fails, fix it before
+   reporting the work as done; if it cannot be fixed, say so and show the error.
+
+3. **Report what was done.** Say which docs were updated and that the build passed. If a
+   step was skipped, say which and why.
+
+Until M0 creates the project there is nothing to build; step 2 applies from M0 onward.
+
+## Dependencies
+
+The user wants as few third-party packages as possible. Treat every dependency as a cost.
+
+- **Default answer is no.** Write it in-house using Node.js, Electron/Chromium and the
+  engines the app already ships (ffmpeg, LibreOffice).
+- A package is acceptable only when it meets all three tests in `docs/IMPLEMENTATION.md`
+  section 1: the platform cannot do it, writing it would be large or risky (a codec, a
+  format parser with a long specification, security-sensitive code), and it is maintained,
+  permissively licensed and light on transitive dependencies.
+- **Ask the user before adding, replacing or major-upgrading any package**, including
+  build and test tools. Explain what it is for, why it cannot be in-house, and what it pulls in.
+- The approved list is in IMPLEMENTATION.md section 1, along with the list of things
+  deliberately written in-house (styling, icons, state, validation, logging, CSV, ZIP, XLSX,
+  format detection, tests). Do not reintroduce a package from the "avoided" column.
+- When a task seems to need a new package, first check the platform: `<dialog>`, the
+  Popover API, `fetch`, `node:test`, `node:crypto`, `node:zlib`, `node:util.parseArgs`,
+  `structuredClone`, `Intl`, and ffmpeg cover more than expected.
+- Removing a dependency by replacing it with a small local module is welcome.
+
+## Hard rules
+
+1. **Process boundaries.** The renderer never touches Node or Electron APIs; it calls
+   `window.api`. Main never runs a conversion. Runners (`src/converters/*/run.ts`) are
+   imported only by the worker. Descriptors import only from `src/shared`. The full
+   import table is in IMPLEMENTATION.md section 2.
+2. **Never use a shell.** Start processes only through `src/converters/lib/spawn.ts` with
+   an argument array. No `shell: true`, no `exec`, no string-built commands. File names are
+   untrusted input.
+3. **Source files are read-only.** Never modify, move or delete a user's input file.
+4. **Runners write only inside their staging folder.** Main alone chooses final names and moves files.
+5. **Validate every IPC payload** in main with a guard from `src/shared/validate.ts`. Add
+   new channels to `src/shared/ipc.ts` first; preload and main are typed from it.
+6. **No network access** except the LibreOffice download, and only to URLs in
+   `engines.lock.json`, verified by SHA-256. No telemetry, update checks or remote assets.
+7. **Do not weaken the security settings** in IMPLEMENTATION.md section 19. If a task seems
+   to need it, stop and ask.
+8. **Tests come from the plan.** `docs/TESTING.md` lists every required test by ID. Write
+   the tests for the module you are building, put the ID in the test name, and add new IDs
+   to the plan when you add behaviour. Every route has an integration test that converts a
+   real fixture and inspects the output.
+9. **No per-converter UI code.** Options are declared as `OptionField[]` in the descriptor
+   and rendered by the generic form. If a new kind of control is needed, add a field kind.
+10. **User-facing text** goes in `src/renderer/src/lib/messages.ts`, in plain language. Raw
+    engine output belongs in the "Details" log.
+
+## Adding a conversion
+
+1. Add the format to `src/shared/formats.ts` if it is new.
+2. Add the route to a descriptor, or create `src/converters/<id>/descriptor.ts` and `run.ts`
+   and register them in `descriptors.ts` and `runners.ts`.
+3. Declare its options in the descriptor. Use the key `maxBytes` for a size limit.
+4. Add a fixture (under 100 KB) via `scripts/make-fixtures.mjs` and an integration test.
+5. Update `docs/CONVERSIONS.md`.
+6. Run typecheck, lint, unit and integration tests, then `npm run build`.
+
+## Code style
+
+- TypeScript strict. No `any`; use `unknown` and narrow. No non-null assertions on external data.
+- Biome formats and lints; do not hand-format against it.
+- Named exports. One converter per folder. Files in kebab-case.
+- Throw `ConvertError(code, message)` for expected failures; codes are listed in `src/shared/jobs.ts`.
+- Comments explain why, not what. No commented-out code.
+- Erasable TypeScript syntax only in `src/shared` and `src/converters` (no `enum`, no
+  parameter properties, no path aliases), with `.ts` extensions on relative imports, so
+  `node --test` can run the files directly.
+- Styling is plain CSS with the variables in `styles/tokens.css`. Use native elements
+  (`<dialog>`, `<select>`, `<details>`, `<progress>`) before building a custom control.
+
+## Platform notes
+
+- Code must work on Linux, Windows and macOS. Use `node:path`, never join paths by hand.
+  Never assume `/tmp`, a drive letter or case-sensitive names.
+- Branch on platform inside `platform-*.ts` or `shell-integration/<os>.ts` files, not inline
+  across the codebase.
+- Kill process trees, not single PIDs (LibreOffice and ffmpeg both spawn children).
+- IMPLEMENTATION.md section 22 lists design points that are unverified. When your work
+  touches one, test it on the real platform and correct the doc.
+
+## Definition of done
+
+- Typecheck, lint, unit and integration tests pass locally.
+- The docs are updated and `npm run build` succeeds (see "After every change").
+- No dependency was added without the user's approval.
+- New behaviour has tests; a bug fix has a test that failed before the fix.
+- The tests `docs/TESTING.md` section 16 requires for the milestone exist and pass. Report
+  passed, failed and skipped counts, and name every skipped test with its reason.
+- The milestone's "done when" items you claim are actually checked, not assumed. If
+  something could not be verified (for example, on an OS you cannot run), say so explicitly.
+
+## Git
+
+- Commit only when asked. Small commits with imperative subjects ("Add WebP quality search").
+- Never commit `resources/bin/`, `out/`, `dist/`, downloads or generated fixtures over 100 KB.

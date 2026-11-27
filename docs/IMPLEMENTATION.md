@@ -1,0 +1,794 @@
+# Implementation Details
+
+The contracts, layout and algorithms to build against. Read [ARCHITECTURE.md](ARCHITECTURE.md)
+first for the reasons behind them. Section 22 lists the points that were designed from
+documentation and memory and must be confirmed by running them.
+
+## 1. Toolchain and dependencies
+
+**Policy: a third-party package is used only where it is truly needed.** A package is
+justified only when all of these hold:
+
+1. The platform cannot do it: not Node.js, not Electron/Chromium, not an engine the app
+   already ships (ffmpeg, LibreOffice).
+2. Writing it in-house would be large or risky: a codec, a file-format parser with a long
+   specification, or security-sensitive code.
+3. It is maintained, permissively licensed, and brings few transitive dependencies.
+
+Convenience is not a reason. Adding, replacing or upgrading a major version of any
+dependency needs the user's approval first, and a row in the tables below.
+
+Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold time.
+
+### Shipped in the app (8 packages)
+
+| Package | Major | Use | Why it cannot be in-house |
+|---|---|---|---|
+| `react`, `react-dom` | 19 | UI rendering | A hand-rolled UI layer for a queue with live updates would be a framework of its own |
+| `sharp` | 0.35 | Raster images | Native image codecs (JPEG, PNG, WebP, AVIF, TIFF) |
+| `@cantoo/pdf-lib` | 2 | Build, merge, split, rewrite PDFs | The PDF object model and writer; maintained fork (the original `pdf-lib` stopped in 2022) |
+| `@hyzyla/pdfium` | 3 | Render PDF pages, extract text | A PDF rasteriser |
+| `markdown-it` | 15 | Markdown → HTML | CommonMark has hundreds of edge cases |
+| `yaml` | 2 | YAML | The YAML specification is large and full of traps |
+| `fast-xml-parser` | 5 | XML | Entities, CDATA, namespaces and encodings are easy to get wrong |
+
+### Build and test tools (not shipped)
+
+| Package | Major | Use |
+|---|---|---|
+| `electron` | 45 | The shell |
+| `electron-vite` (with `vite` 8) | 6 | Build main, preload, worker and renderer |
+| `electron-builder` | 26 | Installers; also flips the Electron fuses through its `electronFuses` setting |
+| `typescript` (strict) | 7 | Language and type checking |
+| `@biomejs/biome` | 2 | Lint and format, one tool |
+| `@playwright/test` | 1 | End-to-end tests against the real app |
+| `@types/node`, `@types/react`, `@types/react-dom` | — | Types only |
+
+Runtime: Node.js 24. Package manager: **npm**.
+
+### Written in-house instead of a package
+
+| Need | Package avoided | What to use |
+|---|---|---|
+| Styling and components | Tailwind, shadcn/ui, Radix | Plain CSS with custom properties and nesting; native `<dialog>`, `<select>`, `<details>`, `<progress>` and the Popover API |
+| Icons | lucide | About 20 inline SVGs in `renderer/src/components/icons.tsx` |
+| UI state | zustand | A small store on React's `useSyncExternalStore` (`renderer/src/lib/store.ts`) |
+| Payload and settings validation | zod | Hand-written guard functions in `src/shared/validate.ts` |
+| Logging | electron-log | A small append-to-file logger with size rotation (`src/main/log.ts`) |
+| Format detection | file-type | A signature table for the catalogue's formats (`src/main/inspect.ts`) |
+| CSV and TSV | papaparse | An RFC 4180 parser and writer (`src/converters/data/csv.ts`) |
+| ZIP | jszip, yauzl, archiver | A reader and writer on `node:zlib` (`src/converters/lib/zip.ts`) |
+| XLSX | exceljs, SheetJS | A values-only reader and writer on the ZIP module and `fast-xml-parser` (`src/converters/data/xlsx.ts`); specified in XLSX-LIBRARY.md |
+| HEIC input | heic-decode | ffmpeg decodes it to PNG, like BMP and ICO |
+| Unit and integration tests | vitest | Node's built-in `node:test` and `node:assert` |
+| JSX and hot reload | `@vitejs/plugin-react` | Vite's built-in JSX transform; a UI change reloads the window |
+| Job queue, process-tree kill, settings store | p-queue, tree-kill, electron-store | Local modules |
+| `ar` reader, ICO writer, list virtualisation, drag-to-reorder | — | Local modules; reorder uses native HTML drag and drop |
+
+Because tests run directly under Node's TypeScript support, code in `src/shared` and
+`src/converters` uses only erasable TypeScript syntax (no `enum`, no parameter properties,
+no path aliases) and writes relative imports with the `.ts` extension.
+
+## 2. Repository layout
+
+```
+duckvert/
+├─ AGENTS.md  CLAUDE.md  README.md  SPEC.md
+├─ docs/                     ARCHITECTURE, IMPLEMENTATION, CONVERSIONS, XLSX-LIBRARY, TESTING, ROADMAP
+├─ package.json  electron.vite.config.ts  electron-builder.yml  tsconfig*.json  biome.json
+├─ engines.lock.json         pinned ffmpeg and LibreOffice downloads (url, sha256, size)
+├─ scripts/
+│  ├─ fetch-engines.mjs      download ffmpeg/ffprobe for the build platform into resources/bin
+│  ├─ update-engine-lock.mjs refresh versions and hashes in engines.lock.json
+│  └─ make-fixtures.mjs      generate test fixtures
+├─ resources/
+│  ├─ icons/
+│  └─ bin/<platform>-<arch>/ ffmpeg, ffprobe (git-ignored, fetched)
+├─ src/
+│  ├─ shared/                types and pure logic; no Node or Electron imports
+│  │  ├─ formats.ts          format catalogue
+│  │  ├─ options.ts          OptionField, validateOptions
+│  │  ├─ jobs.ts             JobSpec, Job, JobEvent, error codes
+│  │  ├─ ipc.ts              channel map
+│  │  ├─ settings.ts         settings schema and defaults
+│  │  └─ naming.ts           output names and collision suffixes
+│  ├─ converters/
+│  │  ├─ types.ts            ConverterDescriptor, ConverterRunner, RunRequest, RunContext
+│  │  ├─ descriptors.ts      all descriptors (imported by main and renderer)
+│  │  ├─ runners.ts          all runners (imported by the worker only)
+│  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge
+│  │  └─ <id>/               descriptor.ts, run.ts, *.test.ts — one folder per converter
+│  ├─ main/
+│  │  ├─ index.ts            lifecycle, single-instance lock, window
+│  │  ├─ ipc.ts              handler registration and payload validation
+│  │  ├─ intake.ts           argv, second-instance, open-file → file list
+│  │  ├─ inspect.ts          format detection, folder expansion
+│  │  ├─ registry.ts         route → descriptor lookup
+│  │  ├─ queue/              queue.ts, worker-pool.ts, staging.ts, commit.ts
+│  │  ├─ engines/            ffmpeg.ts, libreoffice/{locate,install,lock,platform-*}.ts
+│  │  ├─ host/print-to-pdf.ts
+│  │  ├─ shell-integration/  index.ts, windows.ts, macos.ts, linux.ts
+│  │  └─ settings-store.ts
+│  ├─ worker/index.ts        utilityProcess entry: message loop around runners
+│  ├─ preload/index.ts
+│  └─ renderer/
+│     ├─ index.html
+│     └─ src/                app.tsx, screens/, components/, stores/, lib/
+└─ tests/
+   ├─ helpers/               temp folders, probes, fake engine, local HTTP server
+   ├─ fixtures/              generated, a few KB each
+   ├─ policy/                dependency, import and security rules
+   ├─ integration/           one spec per converter, runs real engines
+   ├─ slow/                  real downloads, large files, soak runs
+   └─ e2e/                   Playwright
+```
+
+Import rules, enforced by a lint rule or a test:
+
+| Folder | May import |
+|---|---|
+| `src/shared` | nothing from the project, no Node, no Electron |
+| `src/converters/*/descriptor.ts`, `descriptors.ts` | `shared` only |
+| `src/converters/*/run.ts`, `lib`, `runners.ts` | `shared`, Node, conversion libraries; no Electron |
+| `src/worker` | `converters`, `shared`, `process.parentPort` |
+| `src/main` | `shared`, `converters/descriptors`, Electron, Node; never `runners.ts` |
+| `src/renderer` | `shared`, `converters/descriptors`; no Node, no Electron |
+
+## 3. npm scripts
+
+| Script | Does |
+|---|---|
+| `npm run dev` | Start the app with hot reload |
+| `npm run typecheck` | `tsc --noEmit` for all projects |
+| `npm run lint` / `lint:fix` | Biome check / write |
+| `npm test` | Unit tests (`node --test`) |
+| `npm run test:integration` | Converter tests against real engines |
+| `npm run test:e2e` | Build, then Playwright |
+| `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
+| `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
+| `npm run build` | Production bundles into `out/`. Run after every change (see AGENTS.md) |
+| `npm run dist` | Installer for the current platform into `dist/` |
+
+`postinstall` runs `engines:fetch` (skipped when the binaries exist and match the lock file).
+
+## 4. Format catalogue — `src/shared/formats.ts`
+
+```ts
+export type Category = 'image' | 'video' | 'audio' | 'document' | 'pdf' | 'markup' | 'data';
+
+export interface Format {
+  id: string;              // 'jpg'
+  label: string;           // 'JPEG'
+  extensions: string[];    // ['jpg', 'jpeg'] — first is used for output
+  mime: string[];
+  category: Category;
+}
+
+export const FORMATS: Record<string, Format>;
+export function formatFromExtension(ext: string): Format | undefined;
+```
+
+Detection (`src/main/inspect.ts`): read the first 4,100 bytes and match them against a
+signature table for the catalogue's formats (magic numbers; the `ftyp` brand for MP4, MOV,
+M4A, HEIC and AVIF; the EBML doctype for MKV and WebM; the `mimetype` entry for ODF files).
+OOXML files (docx, xlsx, pptx) are ZIP archives told apart by their extension. If a
+signature matches, use it. Otherwise fall back to the extension — text
+formats (csv, json, md, svg, html, txt) have no signature. If content and extension
+disagree, content wins and the file row shows a note.
+
+## 5. Converter contract — `src/converters/types.ts`
+
+```ts
+export type Op = 'convert' | 'compress' | 'merge' | 'split';
+export type Arity = 'one-to-one' | 'many-to-one' | 'one-to-many';
+export type Lane = 'light' | 'heavy' | 'office';
+
+export interface Route {
+  op: Op;
+  from: string[];   // format IDs accepted as input
+  to: string[];     // format IDs produced; for 'compress', equals the input's format
+  arity: Arity;
+}
+
+export interface ConverterDescriptor {
+  id: string;                                   // folder name
+  lane: Lane | ((route: ResolvedRoute) => Lane); // any route that runs LibreOffice returns 'office'
+  engine?: 'libreoffice';                       // set if every route needs it
+  needsEngine?(route: ResolvedRoute): boolean;  // or decide per route (markup → docx)
+  routes: Route[];
+  options(route: ResolvedRoute): OptionField[];
+}
+
+export interface ResolvedRoute { op: Op; from: string[]; to: string }
+
+export interface RunRequest {
+  op: Op;
+  inputs: { path: string; format: string }[];  // absolute paths
+  to: string;
+  options: Record<string, OptionValue>;        // validated, defaults filled
+  stagingDir: string;                           // write outputs here, nowhere else
+  baseName: string;                             // suggested stem for outputs
+}
+
+export interface RunContext {
+  signal: AbortSignal;
+  progress(fraction: number | null, note?: string): void;   // null = indeterminate
+  log(line: string): void;
+  engines: { ffmpeg: string; ffprobe: string; soffice?: string; loProfileDir?: string };
+  host: { printToPdf(htmlPath: string, outPath: string, page: PageSetup): Promise<void> };
+}
+
+export interface RunResult {
+  outputs: string[];        // paths inside stagingDir, in order
+  warnings: Warning[];      // { code, message }
+  skipped?: 'already-optimal';
+}
+
+export interface ConverterRunner {
+  id: string;
+  run(req: RunRequest, ctx: RunContext): Promise<RunResult>;
+}
+```
+
+Rules for runners:
+
+- Open inputs read-only. Write only under `stagingDir`.
+- Start child processes only through `lib/spawn.ts`, which takes an argument array, never
+  uses a shell, registers the child for cancel, and reports its PID to main.
+- Honour `ctx.signal`; throw `ConvertError('cancelled')` when aborted.
+- Throw `ConvertError(code, message)` for expected failures. Anything else becomes `internal`.
+- Check that each output exists and is not empty before returning it.
+
+### Options — `src/shared/options.ts`
+
+```ts
+export type OptionValue = string | number | boolean | null;
+type Base = { key: string; label: string; help?: string; showIf?: { key: string; equals: OptionValue | OptionValue[] } };
+
+export type OptionField =
+  | (Base & { kind: 'enum'; choices: { value: string; label: string }[]; default: string })
+  | (Base & { kind: 'number'; min: number; max: number; step: number; unit?: string; default: number })
+  | (Base & { kind: 'boolean'; default: boolean })
+  | (Base & { kind: 'size'; default: number | null })     // bytes; null = no limit
+  | (Base & { kind: 'text'; pattern?: string; placeholder?: string; default: string })
+  | (Base & { kind: 'color'; default: string });
+
+export function validateOptions(fields: OptionField[], raw: unknown):
+  { ok: true; values: Record<string, OptionValue> } | { ok: false; errors: Record<string, string> };
+```
+
+The renderer renders a form from `OptionField[]` with one generic component. Main calls
+`validateOptions` before queueing: unknown keys are rejected, missing keys get defaults,
+numbers are clamped. The shared key for a size limit is `maxBytes`.
+
+### Registry — `src/main/registry.ts`
+
+`resolve(op, fromFormats, to)` returns the descriptor whose route matches: every input
+format is in `route.from`, `to` is in `route.to`, and the input count fits the arity. A
+unit test expands every route of every descriptor and fails on a duplicate `(op, from, to)`.
+
+## 6. Converters
+
+| ID | Routes (see CONVERSIONS.md) | Lane | Engine |
+|---|---|---|---|
+| `image` | image ↔ image; compress images | light | sharp, ffmpeg bridge (HEIC, BMP, ICO) |
+| `video` | video ↔ video; video → audio; compress video | heavy | ffmpeg |
+| `gif` | video ↔ gif; compress gif | heavy | ffmpeg |
+| `audio` | audio ↔ audio; compress audio | light | ffmpeg |
+| `pdf-from-images` | image(s) → pdf | light | sharp, pdf-lib |
+| `pdf-merge` | pdf… → pdf | light | pdf-lib |
+| `pdf-split` | pdf → pdf parts | light | pdf-lib |
+| `pdf-compress` | compress pdf | light | pdf-lib, sharp |
+| `pdf-to-images` | pdf → png, jpg, webp | light | pdfium, sharp |
+| `pdf-to-text` | pdf → txt | light | pdfium |
+| `office` | office families; pdf → docx | office | LibreOffice |
+| `markup` | md, html → html, pdf, docx | light; office for docx routes | markdown-it, host print, LibreOffice |
+| `data` | csv, tsv, json, yaml, xml, xlsx | light | own CSV, ZIP and XLSX code; yaml; fast-xml-parser |
+
+### 6.1 In-house ZIP and XLSX
+
+Duckvert reads and writes XLSX with its own code instead of a spreadsheet package. An XLSX
+file is a ZIP archive of XML parts, so there are two modules:
+
+| Module | File | Does |
+|---|---|---|
+| ZIP | `src/converters/lib/zip.ts` | Reads and writes ZIP archives with `node:zlib` (stored and deflate; no ZIP64, no encryption) |
+| XLSX | `src/converters/data/xlsx.ts` | Reads cell values (text, numbers, booleans, dates as ISO text, formula results) and writes plain sheets |
+
+The full build specification — byte layouts, XML parts, cell-type and date rules, limits,
+errors and the test plan — is in [XLSX-LIBRARY.md](XLSX-LIBRARY.md). Implement from that
+document and keep it current.
+
+## 7. Jobs — `src/shared/jobs.ts`
+
+```ts
+export interface JobSpec {
+  op: Op;
+  inputs: { path: string; format: string }[];
+  to: string;
+  options: Record<string, OptionValue>;
+  outputDir: string | null;      // null = next to the first input
+}
+
+export type JobStatus = 'queued' | 'waiting-engine' | 'running' | 'done' | 'failed' | 'cancelled';
+
+export interface Job {
+  id: string;
+  spec: JobSpec;
+  converterId: string;
+  lane: Lane;
+  status: JobStatus;
+  progress: number | null;       // 0..1, null = indeterminate
+  note?: string;                 // 'pass 2 of 2'
+  inputBytes: number;
+  outputs: { path: string; bytes: number }[];
+  warnings: Warning[];
+  skipped?: 'already-optimal';
+  error?: { code: ErrorCode; message: string; log: string[] };
+  createdAt: number; startedAt?: number; finishedAt?: number;
+}
+
+export type ErrorCode =
+  | 'unsupported-route' | 'input-unreadable' | 'input-corrupt' | 'encrypted-pdf'
+  | 'shape-mismatch' | 'too-large' | 'engine-missing' | 'engine-failed' | 'timeout'
+  | 'disk-full' | 'permission-denied' | 'cancelled' | 'internal';
+
+export type JobEvent =
+  | { type: 'added'; job: Job }
+  | { type: 'updated'; id: string; patch: Partial<Job> }
+  | { type: 'removed'; id: string };
+```
+
+The renderer maps `ErrorCode` to user-facing text in one place (`renderer/src/lib/messages.ts`).
+`error.log` holds the last 200 lines the runner logged.
+
+### Queue — `src/main/queue/queue.ts`
+
+- Three FIFO lanes with limits from settings (`light`: auto = `clamp(floor(cores / 2), 1, 4)`; `heavy`: 1; `office`: 1).
+- `enqueue(specs)` validates, resolves, creates jobs, emits `added`.
+- A job whose converter needs LibreOffice calls `engines.libreoffice.ensure()`. If absent,
+  status becomes `waiting-engine` and an `engines:event { type: 'needed' }` goes to the
+  renderer. Install success moves waiting jobs to `queued`; decline fails them with `engine-missing`.
+- Progress updates to the renderer are throttled to 10 per second per job.
+- `cancel(ids)`: queued jobs become `cancelled` at once; running jobs go through the worker cancel sequence.
+- `retry(ids)` re-enqueues a copy of the spec.
+- When the queue drains with the window unfocused and `notifyOnFinish` on, show an OS
+  notification. While jobs run, set the taskbar/dock progress with `win.setProgressBar`.
+
+## 8. Worker protocol — `src/main/queue/worker-pool.ts`, `src/worker/index.ts`
+
+Workers are created with `utilityProcess.fork()` from a second entry of the main build.
+
+| Direction | Message |
+|---|---|
+| worker → main | `{ type: 'ready' }` |
+| main → worker | `{ type: 'run', jobId, converterId, request, engines }` |
+| worker → main | `{ type: 'spawned', jobId, pid }` |
+| worker → main | `{ type: 'progress', jobId, fraction, note? }` |
+| worker → main | `{ type: 'log', jobId, line }` |
+| worker → main | `{ type: 'host-call', callId, method: 'printToPdf', args }` |
+| main → worker | `{ type: 'host-result', callId, ok, error? }` |
+| worker → main | `{ type: 'result', jobId, ok: true, outputs, warnings, skipped? }` |
+| worker → main | `{ type: 'result', jobId, ok: false, error: { code, message } }` |
+| main → worker | `{ type: 'cancel', jobId }` |
+
+Cancel sequence:
+
+1. Main sends `cancel`. The worker aborts the signal; `lib/spawn.ts` kills each child's
+   process tree (POSIX: children are spawned detached and killed with `process.kill(-pid, 'SIGKILL')`;
+   Windows: `taskkill /PID <pid> /T /F`). The worker replies with a `cancelled` result and exits.
+2. If no result arrives in 2 seconds, main kills the worker and tree-kills every PID from `spawned`.
+3. Main deletes the staging folder and starts a fresh worker when the lane next needs one.
+
+A worker that exits without a result fails its job with `internal` and the exit code in the log.
+
+## 9. Staging, commit and naming — `src/main/queue/staging.ts`, `commit.ts`, `src/shared/naming.ts`
+
+1. Destination folder = `spec.outputDir` or the folder of the first input. If it is not
+   writable, fail with `permission-denied` before starting.
+2. Create `<dest>/.duckvert-partial-<jobId>/` (hidden attribute on Windows). Record it in
+   `<userData>/staging-journal.json`.
+3. Run the job. The runner returns output paths inside staging.
+4. Commit:
+   - One output: final name `<stem>.<ext>`; Compress uses `<stem>-compressed.<ext>`; merge
+     uses the first input's stem plus `-merged`.
+   - Several outputs: create folder `<stem>/` (collision rule applies to the folder) and
+     move the files in as `<stem>-001.<ext>`, zero-padded to the count.
+   - Collision rule from settings: `rename` adds ` (1)`, ` (2)`, …; `overwrite` replaces;
+     `skip` ends the job as done with a `skipped-existing` warning.
+   - Reserve the final name by creating it with the exclusive flag (`wx`), then rename
+     over it, so two jobs finishing together cannot pick the same name.
+5. Remove the staging folder and its journal entry.
+6. At start-up, delete every folder still in the journal.
+
+`skipped: 'already-optimal'` from a Compress runner commits nothing; the job is `done` with that flag.
+
+## 10. ffmpeg — `src/main/engines/ffmpeg.ts`, `src/converters/lib/ffmpeg*.ts`
+
+**Binaries.** `scripts/fetch-engines.mjs` reads `engines.lock.json`, downloads the archive
+for the current platform, checks the SHA-256, and extracts `ffmpeg` and `ffprobe` into
+`resources/bin/<platform>-<arch>/`. Candidate sources (GPL static builds):
+
+| Platform | Source |
+|---|---|
+| linux-x64, win32-x64 | github.com/BtbN/FFmpeg-Builds release assets (`ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz`, `…-win64-gpl-9.0.zip`) |
+| darwin-arm64 | A maintained arm64 static build; choose and pin at M0 |
+
+"latest" assets are replaced daily, so the lock file must point at a dated release tag.
+After fetching, the script runs `ffmpeg -encoders` and fails if any of `libx264`, `libx265`,
+`libvpx-vp9`, `libsvtav1`, `libmp3lame`, `libopus`, `libvorbis`, `aac`, `flac` is missing.
+
+At run time the path is `process.resourcesPath/bin/` when packaged and `resources/bin/<platform>-<arch>/` in development.
+
+**Invocation.** Every call starts with:
+
+```
+ffmpeg -hide_banner -nostdin -y -protocol_whitelist file,pipe -progress pipe:1 -nostats -i <absolute input> …
+```
+
+**Probe.** `ffprobe -v error -print_format json -show_format -show_streams <input>` gives
+duration, codecs, dimensions, frame rate and bitrate. Cache per input within a job.
+
+**Progress.** Parse `out_time_us=` lines from stdout; fraction = `out_time_us / (duration × 1e6)`.
+Two-pass encodes report pass 1 as 0–0.5 and pass 2 as 0.5–1, with a note.
+
+**Stream copy.** Allowed codecs per container:
+
+| Container | Video | Audio |
+|---|---|---|
+| mp4, mov | h264, hevc, av1 | aac, mp3, alac (mov) |
+| webm | vp8, vp9, av1 | opus, vorbis |
+| mkv | any | any |
+| avi | never copied | never copied |
+
+Video and audio are decided independently: copy what fits, encode the rest.
+
+**Fixed flags.** mp4/mov: `-movflags +faststart`. H.264: `-pix_fmt yuv420p`. Scaling:
+`scale=-2:<height>` and never above the source height. Metadata: `-map_metadata 0 -map_chapters 0`.
+
+## 11. LibreOffice — `src/main/engines/libreoffice/`
+
+### Locate
+
+Checked in order; the first candidate that answers `--version` within 5 seconds wins and
+is cached for the session.
+
+1. `settings.libreoffice.customPath`
+2. Private copy under `<userData>/engines/libreoffice/<version>/`
+3. System install:
+
+| OS | Candidates |
+|---|---|
+| Linux | `soffice` and `libreoffice` on `PATH`; `/usr/bin/soffice`; `/opt/libreoffice*/program/soffice` |
+| Windows | `%ProgramFiles%\LibreOffice\program\soffice.com`; `%ProgramFiles(x86)%\…`; the path in `HKLM\SOFTWARE\LibreOffice\UNO\InstallPath` |
+| macOS | `/Applications/LibreOffice.app/Contents/MacOS/soffice`; `~/Applications/…` |
+
+Flatpak and Snap installs are not used (their sandboxes cannot read arbitrary user files).
+On Windows use `soffice.com`, the console wrapper, so exit codes and output are reliable.
+
+### Lock file — `engines.lock.json`
+
+```json
+{
+  "libreoffice": {
+    "version": "26.8.3",
+    "build": "26.8.3.1",
+    "platforms": {
+      "win32-x64":    { "url": "https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi", "sha256": "…", "size": 0 },
+      "darwin-arm64": { "url": "…/mac/aarch64/LibreOffice_26.8.3_MacOS_aarch64.dmg", "sha256": "…", "size": 0 },
+      "linux-x64":    { "url": "…/deb/x86_64/LibreOffice_26.8.3_Linux_x86-64_deb.tar.gz", "sha256": "…", "size": 0 }
+    }
+  },
+  "ffmpeg": { "…": "same shape" }
+}
+```
+
+Use `downloadarchive.documentfoundation.org/libreoffice/old/<build>/`, which keeps every
+release; the `stable/` tree drops old versions. `scripts/update-engine-lock.mjs` fills
+`sha256` and `size` from the `.mirrorlist` page next to each file, which publishes the
+SHA-256. The dialog shows `size` from this file.
+
+### Install
+
+```ts
+interface InstallProgress { phase: 'download' | 'verify' | 'extract' | 'test'; fraction: number | null }
+install(onProgress, signal): Promise<{ path: string; version: string }>
+```
+
+1. Download to `<userData>/engines/downloads/<file>.part` with redirects followed and
+   `Range` resume. HTTPS for the first request; mirrors may redirect, and integrity comes
+   from the hash, not the transport.
+2. Verify SHA-256. On mismatch delete the file and fail.
+3. Extract into `<userData>/engines/libreoffice/<version>.tmp/`:
+
+| OS | Method |
+|---|---|
+| Windows | `msiexec /a <msi> /qn TARGETDIR=<dir>` (administrative install: unpacks only, no elevation, no registry entries). Binary: `<dir>\program\soffice.com` |
+| macOS | `hdiutil attach -nobrowse -readonly -mountpoint <tmp> <dmg>`; `ditto <tmp>/LibreOffice.app <dir>/LibreOffice.app`; `hdiutil detach <tmp>`. Binary: `<dir>/LibreOffice.app/Contents/MacOS/soffice` |
+| Linux | Untar the archive; for each `DEBS/*.deb` read the `ar` container with a small built-in reader, extract its `data.tar.*` member, and unpack that with the system `tar`. Binary: `<dir>/opt/libreoffice<maj.min>/program/soffice` |
+
+4. Self-test: `--version`, then convert a one-line text file to PDF.
+5. Rename `<version>.tmp` to `<version>`; delete the download.
+6. On any failure or cancel, delete the partial folder. On Linux, if the self-test fails
+   (missing system libraries), the error suggests the distribution package:
+   `sudo dnf install libreoffice` or `sudo apt install libreoffice`.
+
+### Run
+
+```
+soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
+  -env:UserInstallation=file://<userData>/lo-profile \
+  --convert-to <filter> --outdir <stagingDir> <absolute input>
+```
+
+- The private profile (`-env:UserInstallation`) is mandatory: without it, a LibreOffice the
+  user has open swallows the request and nothing is written.
+- `--convert-to` values: `pdf`, `docx`, `odt`, `rtf`, `txt:Text`, `xlsx`, `ods`, `csv`,
+  `pptx`, `odp`. PDF options go in the filter string, for example
+  `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.
+- PDF → DOCX adds `--infilter=writer_pdf_import`. HTML → DOCX adds
+  `--infilter="HTML (StarWriter)"` so the document opens in Writer rather than Writer/Web.
+- LibreOffice can exit 0 without writing a file. Treat a missing or empty output as `engine-failed`.
+- Time limit per file from settings (default 300 s); on expiry kill the process tree and fail with `timeout`.
+
+## 12. Print to PDF — `src/main/host/print-to-pdf.ts`
+
+- One hidden `BrowserWindow`, created on first use: `sandbox: true`, `javascript: false`,
+  no preload, its own in-memory session (`partition: 'print'`).
+- `session.webRequest.onBeforeRequest` cancels everything except `file:` URLs inside the
+  source file's folder.
+- Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.
+- Calls are serialised. Markdown is rendered to a temporary HTML file in the staging folder
+  first, with a `<base href>` pointing at the source folder so relative images resolve.
+
+## 13. Max file size and compression — `src/converters/lib/size-target.ts`
+
+Numbers here are starting values; tune them against the fixtures.
+
+**Images (jpg, webp, avif).** Binary-search quality between 20 and 95 for the highest value
+whose encoded buffer is ≤ `maxBytes` (at most 7 encodes, in memory). If quality 20 is still
+too big, scale both dimensions by `sqrt(maxBytes / size) × 0.95` and search again; at most
+4 rounds.
+
+**PNG.** Try, in order, and stop at the first that fits: lossless at maximum effort;
+palette with 256, 128, 64 colours; then palette 64 with dimensions scaled as above.
+
+**GIF.** Lower the frame rate (to 15, then 10), then the width in steps of 20%.
+
+**Video.**
+
+```
+total_kbps = maxBytes × 8 / duration_s / 1000 × 0.97        // 3% container overhead
+audio_kbps = min(chosen audio bitrate, total_kbps × 0.2), snapped down to 128 / 96 / 64 / 48
+video_kbps = total_kbps − audio_kbps
+```
+
+Lower the output height (1080 → 720 → 480 → 360 → 240) until
+`video_kbps × 1000 / (width × height × fps) ≥ 0.04` (H.264; use 0.03 for H.265, VP9, AV1).
+Encode in two passes with `-b:v`, `-maxrate 1.5×`, `-bufsize 2×`. If the result is over the
+limit, run once more with the bitrate multiplied by `maxBytes / actual × 0.97`.
+
+**Audio.** `kbps = maxBytes × 8 / duration_s / 1000 × 0.98`, snapped down to the codec's
+ladder. Floors: 32 kbps (Opus 16 kbps).
+
+**PDF.** Run the Light, Balanced, Strong settings in order and stop at the first that fits.
+
+**When the limit cannot be met.** Keep the smallest result, mark the job `done`, and add
+warning `target-size-missed` with the size reached.
+
+**Compress.** Levels map to the settings in CONVERSIONS.md section 4. A percentage target
+becomes `maxBytes = inputBytes × percent`. If the result is not smaller than the input,
+return `skipped: 'already-optimal'`.
+
+**PDF image recompression — `pdf-compress/run.ts`.** Walk the document's indirect objects.
+For each image XObject whose filter is `DCTDecode`, or `FlateDecode` with 8 bits per
+component in `DeviceRGB` or `DeviceGray` and no predictor: decode with sharp, cap the long
+edge at `dpi × (longest page side in inches)`, re-encode as JPEG at the level's quality,
+and replace the stream only if it is smaller. Skip CMYK, indexed, masked-with-predictor,
+JBIG2, CCITT and JPX images. Save with object streams.
+
+## 14. IPC — `src/shared/ipc.ts`, `src/preload/index.ts`, `src/main/ipc.ts`
+
+Request/response (`ipcRenderer.invoke`):
+
+| Channel | Request | Response |
+|---|---|---|
+| `files:inspect` | `{ paths: string[] }` | `FileInfo[]` (folders expanded, at most 5,000 files) |
+| `files:pick` | `{ multiple: boolean; category?: Category }` | `FileInfo[]` |
+| `dialog:pickFolder` | — | `string \| null` |
+| `jobs:enqueue` | `{ specs: JobSpec[] }` | `{ ids: string[]; rejected: { index: number; code: ErrorCode; message: string }[] }` |
+| `jobs:cancel` | `{ ids: string[] \| 'all' }` | — |
+| `jobs:retry` | `{ ids: string[] }` | `{ ids: string[] }` |
+| `jobs:clearFinished` | — | — |
+| `jobs:list` | — | `Job[]` |
+| `engines:status` | — | `EngineStatus` |
+| `engines:libreoffice:install` | — | — (progress by event) |
+| `engines:libreoffice:cancelInstall` | — | — |
+| `engines:libreoffice:decline` | — | — |
+| `engines:libreoffice:remove` | — | — |
+| `engines:libreoffice:setPath` | `{ path: string \| null }` | `EngineStatus` |
+| `settings:get` | — | `Settings` |
+| `settings:set` | `Partial<Settings>` | `Settings` |
+| `integration:status` | — | `{ supported: boolean; enabled: boolean; detail: string }` |
+| `integration:set` | `{ enabled: boolean }` | same |
+| `shell:showInFolder` | `{ path: string }` | — |
+| `shell:openPath` | `{ path: string }` | — |
+
+Events (main → renderer): `jobs:event` (`JobEvent`), `engines:event`
+(`needed` | `install-progress` | `installed` | `install-failed`), `intake:files` (`FileInfo[]`),
+`settings:changed` (`Settings`).
+
+```ts
+export interface FileInfo {
+  path: string; name: string; bytes: number;
+  format: string | null;          // null = unsupported
+  category: Category | null;
+  note?: string;                  // 'content is PNG, extension says .jpg'
+}
+```
+
+- `src/shared/ipc.ts` declares one `IpcInvokeMap` and one `IpcEventMap`; preload and main
+  are both typed from them, so a channel cannot drift.
+- The preload exposes `window.api` with one function per channel, plus
+  `getPathForFile(file: File): string`, which wraps `webUtils.getPathForFile` (dropped
+  `File` objects no longer carry a `path`).
+- Main validates every request with a guard from `src/shared/validate.ts` before acting. `shell:*` accept only
+  paths that are job outputs or inputs known to main.
+
+## 15. Settings — `src/shared/settings.ts`, `src/main/settings-store.ts`
+
+```ts
+export interface Settings {
+  theme: 'system' | 'light' | 'dark';
+  output: { mode: 'beside-source' } | { mode: 'folder'; folder: string };
+  onConflict: 'rename' | 'overwrite' | 'skip';
+  concurrency: { light: 'auto' | number; heavy: 1 | 2 };
+  notifyOnFinish: boolean;
+  libreoffice: { customPath: string | null; timeoutSeconds: number };
+  integration: { contextMenu: boolean };
+  lastOptions: Record<string, Record<string, OptionValue>>;  // key: `${op}:${from}>${to}`
+}
+```
+
+Stored as `<userData>/settings.json`: checked field by field on load (invalid or missing
+fields fall back to defaults), written to a temporary file and renamed.
+
+## 16. Intake and shell integration
+
+### Intake — `src/main/intake.ts`
+
+- `app.requestSingleInstanceLock()`; if it fails, quit (the first instance receives the arguments).
+- Collect paths from `process.argv` (skip flags and the app path), from `second-instance`,
+  and from macOS `open-file` (register in `will-finish-launching`).
+- Buffer for 300 ms, then inspect and send `intake:files`. If the window is not ready,
+  hold the batch until the renderer signals it is. Focus the window.
+
+### Shell integration — `src/main/shell-integration/`
+
+```ts
+interface ShellIntegration {
+  status(): Promise<{ supported: boolean; enabled: boolean; detail: string }>;
+  install(): Promise<void>;
+  uninstall(): Promise<void>;
+}
+```
+
+Installed on first run when `settings.integration.contextMenu` is true, re-installed when
+the executable path changes, removed when the setting is turned off.
+
+| OS | Install writes | Remove |
+|---|---|---|
+| Windows | `HKCU\Software\Classes\*\shell\Duckvert`: default value "Convert with Duckvert", `Icon`, `MultiSelectModel=Player`, `AppliesTo` = `System.FileExtension:=.png OR …` for every supported extension; sub-key `command` = `"<exe>" "%1"`. Written with `reg.exe` and argument arrays | Delete the key; the NSIS uninstaller deletes it too |
+| macOS | `~/Library/Services/Convert with Duckvert.workflow` (an Automator Quick Action that receives files in Finder and runs `open -a Duckvert "$@"`), generated from a template in `resources/` | Delete the bundle |
+| Linux | `~/.local/share/kio/servicemenus/duckvert.desktop` (Dolphin, executable bit set); `~/.local/share/nautilus/scripts/Convert with Duckvert` (shell script reading `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS`); `~/.local/share/nemo/actions/duckvert.nemo_action`. Each only if that file manager's folder exists | Delete the files |
+
+"Open With" comes from `fileAssociations` in `electron-builder.yml` on all three platforms
+(as an alternate handler, never the default). For the AppImage, the executable path in the
+generated files is `process.env.APPIMAGE`.
+
+## 17. Renderer — `src/renderer/src/`
+
+```
+app.tsx                  layout: sidebar, screen, engine dialog host
+screens/                 convert.tsx, compress.tsx, pdf-tools.tsx, settings.tsx
+components/              drop-zone, file-row, target-select, option-form, job-row,
+                         size-input, engine-dialog, reorder-list, virtual-list, icons
+stores/                  files.ts, jobs.ts, settings.ts, engines.ts   (built on lib/store.ts)
+lib/                     api.ts (typed window.api), store.ts, messages.ts, routes.ts, format.ts
+styles/                  tokens.css (colours, spacing, type), base.css, one CSS file per component
+```
+
+- `stores/jobs.ts` loads `jobs:list` once, then applies `jobs:event`.
+- `lib/routes.ts` computes valid targets for a set of files from the descriptors.
+- `option-form` renders any `OptionField[]`; there is no per-converter UI code. `size-input`
+  takes a number with KB/MB/GB and offers 10, 25, 50, 100 MB.
+- A row is a file before Start and a job after; `job-row` shows progress, output size,
+  saved percentage, warnings and actions.
+- Lists longer than 200 rows are virtualised.
+- Theme follows `settings.theme` via a class on `<html>`; colours are CSS variables in `styles/tokens.css`.
+- Dialogs use `<dialog>`, dropdowns use `<select>`, menus and tooltips use the Popover API. No component library.
+- All user-facing strings live in `lib/messages.ts`.
+
+## 18. Errors and logging
+
+- Runners throw `ConvertError(code, message)`. Engine stderr goes through `ctx.log`.
+- `lib/spawn.ts` maps common engine failures to codes: "No space left on device" →
+  `disk-full`; `EACCES`/`EPERM` → `permission-denied`; "Invalid data found when processing
+  input" → `input-corrupt`.
+- Main logs to `<userData>/logs/main.log` with the local logger (5 MB, one rotation). File
+  paths are logged; file contents never are.
+- The renderer shows the message for the code and offers the log under "Details", with a copy button.
+
+## 19. Security checklist
+
+Verified by a unit test over the window options and by review:
+
+- [ ] `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, `webSecurity: true`
+- [ ] CSP meta tag: `default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'`
+- [ ] `setWindowOpenHandler` denies all; `will-navigate` is prevented
+- [ ] Preload exposes only `window.api`
+- [ ] Every IPC handler validates its payload with a guard function
+- [ ] No `shell: true`, no command strings, anywhere
+- [ ] ffmpeg always gets `-protocol_whitelist file,pipe` and absolute paths
+- [ ] Print window: scripts off, no preload, network blocked
+- [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on
+- [ ] Downloads only from URLs in `engines.lock.json`, verified by SHA-256
+
+## 20. Testing
+
+Summary only. The complete list of required tests, helpers, fixtures, budgets and test
+hooks is in [TESTING.md](TESTING.md).
+
+| Level | Tool | Covers |
+|---|---|---|
+| Unit | `node:test` | Registry uniqueness, option validation, naming and collisions, size-target arithmetic, ffmpeg argument builders, progress parser, data shape rules, CSV parser, ZIP reader and writer, XLSX reader and writer, format signatures, validators, `ar` reader, ICO writer, import-boundary rules |
+| Integration | `node:test`, real engines | One test per route: convert a fixture, assert the output's detected format and key properties (dimensions, duration ± 0.2 s, page count, parsed data equality). Max-size tests assert `bytes ≤ maxBytes`. LibreOffice tests skip with a visible notice when it is absent |
+| End to end | Playwright | Launch, add a file, convert, see "done", output exists; cancel a video job; engine-missing dialog (LibreOffice path forced to missing) |
+| Manual | Checklist in ROADMAP.md, M8 | Installers, right-click entry, LibreOffice download on a clean machine, each OS |
+
+Fixtures are generated by `scripts/make-fixtures.mjs` (ffmpeg test sources, sharp-generated
+images, small text files) and kept under 100 KB each. Office fixtures are small hand-made
+files committed to the repository.
+
+## 21. Packaging and CI
+
+`electron-builder.yml`:
+
+- `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, `asar: true`
+- `asarUnpack`: `node_modules/sharp/**`, `node_modules/@img/**`
+- `extraResources`: `resources/bin/${platform}-${arch}` → `bin`
+- `fileAssociations`: every readable extension, `role: Viewer`, `rank: Alternate`
+- Linux: `AppImage`, `rpm`, `deb`, category `Utility`
+- Windows: `nsis`, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
+- macOS: `dmg`, `arm64`, ad-hoc signature (`identity: "-"`), hardened runtime off
+- `electronFuses` set to the values in section 19
+
+CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (arm64):
+
+| Workflow | Trigger | Steps |
+|---|---|---|
+| `ci` | push, pull request | install, `engines:fetch`, lint, typecheck, unit, integration, build, e2e |
+| `release` | tag `v*` | all of `ci`, then `npm run dist`, upload installers as artifacts |
+
+## 22. Confirm by running
+
+These came from documentation and memory. Each must be tried on the real platform in the
+milestone named, and this file corrected if reality differs.
+
+| Claim | Milestone |
+|---|---|
+| electron-vite 6 can build the worker as a second entry of the main bundle, and `utilityProcess` can load sharp from `asarUnpack` | M0, M1 |
+| A pinned, dated ffmpeg build exists for darwin-arm64 with all required encoders | M0 |
+| electron-builder 26 flips fuses through `electronFuses`; otherwise add `@electron/fuses` as a build tool | M0 |
+| `node --test` runs the TypeScript tests directly, including ones that load sharp | M0, M1 |
+| The bundled ffmpeg decodes HEIC, including tiled images from phones; otherwise HEIC needs a decoder package | M1 |
+| The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
+| `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |
+| The LibreOffice dmg mounts without an interactive licence prompt, and the copied app runs when fetched by the app (no quarantine attribute) | M3 |
+| LibreOffice unpacked from the deb archive runs headless on a Fedora and an Ubuntu machine without extra system packages | M3 |
+| Filter names: `writer_pdf_import`, `HTML (StarWriter)`, the PDF/A filter-option string | M3, M4, M5 |
+| `@hyzyla/pdfium` exposes page text extraction; otherwise use pdf.js for `pdf-to-text` | M4 |
+| `@cantoo/pdf-lib` exposes raw stream access needed for image recompression | M6 |
+| `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
+| A generated `.workflow` bundle is picked up by Finder without opening Automator | M7 |
+| KDE Plasma 6 service-menu location and the executable-bit requirement | M7 |
