@@ -1,0 +1,23 @@
+// The app's stores, created once and kept current from main.
+import { api } from '../lib/api.ts';
+import { createFilesStore } from './files.ts';
+import { createJobsStore } from './jobs.ts';
+import { createSettingsStore } from './settings.ts';
+
+export const files = createFilesStore();
+export const jobs = createJobsStore();
+export const settings = createSettingsStore();
+
+let started = false;
+
+/** Load the current state from main and follow its events. Safe to call again after a reload. */
+export async function connect(): Promise<void> {
+  if (started) return;
+  started = true;
+  api.onJobsEvent((e) => jobs.apply(e));
+  api.onSettingsChanged((s) => settings.set(s));
+  const [list, s] = await Promise.all([api.jobsList(), api.settingsGet()]);
+  jobs.load(list);
+  files.adoptJobs(list);
+  settings.set(s);
+}

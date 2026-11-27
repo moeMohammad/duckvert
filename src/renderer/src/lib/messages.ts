@@ -1,0 +1,86 @@
+// Every user-facing string, in plain language. Raw engine output belongs in "Details".
+import type { ErrorCode, WarningCode } from '../../../shared/jobs.ts';
+
+export const ERROR_MESSAGES: Record<ErrorCode, string> = {
+  'unsupported-route': 'This conversion is not supported.',
+  'input-unreadable':
+    'The file could not be read. It may have been moved, deleted or locked by another program.',
+  'input-corrupt': 'The file seems to be damaged or is not what its name says.',
+  'encrypted-pdf': 'This PDF is protected by a password. Remove the password and try again.',
+  'shape-mismatch': 'This data does not fit the chosen format.',
+  'too-large': 'The file is too large to convert safely.',
+  'engine-missing': 'LibreOffice is required for this conversion.',
+  'engine-failed': 'The conversion did not work. See Details for what the converter reported.',
+  timeout: 'The conversion took too long and was stopped.',
+  'disk-full': 'There is not enough free disk space. Free some space and try again.',
+  'permission-denied': 'The app is not allowed to write there. Choose another output folder.',
+  cancelled: 'Cancelled.',
+  internal: 'Something went wrong inside the app. See Details.',
+};
+
+export const WARNING_MESSAGES: Record<WarningCode, string> = {
+  'target-size-missed': 'Could not reach the size limit; the smallest version was kept.',
+  'skipped-existing': 'A file with that name already exists, so nothing was written.',
+  'first-frame-only': 'Only the first frame of the animation was kept.',
+  'first-page-only': 'Only the first page was converted.',
+  'hdr-not-tone-mapped': 'HDR video was not tone-mapped; colours may look washed out.',
+  'subtitles-dropped': 'Some subtitles could not be kept in this format.',
+  'ico-size-skipped': 'Icon sizes larger than the image were left out.',
+  'extra-columns': 'Some rows had more cells than the header; extra columns were added.',
+  'used-nested-array': 'The table was taken from the single list inside the data.',
+  'large-integer-as-text': 'Very large numbers were kept as text so no digits are lost.',
+  'encoding-not-utf8': 'The file does not look like UTF-8 text; some characters may be wrong.',
+  'xml-names-sanitised': 'Some field names were changed to be valid XML.',
+  'cell-errors': 'Cells with spreadsheet errors were left empty.',
+  'formulas-not-calculated': 'Some formulas had no saved result and were left empty.',
+  'skipped-non-worksheet': 'Chart and macro sheets were skipped.',
+  'text-truncated': 'Some very long text was shortened to fit.',
+  'no-text-layer': 'This PDF has no text layer (it may be scanned), so the text file is empty.',
+  'audio-dropped': 'The audio was left out.',
+};
+
+export const UI = {
+  appName: 'Duckvert',
+  screens: { convert: 'Convert', compress: 'Compress', pdf: 'PDF tools', settings: 'Settings' },
+  dropHint: 'Drop files or folders here',
+  addFiles: 'Add files…',
+  start: 'Start',
+  cancelAll: 'Cancel all',
+  clearFinished: 'Clear finished',
+  clearList: 'Clear list',
+  convertAllTo: 'Convert all to',
+  chooseTarget: 'Choose format',
+  options: 'Options',
+  remove: 'Remove',
+  cancel: 'Cancel',
+  retry: 'Retry',
+  details: 'Details',
+  showInFolder: 'Show in folder',
+  open: 'Open',
+  copy: 'Copy',
+  copied: 'Copied',
+  done: 'Done',
+  close: 'Close',
+  outputBeside: 'Next to the originals',
+  outputFolder: 'Save to…',
+  outputLabel: 'Output',
+  unsupportedTitle: 'Not supported',
+  alreadyOptimal: 'Already optimised — no smaller file was written.',
+  status: {
+    pending: 'Ready',
+    queued: 'Waiting',
+    'waiting-engine': 'Waiting for LibreOffice',
+    running: 'Converting',
+    done: 'Done',
+    failed: 'Failed',
+    cancelled: 'Cancelled',
+  },
+  truncated: (n: number) => `Only the first ${n.toLocaleString()} files were added.`,
+  announceDone: (done: number, failed: number) =>
+    failed > 0 ? `${done} finished, ${failed} failed.` : `${done} finished.`,
+} as const;
+
+export function errorMessage(code: string | undefined): string {
+  if (code && Object.hasOwn(ERROR_MESSAGES, code)) return ERROR_MESSAGES[code as ErrorCode];
+  return ERROR_MESSAGES.internal;
+}

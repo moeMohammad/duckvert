@@ -1,28 +1,44 @@
 import { useEffect, useState } from 'react';
-import { api } from './lib/api.ts';
+import { Icon, type IconName } from './components/icons.tsx';
+import { announcements } from './lib/announce.ts';
+import { UI } from './lib/messages.ts';
+import { useStore } from './lib/use-store.ts';
+import { ConvertScreen } from './screens/convert.tsx';
+import { NotYet } from './screens/placeholder.tsx';
+import { SettingsScreen } from './screens/settings.tsx';
+import { connect, settings } from './stores/index.ts';
 
 type Screen = 'convert' | 'compress' | 'pdf' | 'settings';
 
-const SCREENS: { id: Screen; label: string }[] = [
-  { id: 'convert', label: 'Convert' },
-  { id: 'compress', label: 'Compress' },
-  { id: 'pdf', label: 'PDF tools' },
-  { id: 'settings', label: 'Settings' },
+const SCREENS: { id: Screen; icon: IconName }[] = [
+  { id: 'convert', icon: 'convert' },
+  { id: 'compress', icon: 'compress' },
+  { id: 'pdf', icon: 'pdf' },
+  { id: 'settings', icon: 'settings' },
 ];
+
+const selectTheme = (s: ReturnType<typeof settings.get>) => s.theme;
+const selectAnnouncement = (a: { text: string; n: number }) => a;
 
 export function App() {
   const [screen, setScreen] = useState<Screen>('convert');
-  const [jobCount, setJobCount] = useState<number | null>(null);
+  const theme = useStore(settings, selectTheme);
+  const announcement = useStore(announcements, selectAnnouncement);
 
   useEffect(() => {
-    api.jobsList().then((jobs) => setJobCount(jobs.length));
+    void connect();
   }, []);
 
-  const current = SCREENS.find((s) => s.id === screen) ?? SCREENS[0];
+  useEffect(() => {
+    const root = document.documentElement;
+    root.classList.toggle('theme-dark', theme === 'dark');
+    root.classList.toggle('theme-light', theme === 'light');
+  }, [theme]);
+
   return (
     <div className="app">
       <nav className="sidebar" aria-label="Main">
-        <div className="brand">Duckvert</div>
+        <div className="brand">{UI.appName}</div>
         <ul>
           {SCREENS.map((s) => (
             <li key={s.id}>
@@ -31,16 +47,22 @@ export function App() {
                 aria-current={s.id === screen ? 'page' : undefined}
                 onClick={() => setScreen(s.id)}
               >
-                {s.label}
+                <Icon name={s.icon} /> {UI.screens[s.id]}
               </button>
             </li>
           ))}
         </ul>
       </nav>
       <main className="screen">
-        <h1>{current?.label}</h1>
-        <p>{jobCount === null ? 'Connecting…' : `${jobCount} jobs`}</p>
+        <h1>{UI.screens[screen]}</h1>
+        {screen === 'convert' && <ConvertScreen />}
+        {screen === 'compress' && <NotYet what="Compress" />}
+        {screen === 'pdf' && <NotYet what="PDF tools" />}
+        {screen === 'settings' && <SettingsScreen />}
       </main>
+      <div className="visually-hidden" aria-live="polite" role="status">
+        <span key={announcement.n}>{announcement.text}</span>
+      </div>
     </div>
   );
 }
