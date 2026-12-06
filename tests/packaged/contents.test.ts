@@ -4,7 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { accessSync, constants, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { readableMimeTypes } from '../../src/main/shell-integration/catalogue.ts';
+import {
+  readableExtensions,
+  readableMimeTypes,
+} from '../../src/main/shell-integration/catalogue.ts';
 import { listAsar, readAsarFile } from '../helpers/asar.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { findPackagedApp, NOT_BUILT } from './packaged-app.ts';
@@ -60,14 +63,43 @@ test('K-04 only this platform ffmpeg is bundled, and it is executable', {
   assert.ok(!all.includes('.lock-stamp'));
 });
 
-test('K-06 file associations reach the Linux package metadata for every readable type', {
+test('K-06 file associations reach the package metadata for every readable type', {
   skip:
-    process.platform !== 'linux'
-      ? 'Linux checks the .deb; macOS and Windows have their own metadata'
-      : INSTALLERS.some((f) => f.endsWith('.AppImage'))
+    process.platform === 'linux'
+      ? INSTALLERS.some((f) => f.endsWith('.AppImage'))
         ? false
-        : NO_INSTALLERS,
+        : NO_INSTALLERS
+      : process.platform === 'darwin'
+        ? app
+          ? false
+          : NOT_BUILT
+        : 'Windows has no fileAssociations (must not take over defaults)',
 }, () => {
+  if (process.platform === 'darwin') {
+    if (!app) return;
+    const plist = join(app.dir, 'Contents', 'Info.plist');
+    const r = spawnSync('plutil', ['-convert', 'json', '-o', '-', plist], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    const parsed = JSON.parse(r.stdout) as {
+      CFBundleDocumentTypes?: {
+        CFBundleTypeExtensions?: string[];
+        CFBundleTypeRole?: string;
+        LSHandlerRank?: string;
+      }[];
+    };
+    const types = parsed.CFBundleDocumentTypes ?? [];
+    assert.ok(types.length >= 40, `${types.length} document types`);
+    const exts = new Set<string>();
+    for (const dt of types) {
+      assert.equal(dt.CFBundleTypeRole, 'Viewer');
+      assert.equal(dt.LSHandlerRank, 'Alternate');
+      for (const e of dt.CFBundleTypeExtensions ?? []) exts.add(e.toLowerCase());
+    }
+    const expected = readableExtensions();
+    for (const e of expected) assert.ok(exts.has(e), `missing extension ${e}`);
+    assert.equal(exts.size, expected.length);
+    return;
+  }
   const appImage = INSTALLERS.find((f) => f.endsWith('.AppImage')) ?? '';
   const r = spawnSync(join(DIST, appImage), ['--appimage-extract', '*.desktop'], {
     cwd: join(DIST),

@@ -1,6 +1,5 @@
 appId: app.duckvert.desktop
 productName: Duckvert
-executableName: duckvert
 asar: true
 # The AppImage came out at 231 MB with the default; maximum (xz) keeps installers under the
 # 200 MB budget (K-07). Builds take longer.
@@ -40,6 +39,7 @@ electronFuses:
   loadBrowserProcessSpecificV8Snapshot: false
   grantFileProtocolExtraPrivileges: true
 linux:
+  executableName: duckvert
   # sharp's WebAssembly build (used on Linux, see src/worker/native-hook.ts). npm lists it as
   # extraneous, so electron-builder's dependency walk leaves it out; ship it beside the app.
   extraResources:

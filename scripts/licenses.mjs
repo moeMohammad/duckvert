@@ -49,7 +49,12 @@ export function shippedPackages(root = ROOT, extra = []) {
 export function engineEntries(root = ROOT, platformKey = `${process.platform}-${process.arch}`) {
   const lock = JSON.parse(readFileSync(join(root, 'engines.lock.json'), 'utf8'));
   const ff = lock.ffmpeg?.platforms?.[platformKey];
-  const ffLicence = join(root, 'resources', 'bin', platformKey, 'LICENSE.txt');
+  // BtbN (Linux/Windows) bundles LICENSE.txt; Martin Riedl (macOS) ships only the binaries,
+  // under the same GPL-3.0-or-later licence as the repository's LICENSE file.
+  const ffLicence = [
+    join(root, 'resources', 'bin', platformKey, 'LICENSE.txt'),
+    join(root, 'LICENSE'),
+  ].find((p) => existsSync(p));
   const electronDir = packageDir('electron', root);
   const electronVersion = electronDir
     ? JSON.parse(readFileSync(join(electronDir, 'package.json'), 'utf8')).version
@@ -65,7 +70,7 @@ export function engineEntries(root = ROOT, platformKey = `${process.platform}-${
         'above, built with the scripts published beside the binary. Duckvert runs ffmpeg and',
         'ffprobe as separate programs.',
         '',
-        existsSync(ffLicence) ? readFileSync(ffLicence, 'utf8').trim() : '(licence file not found)',
+        ffLicence ? readFileSync(ffLicence, 'utf8').trim() : '(licence file not found)',
       ].join('\n'),
     },
     {

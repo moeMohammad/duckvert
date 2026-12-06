@@ -13,11 +13,15 @@ import {
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readableMimeTypes } from '../../src/main/shell-integration/catalogue.ts';
+import { documentWflow, workflowPath } from '../../src/main/shell-integration/macos.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 const SCRIPT = join(REPO_ROOT, 'scripts', 'install-local.mjs');
-const built = existsSync(join(REPO_ROOT, 'dist', 'linux-unpacked', 'duckvert'));
+const builtLinux = existsSync(join(REPO_ROOT, 'dist', 'linux-unpacked', 'duckvert'));
+const builtMac = ['mac-arm64', 'mac', 'mac-universal'].some((d) =>
+  existsSync(join(REPO_ROOT, 'dist', d, 'Duckvert.app')),
+);
 
 function run(home: string, ...args: string[]) {
   const r = spawnSync(process.execPath, [SCRIPT, '--no-package', ...args], {
@@ -30,13 +34,48 @@ function run(home: string, ...args: string[]) {
 
 test('K-11 app:install adds the app to the menu for this user, and app:uninstall removes it', {
   skip:
-    process.platform !== 'linux'
-      ? 'Linux only (macOS copies Duckvert.app to ~/Applications; not run here)'
-      : built
+    process.platform === 'linux'
+      ? builtLinux
         ? false
-        : 'no dist/linux-unpacked; run npm run app:install or electron-builder --dir',
+        : 'no dist/linux-unpacked; run npm run app:install or electron-builder --dir'
+      : process.platform === 'darwin'
+        ? builtMac
+          ? false
+          : 'no dist/mac-arm64/Duckvert.app; run npm run app:install or electron-builder --dir'
+        : 'Windows installs through NSIS (see K-09)',
 }, async (t) => {
   const home = await tempDir(t);
+  if (process.platform === 'darwin') {
+    const appDir = join(home, 'Applications', 'Duckvert.app');
+    const exe = join(appDir, 'Contents', 'MacOS', 'Duckvert');
+    run(home);
+    assert.ok(existsSync(exe), 'Duckvert.app executable missing');
+
+    // Installing again replaces the copy cleanly without leaving staging folders.
+    run(home);
+    assert.ok(existsSync(exe));
+    assert.ok(!existsSync(`${appDir}.new`) && !existsSync(`${appDir}.old`));
+
+    // A Quick Action pointing at this copy is removed on uninstall.
+    const action = workflowPath(home);
+    mkdirSync(join(action, 'Contents'), { recursive: true });
+    writeFileSync(join(action, 'Contents', 'document.wflow'), documentWflow(appDir));
+    run(home, '--uninstall');
+    assert.ok(!existsSync(appDir));
+    assert.ok(!existsSync(action));
+
+    // A Quick Action pointing at another copy (e.g. /Applications/Duckvert.app) stays.
+    run(home);
+    mkdirSync(join(action, 'Contents'), { recursive: true });
+    writeFileSync(
+      join(action, 'Contents', 'document.wflow'),
+      documentWflow('/Applications/Duckvert.app'),
+    );
+    run(home, '--uninstall');
+    assert.ok(!existsSync(appDir));
+    assert.ok(existsSync(action));
+    return;
+  }
   const bin = join(home, '.local', 'bin');
   mkdirSync(bin, { recursive: true });
   // Something of the user's already in ~/.local/bin under another name stays untouched.
