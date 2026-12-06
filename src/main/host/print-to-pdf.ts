@@ -2,7 +2,7 @@
 // preload, its own in-memory session, and every request blocked except local files inside the
 // source's own folder. Calls are serialised: one page loads at a time.
 import { realpathSync } from 'node:fs';
-import { isAbsolute, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { PageSetup } from '../../converters/types.ts';
 
@@ -27,10 +27,18 @@ export interface RequestInfo {
 }
 
 function realOrResolved(p: string, real: (p: string) => string): string {
-  try {
-    return real(p);
-  } catch {
-    return resolve(p);
+  const abs = resolve(p);
+  const missing: string[] = [];
+  let cur = abs;
+  for (;;) {
+    try {
+      return missing.length === 0 ? real(cur) : join(real(cur), ...missing.reverse());
+    } catch {
+      const parent = dirname(cur);
+      if (parent === cur) return abs;
+      missing.push(cur.slice(parent.length).replace(/^[\\/]+/, ''));
+      cur = parent;
+    }
   }
 }
 

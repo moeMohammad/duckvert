@@ -62,6 +62,7 @@ test('U-PRT-02 request filter: only file: URLs inside the allowed folders, after
   if (process.platform !== 'win32') {
     symlinkSync(outside, join(src, 'link'));
     assert.equal(ok(url(join(src, 'link', 'secret.txt'))), false, 'symlink escape');
+    assert.equal(ok(url(join(src, 'link', 'missing.txt'))), false, 'missing file via symlink');
   }
   assert.equal(
     isAllowedPrintRequest({ url: url(join(outside, 'secret.txt')), resourceType: 'image' }, [
