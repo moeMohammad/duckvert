@@ -135,6 +135,23 @@ test('S-16 LibreOffice with the app profile makes no network request for a docum
   }
   const server = await httpFixtureServer();
   t.after(() => server.close());
+  // Clear ambient proxy env vars so the control run connects directly to the local fixture server.
+  const proxyKeys = [
+    'HTTP_PROXY',
+    'HTTPS_PROXY',
+    'http_proxy',
+    'https_proxy',
+    'ALL_PROXY',
+    'all_proxy',
+  ];
+  const savedProxy = proxyKeys.map((k) => [k, process.env[k]] as const);
+  for (const k of proxyKeys) delete process.env[k];
+  t.after(() => {
+    for (const [k, v] of savedProxy) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+  });
   server.file('/style.css', Buffer.from('p { color: red }'));
   const dir = await tempDir(t);
   const html = join(dir, 'remote.html');

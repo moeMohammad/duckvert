@@ -318,14 +318,25 @@ test("I-OFF-14 the user's own LibreOffice profile is not touched", {
 });
 
 test('I-OFF-15 works with LibreOffice installed in a path containing spaces', {
-  skip: skip || (process.platform !== 'linux' ? 'Linux check (symlinked install)' : false),
+  skip: skip || (process.platform === 'win32' ? 'POSIX check (symlinked install)' : false),
 }, async (t) => {
   if (!soffice) return;
-  const root = dirname(dirname(soffice));
   const base = await tempDir(t, 'duckvert lo spaced ');
-  const link = join(base, 'Libre Office');
-  symlinkSync(root, link);
-  const spaced = join(link, basename(dirname(soffice)), basename(soffice));
+  let spaced: string;
+  if (process.platform === 'darwin') {
+    // Symlink the .app bundle inside a folder whose name contains spaces.
+    const appBundle = dirname(dirname(dirname(soffice)));
+    const holder = join(base, 'Libre Office');
+    mkdirSync(holder, { recursive: true });
+    const link = join(holder, basename(appBundle));
+    symlinkSync(appBundle, link);
+    spaced = join(link, 'Contents', 'MacOS', basename(soffice));
+  } else {
+    const root = dirname(dirname(soffice));
+    const link = join(base, 'Libre Office');
+    symlinkSync(root, link);
+    spaced = join(link, basename(dirname(soffice)), basename(soffice));
+  }
   const dir = await tempDir(t);
   const src = join(dir, 's.odt');
   copyFileSync(fixture('office/text.odt'), src);

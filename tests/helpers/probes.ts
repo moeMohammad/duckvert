@@ -106,9 +106,36 @@ export function probeMedia(file: string): MediaProbe {
     chapters?: unknown[];
   };
   const fmt = json.format;
+  let duration = Number(fmt.duration ?? 0);
+  // Raw ADTS (.aac) has no duration header; ffprobe estimates duration from the initial bitrate,
+  // which can drift by >0.2 s on VBR streams. Sum packet durations for the real length.
+  if (String(fmt.format_name ?? '') === 'aac') {
+    const pk = spawnSync(
+      FFMPEG.ffprobe,
+      [
+        '-v',
+        'error',
+        '-select_streams',
+        'a:0',
+        '-show_entries',
+        'packet=duration_time',
+        '-of',
+        'csv=p=0',
+        file,
+      ],
+      { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    if (pk.status === 0) {
+      const sum = pk.stdout
+        .trim()
+        .split(/\r?\n/)
+        .reduce((a, b) => a + Number(b || 0), 0);
+      if (sum > 0) duration = sum;
+    }
+  }
   return {
     container: String(fmt.format_name ?? ''),
-    duration: Number(fmt.duration ?? 0),
+    duration,
     size: Number(fmt.size ?? 0),
     bitRate: Number(fmt.bit_rate ?? 0),
     tags: (fmt.tags as Record<string, string>) ?? {},
