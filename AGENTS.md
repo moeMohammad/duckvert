@@ -9,12 +9,13 @@ compresses files locally: images, video, audio, Office documents, PDFs, and text
 
 **Status: in development.** M0 (scaffold), M1 (core pipeline with images), M2 (video,
 audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
-file size) and M7 (right-click integration) are done on Linux. M8 (polish and release) is built
-and tested on Linux; its release checklist waits for Windows and macOS. There is no CI: the
-user's GitHub plan has no build minutes, so the workflows only run when started by hand and
-nothing has run on Windows or macOS. See "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not
-be done or verified. When a milestone is finished, update the "Current milestone" line there
-and this paragraph.
+file size) and M7 (right-click integration) are done on Linux and macOS (arm64). M8 (polish and
+release) is built and all automated tests pass on Linux and macOS (arm64); its release checklist
+still waits for Windows and a manual pass. There is no CI: the user's GitHub plan has no build
+minutes, so the workflows only run when started by hand and nothing has run on Windows. See
+"Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not be done or
+verified. When a milestone is finished, update the "Current milestone" line there and this
+paragraph.
 
 ## Read before changing anything
 

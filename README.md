@@ -2,8 +2,9 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** feature-complete for version 1 and tested on Linux (Fedora). Windows and macOS
-builds have not been run yet. See [unfinished.md](unfinished.md) for what is not verified.
+**Status:** feature-complete for version 1 and tested on Linux (Fedora) and macOS (Apple
+Silicon). Windows builds have not been run yet. See [unfinished.md](unfinished.md) for what is
+not verified.
 
 ## What it does
 
@@ -63,7 +64,7 @@ building and installing work offline.
 | Notes | Some desktops need a log out and back in before a new menu entry appears | SmartScreen does not prompt for an installer you built yourself | A copy built on the same Mac has no quarantine flag, so Gatekeeper does not block it |
 
 Commands run in a normal terminal: PowerShell or Command Prompt on Windows, Terminal on macOS.
-On Windows and macOS this command has not been run yet (see `unfinished.md`).
+On Windows this command has not been run yet (see `unfinished.md`).
 
 ## Installing unsigned builds
 

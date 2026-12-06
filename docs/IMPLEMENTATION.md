@@ -1107,12 +1107,13 @@ files committed to the repository.
   `scripts/make-icon.mjs`; electron-builder derives each platform's icon from it.
 - Third-party licences: `scripts/licenses.mjs` (run by `npm run build`) walks the production
   dependency tree from `package.json` (plus sharp's WebAssembly build on Linux) and writes
-  every package's licence text, ffmpeg's GPL text with its pinned source, and notes for
-  Electron/Chromium and LibreOffice to `out/licenses.txt`. Settings → About shows it
+  every package's licence text, ffmpeg's GPL text with its pinned source (falling back to the
+  repository `LICENSE` when the platform ffmpeg archive omits a `LICENSE.txt`, as on macOS), and
+  notes for Electron/Chromium and LibreOffice to `out/licenses.txt`. Settings → About shows it
   (`app:about`).
-- Linux: `AppImage`, `rpm`, `deb`, category `Utility`
+- Linux: `executableName: duckvert`, `AppImage`, `rpm`, `deb`, category `Utility`
 - Windows: `nsis`, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
-- macOS: `dmg`, `arm64`, ad-hoc signature (`identity: "-"`), hardened runtime off
+- macOS: `dmg`, `arm64`, `Duckvert.app` (`Contents/MacOS/Duckvert`), ad-hoc signature (`identity: "-"`), hardened runtime off (176 MB `.dmg`)
 - `electronFuses` set to the values in section 19
 
 CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (arm64):
@@ -1163,20 +1164,28 @@ Confirmed (removed from the table below):
   therefore leaves out `-map` for HEIC and drops audio, subtitle and data streams instead.
   No decoder package is needed. The photo is a local fixture (TESTING.md section 15).
 
+- M8, macOS arm64 (Apple Silicon):
+  - Native `sharp` works inside `utilityProcess` in both development and packaged (`asarUnpack`)
+    builds (`X-ALL-01`, `K-02` pass).
+  - The darwin-arm64 ffmpeg 9.1 build (Martin Riedl) passes `codesign --verify`, runs on arm64,
+    and lists all required encoders (`X-ALL-02`, `X-MAC-02`). Note: FFmpeg 9.1 stalls when
+    `-shortest` is combined with a sparse subtitle input (avoided in `scripts/make-fixtures.mjs`).
+  - The official LibreOffice 26.8.3.1 macOS arm64 DMG (300,731,117 bytes) downloads, verifies,
+    mounts via `hdiutil` without an interactive licence prompt, copies cleanly via `ditto`,
+    detaches, and runs headless with no quarantine attribute (`tests/slow/libreoffice.slow.test.ts`,
+    `E-ENG-01..07`, `I-OFF-*`, `S-16`).
+  - The generated `.workflow` Quick Action passes `plutil -lint` (`X-MAC-04`) and runs in macOS
+    `automator`, delivering multiple paths (including spaces and `$`) via `"$@"`.
+  - `npm run dist` produces a 176 MB `.dmg` (under the 200 MB budget, `K-07`), and `K-01..07`,
+    `K-10`, `K-11`, `S-09`, `X-MAC-01..05` all pass.
+
 | Claim | Milestone |
 |---|---|
-| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows and macOS (on Linux the WebAssembly build is used; X-ALL-01 passes there) | CI |
-| sharp's native build works in the worker on Windows and macOS (it crashes on Linux) | M1, CI |
-| The darwin-arm64 ffmpeg build (Martin Riedl 9.1) runs on Apple Silicon and is signed well enough to execute from the app bundle. Its codec list names all required encoders; it has not been run | M0 (CI) |
-| `node --test` runs tests that load sharp | M1 |
+| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows (confirmed on macOS; Linux uses WebAssembly) | CI |
+| sharp's native build works in the worker on Windows (confirmed on macOS; crashes on Linux) | M1, CI |
 | The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
 | `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |
-| The LibreOffice dmg mounts without an interactive licence prompt, and the copied app runs when fetched by the app (no quarantine attribute) | M3 |
-
-| Filter name `HTML (StarWriter)` | M5 |
 | LibreOffice unpacked from the deb archive runs headless on Ubuntu without extra packages (Fedora 45: confirmed) | CI |
-
-| `@cantoo/pdf-lib` exposes raw stream access needed for image recompression | M6 |
 | `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
-| A generated `.workflow` bundle is picked up by Finder without opening Automator | M7 |
+| A generated `.workflow` bundle is picked up by Finder without opening Automator (confirmed with `plutil -lint` and `automator`; Finder UI click not yet tried by hand) | M7 |
 | KDE Plasma 6 service-menu location and the executable-bit requirement | M7 |

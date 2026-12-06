@@ -969,12 +969,12 @@ app's log instead.
 | K-03 | The app archive contains no test files, fixtures, source maps, or `engines.lock.json` entries for other platforms' binaries |
 | K-04 | Only the current platform's ffmpeg binaries are bundled, and they are executable |
 | K-05 | Fuses have the documented values (read back from the binary) |
-| K-06 | File associations are present in the package metadata for every readable extension, as an alternate handler |
+| K-06 | File associations are present in the package metadata for every readable extension, as an alternate handler (Linux `.desktop` MIME types and macOS `Info.plist` `CFBundleDocumentTypes`) |
 | K-07 | Installer size is under 200 MB |
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine |
-| K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and the `~/.local/bin` link exist; a second install replaces the copy; `--uninstall` removes all of it, including a right-click entry that points at this copy, and leaves other files in `~/.local/bin` and another copy's right-click entry alone (Linux only; the Windows and macOS branches have no test yet, see `unfinished.md`) |
+| K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: on Linux, the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and `~/.local/bin` link exist; on macOS, `Duckvert.app` lands in `~/Applications`; on both, a second install replaces the copy cleanly and `--uninstall` removes it plus any right-click entry pointing at this copy while leaving other files and another copy's right-click entry alone (Windows installs through NSIS, tested by K-09) |
 
 ## 14. Manual checks
 
@@ -1025,8 +1025,7 @@ a private copy in `.cache/lo` (made by running the real-download slow test with
 file. The office fixtures are committed under `tests/fixtures/office/` and were made by
 `scripts/make-office-fixtures.mjs` from hand-written flat ODF files; the legacy `.ppt` is over
 400 KB however small, so `npm run fixtures` makes it from `slides.odp` when LibreOffice is
-available. The engine-dialog tests (E-ENG) serve a fake Linux package (`tests/helpers/fake-libreoffice.ts`)
-from the local server and skip on Windows and macOS.
+available. The engine-dialog tests (E-ENG) serve a fake package (`tests/helpers/fake-libreoffice.ts`: `.tar.gz` on Linux, `.dmg` on macOS) from the local server and skip on Windows.
 
 **Where platform tests live.** `tests/integration/platform.test.ts` holds X-LNX-01, X-WIN-02,
 X-MAC-02 and R-08 (ffmpeg); each X- test skips on the other operating systems.

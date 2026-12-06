@@ -3,46 +3,45 @@
 What could not be done or verified, and why. Each entry says what is missing and what is
 needed to finish it. Remove an entry when it is resolved.
 
-## Windows and macOS (no CI)
+## Windows (no CI)
 
 There is no CI: the user's GitHub plan has no build minutes, so the workflows in
 `.github/workflows` run only when started by hand and have never run. The app is built and
-installed on the development machine instead (`npm run app:install`). Everything below was
-verified on Fedora Linux x64 only, and needs a Windows PC and an Apple Silicon Mac (or a manual
-workflow run) to finish.
+installed on the development machines instead (`npm run app:install`). Everything below has been
+verified on Fedora Linux x64 and macOS arm64 (Apple Silicon), and still needs a Windows PC (or a
+manual workflow run) to finish.
 
 - **M0 "done when": CI passes lint, typecheck, one unit test and one e2e launch test on all
-  three OSes; `ffmpeg -version` runs from the fetched binary in CI.** Not run. On Linux all of
-  these pass locally (`npm run lint`, `typecheck`, `test`, `test:e2e`, `test:integration`
-  X-ALL-02, `test:packaged` K-01 and K-05).
-- **darwin-arm64 ffmpeg** (Martin Riedl 9.1 build) is pinned by hash, and its published codec
-  list contains every required encoder, but it has never been executed. X-ALL-02 and
-  X-MAC-02 will check it in CI.
+  three OSes; `ffmpeg -version` runs from the fetched binary in CI.** Not run on Windows. On
+  Linux and macOS arm64 all of these pass locally (`npm run lint`, `typecheck`, `test`,
+  `test:e2e`, `test:integration` X-ALL-02 / X-MAC-02, `test:packaged` K-01 and K-05).
 - **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
-- TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". Every
-  test run so far ran on Linux only. Platform-specific code that has never run: `taskkill`
-  tree-kill, `attrib +h` on staging folders (X-WIN-03), Windows path rules in commit, native
-  sharp in the worker on Windows and macOS.
-- M1 tests that need Windows or macOS and were not run: X-WIN-01, X-WIN-03, X-WIN-07, X-MAC-03.
-- M2 tests that need Windows or macOS and were not run: X-WIN-02 (taskkill), X-MAC-02 (the
-  macOS ffmpeg build is signed and runs on arm64).
-- M3 on Windows and macOS: the LibreOffice download, `msiexec /a` and `hdiutil`/`ditto`
-  installs, `soffice.com` (X-WIN-05) and the engine dialog end to end (E-ENG uses a fake Linux
-  package) have never run. ROADMAP M3 asks for "a clean VM of each OS"; only Fedora 45 was
-  used, with the real 26.8.3.1 download (53 s, then a real conversion). Ubuntu is unverified.
-- M4–M8 tests written for Windows and macOS and never run: X-WIN-06 (locked file), X-MAC-05
-  (closing the window), K-09 (NSIS silent install and uninstall; the `installer.nsh` macro is
-  untested), and the macOS and Windows sides of K-02, K-04, K-07 and E-UI-02.
-- **`npm run app:install` on Windows and macOS has never run.** The Windows branch (NSIS
-  installer run with `/S`, uninstaller with `/S`) and the macOS branch (copy to
-  `~/Applications`, Quick Action removal) are written from electron-builder's defaults and
-  K-09; only the Linux branch is tested (K-11). Check that Duckvert appears in the Start menu
-  and in Launchpad after the first run.
-- **Installers for Windows and macOS have never been built.** `npm run dist` was run on Linux
-  only (AppImage 167 MB, deb 169 MB, rpm 144 MB after `compression: maximum`). The NSIS and dmg
-  sizes against the 200 MB budget (K-07) are unknown.
-- **E-UI-02 screenshots** were recorded on this machine (Fedora, KDE fonts). The test is
-  skipped in CI because other machines render text differently; re-record with
+- TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". All
+  automated suites now pass on Linux and macOS arm64; Windows has not been run. Platform-specific
+  code that has never run: `taskkill` tree-kill, `attrib +h` on staging folders (X-WIN-03),
+  Windows path rules in commit, native sharp in the worker on Windows.
+- M1 tests that need Windows and were not run: X-WIN-01, X-WIN-03, X-WIN-07. (On macOS, X-MAC-03
+  and native sharp in the worker pass.)
+- M2 tests that need Windows and were not run: X-WIN-02 (taskkill). (On macOS, X-MAC-02 passes.)
+- M3 on Windows: the LibreOffice download, `msiexec /a` install, `soffice.com` (X-WIN-05) and the
+  engine dialog end to end (E-ENG uses fake Linux `.tar.gz` and macOS `.dmg` packages) have never
+  run. ROADMAP M3 asks for "a clean VM of each OS"; Fedora 45 (53 s) and macOS arm64 (real
+  26.8.3.1 DMG download, `hdiutil`/`ditto` extract, self-test and conversion) are verified.
+  Ubuntu is unverified.
+- M4–M8 tests written for Windows and never run: X-WIN-06 (locked file), K-09 (NSIS silent install
+  and uninstall; the `installer.nsh` macro is untested), and the Windows side of K-02, K-04, K-07
+  and E-UI-02. (On macOS arm64, X-MAC-01..05, E-ENG-01..07, E-SET-05, E-UI-02, K-01..07, K-10,
+  K-11, S-09, S-16 and X-ALL-01 all pass.)
+- **`npm run app:install` on Windows has never run.** The Windows branch (NSIS installer run with
+  `/S`, uninstaller with `/S`) is written from electron-builder's defaults and K-09; Linux and
+  macOS branches are both tested (K-11) and verified on real machines. Check that Duckvert appears
+  in the Start menu after the first Windows run.
+- **Installer for Windows has never been built.** `npm run dist` has been run on Linux (AppImage
+  167 MB, deb 169 MB, rpm 144 MB after `compression: maximum`) and macOS arm64 (`dmg` 176 MB,
+  passing K-07). The NSIS size against the 200 MB budget (K-07) is unknown.
+- **E-UI-02 screenshots** are recorded on Linux (Fedora, KDE fonts) and macOS arm64
+  (`*-linux.png`, `*-darwin.png`). The test is skipped in CI because other machines render text
+  differently; re-record with
   `npx playwright test tests/e2e/a11y.spec.ts -g E-UI-02 --update-snapshots` after UI changes.
 
 ## M8: manual test pass (needs a person on each OS; deferred by the user)
@@ -53,19 +52,22 @@ ROADMAP M8 lists checks that need hands on a real machine. None were done; on Li
 them have automated stand-ins, named after each item.
 
 - Install on a clean machine, launch, convert one file of each category. (Linux: K-08 installs
-  the rpm and deb in clean containers; K-02 converts one file per engine in the packaged app.)
-- LibreOffice download flow from a machine without it. (Linux: the real download ran once at
-  M3 in the slow suite; E-ENG-* use a fake package.)
+  the rpm and deb in clean containers; Linux and macOS: K-02 converts one file per engine in the
+  packaged app.)
+- LibreOffice download flow from a machine without it. (Linux and macOS: the real download ran in
+  the slow suite; E-ENG-* run on Linux and macOS using fake packages.)
 - Right-click entry with the app closed and with it open. (See "M7: right-click entry".)
 - Cancel a video conversion; check no process and no partial file remain. (I-PIP and R-08
-  check this automatically on Linux.)
-- Fill the disk during a conversion; the job fails with a clear message. (R-13 on a 3 MB tmpfs.)
-- Convert from a read-only folder to a chosen output folder. (I-PIP covers it on Linux.)
+  check this automatically on Linux and macOS.)
+- Fill the disk during a conversion; the job fails with a clear message. (R-13 on a 3 MB tmpfs on
+  Linux.)
+- Convert from a read-only folder to a chosen output folder. (I-PIP covers it on Linux and macOS.)
 - File names with spaces, quotes, non-Latin characters, and a leading dash. (I-ALL-05.)
-- Uninstall removes the app and the right-click entry. (K-08 for the packages; Windows K-09
-  not run; Linux leaves the per-user entry, see above.)
+- Uninstall removes the app and the right-click entry. (K-08 for Linux packages; K-11 for Linux
+  and macOS `app:install`; Windows K-09 not run; Linux packages leave the per-user entry, see
+  below.)
 - SPEC section 14 items 1, 2, 3 and 5 are "on all three platforms" or "on a clean machine";
-  they are verified on Linux only.
+  they are verified on Linux and macOS arm64, not yet on Windows.
 
 ## M7: right-click entry
 
@@ -75,10 +77,12 @@ them have automated stand-ins, named after each item.
   Duckvert" in Nautilus, Dolphin or Nemo, because that needs a desktop session driven by hand.
   Manual check: install the AppImage or .deb, select 20 files in your file manager, choose
   the entry, once with Duckvert closed and once with it open.
-- **Windows and macOS not run** (X-WIN-04, X-MAC-01, X-MAC-04). The registry commands and the
-  Quick Action bundle are unit-tested for their content only. The `document.wflow` format was
-  written from knowledge of Automator files, not copied from one Automator saved; it may need
-  adjusting on a Mac.
+- **Windows not run** (X-WIN-04). The registry commands are unit-tested for their content only.
+- **macOS Finder not clicked by hand.** X-MAC-01 (`open-file`), X-MAC-04 (Quick Action write,
+  `plutil -lint`, remove), and E-SET-05 (Settings toggle) all pass on macOS, and `automator`
+  executes the generated `document.wflow` and passes multiple paths (including spaces and `$`)
+  through `"$@"`. Right-clicking files in Finder itself (both with Duckvert closed and open) still
+  needs a manual check.
 - **Older Dolphin.** KDE Frameworks 5 reads service menus from
   `~/.local/share/kservices5/ServiceMenus/`; only the KF6 folder (`kio/servicemenus`) is written.
 - **Removing the app on Linux** (deb, rpm, AppImage) cannot delete files in the user's home, so
