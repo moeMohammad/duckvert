@@ -21,9 +21,17 @@ export async function runSoffice(
   await mkdir(outDir, { recursive: true });
   ctx.progress(null);
   let result: Awaited<ReturnType<typeof runEngine>>;
+  let sawCorrupt = false;
+  const loggedCtx: RunContext = {
+    ...ctx,
+    log(line) {
+      if (/Unspecified Application Error|could not be loaded/i.test(line)) sawCorrupt = true;
+      ctx.log(line);
+    },
+  };
   try {
     result = await runEngine(
-      ctx,
+      loggedCtx,
       soffice,
       sofficeConvertArgs({
         profileDir,
@@ -43,10 +51,11 @@ export async function runSoffice(
     );
   } catch (err) {
     // A document damaged badly enough makes LibreOffice abort ("Unspecified Application Error").
+    // On macOS a long stack trace follows it, pushing the line out of spawn's short message tail.
     if (
       err instanceof ConvertError &&
       err.code === 'engine-failed' &&
-      /Unspecified Application Error|could not be loaded/i.test(err.message)
+      (sawCorrupt || /Unspecified Application Error|could not be loaded/i.test(err.message))
     ) {
       throw new ConvertError(
         'input-corrupt',

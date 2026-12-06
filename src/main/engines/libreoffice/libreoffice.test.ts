@@ -675,6 +675,28 @@ test('U-LO-23 exit 0 with no output file gives engine-failed', { skip: posix }, 
     ),
     (e: { code?: string }) => e.code === 'engine-failed',
   );
+  // An abort with a long backtrace (as on macOS) still maps to input-corrupt even when
+  // "Unspecified Application Error" falls outside spawn's short error-message tail.
+  const crashing = join(dir, 'soffice-abort');
+  writeFileSync(
+    crashing,
+    `#!/bin/sh\necho "Unspecified Application Error" >&2\nfor i in 1 2 3 4 5 6 7 8 9 10; do echo "#$i frame" >&2; done\nexit 134\n`,
+  );
+  chmodSync(crashing, 0o755);
+  await assert.rejects(
+    runSoffice(
+      {
+        signal: new AbortController().signal,
+        progress: () => {},
+        log: () => {},
+        spawned: () => {},
+        engines: { ffmpeg: '', ffprobe: '', soffice: crashing, loProfileDir: join(dir, 'p2') },
+        host: { printToPdf: async () => {} },
+      },
+      { input, stagingDir: dir, filter: 'pdf', output: join(dir, 'out2.pdf') },
+    ),
+    (e: { code?: string }) => e.code === 'input-corrupt',
+  );
 });
 
 test('U-LO-24 the profile path becomes a valid file URL on every platform', () => {
