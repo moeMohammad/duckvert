@@ -7,7 +7,10 @@ import { type FixtureServer, httpFixtureServer } from '../helpers/http-server.ts
 import { FIXTURES_DIR, GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { addFiles, type Launched, launch, stubOpenDialog } from './app.ts';
 
-test.skip(process.platform !== 'linux', 'the fake LibreOffice package uses the Linux layout');
+test.skip(
+  process.platform === 'win32',
+  'the fake LibreOffice package covers Linux (.tar.gz) and macOS (.dmg)',
+);
 
 let run: Launched;
 let dir: string;

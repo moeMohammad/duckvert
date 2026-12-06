@@ -54,6 +54,34 @@ export interface FakePackage {
 }
 
 export function makeFakeLibreOffice(workDir: string): FakePackage {
+  mkdirSync(workDir, { recursive: true });
+  const standalone = join(workDir, 'standalone-soffice');
+  writeFileSync(standalone, FAKE_SOFFICE_SCRIPT);
+  chmodSync(standalone, 0o755);
+
+  if (process.platform === 'darwin') {
+    const dmgRoot = join(workDir, 'dmg-root');
+    const macosDir = join(dmgRoot, 'LibreOffice.app', 'Contents', 'MacOS');
+    mkdirSync(macosDir, { recursive: true });
+    writeFileSync(join(macosDir, 'soffice'), FAKE_SOFFICE_SCRIPT);
+    chmodSync(join(macosDir, 'soffice'), 0o755);
+    const fileName = 'LibreOffice_26.8.3.1_MacOS_aarch64.dmg';
+    const dmg = join(workDir, fileName);
+    const r = spawnSync(
+      '/usr/bin/hdiutil',
+      ['create', '-volname', 'LibreOffice', '-srcfolder', dmgRoot, '-ov', '-format', 'UDZO', dmg],
+      { encoding: 'utf8' },
+    );
+    if (r.status !== 0) throw new Error(`hdiutil create failed: ${r.stderr}`);
+    const archive = readFileSync(dmg);
+    return {
+      archive,
+      sha256: createHash('sha256').update(archive).digest('hex'),
+      fileName,
+      soffice: standalone,
+    };
+  }
+
   const root = join(workDir, 'root');
   const program = join(root, 'opt', 'libreoffice26.8', 'program');
   mkdirSync(program, { recursive: true });
@@ -77,9 +105,6 @@ export function makeFakeLibreOffice(workDir: string): FakePackage {
     join(workDir, 'pkg'),
   );
   const archive = readFileSync(join(workDir, fileName));
-  const standalone = join(workDir, 'standalone-soffice');
-  writeFileSync(standalone, FAKE_SOFFICE_SCRIPT);
-  chmodSync(standalone, 0o755);
   return {
     archive,
     sha256: createHash('sha256').update(archive).digest('hex'),

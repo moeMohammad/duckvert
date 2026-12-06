@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { linuxPaths } from '../../src/main/shell-integration/linux.ts';
+import { workflowPath } from '../../src/main/shell-integration/macos.ts';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { type Launched, launch, ROOT } from './app.ts';
 
@@ -105,7 +106,26 @@ test('E-APP-07 starting with twenty files (as the Nautilus script and Dolphin do
 });
 
 test('E-SET-05 the right-click toggle installs and removes the entry and shows the status', async () => {
-  test.skip(process.platform !== 'linux', 'checks the Linux files; Windows and macOS have X tests');
+  test.skip(process.platform === 'win32', 'Windows uses the real HKCU registry (X-WIN-04)');
+  if (process.platform === 'darwin') {
+    const home = join(dir, 'home');
+    mkdirSync(home, { recursive: true });
+    run = await launch({ env: { HOME: home, DUCKVERT_TEST_SHELL: '1' } });
+    const wf = workflowPath(home);
+    await expect.poll(() => existsSync(wf)).toBe(true);
+    await run.page.getByRole('button', { name: 'Settings' }).click();
+    const toggle = run.page.getByLabel('Show “Convert with Duckvert” when right-clicking files');
+    const status = run.page.getByRole('region', { name: 'File manager' }).getByRole('status');
+    await expect(toggle).toBeChecked();
+    await expect(status).toContainText('In Finder under Quick Actions');
+    await toggle.uncheck();
+    await expect(status).toContainText('Not installed');
+    expect(existsSync(wf)).toBe(false);
+    await toggle.check();
+    await expect(status).toContainText('In Finder under Quick Actions');
+    expect(existsSync(wf)).toBe(true);
+    return;
+  }
   const xdg = join(dir, 'xdg');
   mkdirSync(join(xdg, 'nautilus'), { recursive: true });
   run = await launch({ env: { XDG_DATA_HOME: xdg, DUCKVERT_TEST_SHELL: '1' } });
