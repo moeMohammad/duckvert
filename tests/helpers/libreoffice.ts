@@ -5,6 +5,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'nod
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemCandidates } from '../../src/main/engines/libreoffice/candidates.ts';
+import { defaultBinaryIn } from '../../src/main/engines/libreoffice/install.ts';
 import { sofficeConvertArgs } from '../../src/shared/soffice.ts';
 import { REPO_ROOT } from './paths.ts';
 
@@ -36,15 +37,11 @@ function works(soffice: string): boolean {
 export function testSoffice(): string | null {
   if (cached !== undefined) return cached;
   const devCopy = join(REPO_ROOT, '.cache', 'lo', 'engines', 'libreoffice');
+  const findPrivate = defaultBinaryIn(process.platform);
   const dev = existsSync(devCopy)
     ? readdirSync(devCopy)
-        .flatMap((v) => {
-          const opt = join(devCopy, v, 'opt');
-          return existsSync(opt)
-            ? readdirSync(opt).map((d) => join(opt, d, 'program', 'soffice'))
-            : [];
-        })
-        .filter((p) => existsSync(p))
+        .map((v) => findPrivate(join(devCopy, v)))
+        .filter((p): p is string => p !== null && existsSync(p))
     : [];
   const candidates = [
     process.env.DUCKVERT_TEST_SOFFICE,

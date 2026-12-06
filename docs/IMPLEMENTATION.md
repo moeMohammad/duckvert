@@ -648,7 +648,7 @@ release; the `stable/` tree drops old versions. File names carry the full build
 (`LibreOffice_26.8.3.1_Linux_x86-64_deb.tar.gz`). `scripts/update-engine-lock.mjs <build>`
 fills URL, `sha256` and `size` from the `.mirrorlist` page next to each file (it redirects to
 `download.documentfoundation.org`, also allowed). The dialog shows `size` from this file.
-Pinned at M3: **26.8.3.1** — Linux 221,377,373 bytes, Windows 376,311,808, macOS 299,927,705.
+Pinned at M3: **26.8.3.1** — Linux 221,377,373 bytes, Windows 376,311,808, macOS 300,731,117.
 
 `engines.lock.json` ships inside the app (electron-builder `files`) and is read at run time
 from the app folder. The unpackaged-only hook `DUCKVERT_TEST_LOCK` replaces it, and only a

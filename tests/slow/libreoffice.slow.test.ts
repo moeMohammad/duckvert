@@ -3,7 +3,7 @@
 // (other tests can then use it with DUCKVERT_TEST_SOFFICE).
 import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { createInstaller } from '../../src/main/engines/libreoffice/install.ts';
 import { parseLibreOfficeLock } from '../../src/main/engines/lock.ts';
@@ -22,7 +22,9 @@ test(`[slow] real LibreOffice download, verify, unpack and self-test on ${platfo
   );
   assert.ok(lock.ok, lock.ok ? '' : lock.error);
   if (!lock.ok) return;
-  const userData = process.env.DUCKVERT_LO_CACHE ?? (await tempDir(t));
+  const userData = process.env.DUCKVERT_LO_CACHE
+    ? resolve(process.env.DUCKVERT_LO_CACHE)
+    : await tempDir(t);
   mkdirSync(userData, { recursive: true });
   const installer = createInstaller({ pinned: lock.value, userData, platform: process.platform });
   const phases: string[] = [];

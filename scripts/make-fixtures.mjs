@@ -25,7 +25,7 @@ const path = (name) => join(OUT, name);
 const want = (group, name) => (!only || only === group) && (force || !existsSync(path(name)));
 
 function ffmpeg(args) {
-  const r = spawnSync(FFMPEG, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
+  const r = spawnSync(FFMPEG, ['-hide_banner', '-nostdin', '-loglevel', 'error', '-y', ...args], {
     encoding: 'utf8',
   });
   if (r.status !== 0) throw new Error(`ffmpeg ${args.join(' ')} failed: ${r.stderr}`);
@@ -392,7 +392,7 @@ async function video() {
       '1:a',
       '-map',
       '2:s',
-      '-shortest',
+      // Omit -shortest: FFmpeg 9.1 stalls waiting on sparse subtitle streams with it.
       ...H264,
       ...AAC,
       '-c:s',
