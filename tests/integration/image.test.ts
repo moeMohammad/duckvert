@@ -235,7 +235,7 @@ test('I-IMG-15 svg rasterises at the DPI option; viewBox-only svg uses its viewB
 test('I-IMG-16 a heic from a phone decodes to the right dimensions', {
   skip: hasFixture('phone.heic')
     ? false
-    : 'needs a HEIC photo taken on a phone (committed fixture); see unfinished.md',
+    : 'needs tests/fixtures/local/phone.heic, a photo taken on a phone (git-ignored: it has GPS data)',
 }, async (t) => {
   const { job, out } = await convert(t, 'phone.heic', 'heic', 'jpg');
   assert.equal(job.status, 'done', JSON.stringify(job.error));

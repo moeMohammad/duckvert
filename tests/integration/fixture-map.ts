@@ -73,9 +73,10 @@ export const COMPRESS_FIXTURE: Record<string, string> = {
   pdf: 'images.pdf',
 };
 
-/** Fixtures the generator cannot make; they must be committed by hand. */
+/** Fixtures the generator cannot make: committed by hand, or local and git-ignored. */
 export const MISSING_REASON: Record<string, string> = {
-  'phone.heic': 'needs a HEIC photo taken on a phone (committed fixture); see unfinished.md',
+  'phone.heic':
+    'needs tests/fixtures/local/phone.heic, a photo taken on a phone (git-ignored: it has GPS data)',
   'slides.ppt':
     'made by the office tests from slides.odp with LibreOffice; run npm run fixtures with LibreOffice available',
 };
