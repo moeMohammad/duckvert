@@ -38,13 +38,14 @@ manual workflow run) to finish.
   and uninstall; the `installer.nsh` macro is untested), and the Windows side of K-02, K-04, K-07
   and E-UI-02. (On macOS arm64, X-MAC-01..05, E-ENG-01..07, E-SET-05, E-UI-02, K-01..07, K-10,
   K-11, S-09, S-16 and X-ALL-01 all pass.)
-- **`npm run app:install` on Windows has never run.** The Windows branch (NSIS installer run with
-  `/S`, uninstaller with `/S`) is written from electron-builder's defaults and K-09; Linux and
-  macOS branches are both tested (K-11) and verified on real machines. Check that Duckvert appears
-  in the Start menu after the first Windows run.
-- **Installer for Windows has never been built.** `npm run dist` has been run on Linux (AppImage
-  167 MB, deb 169 MB, rpm 144 MB after `compression: maximum`) and macOS arm64 (`dmg` 176 MB,
-  passing K-07). The NSIS size against the 200 MB budget (K-07) is unknown.
+- **`npm run app:install` on Windows: install verified, uninstall and K-09/K-11 not run.** First
+  run on Windows 11 x64 (2026-12-17): it built `dist/Duckvert Setup 0.1.0.exe`, ran it with `/S`,
+  and Duckvert landed in `%LOCALAPPDATA%\Programs\duckvert` with a Start menu shortcut and an
+  entry in Settings → Apps. Not yet checked: `npm run app:uninstall` (uninstaller with `/S`),
+  the right-click entry the first start adds, and the K-09 and K-11 tests on Windows.
+- **Windows installer size: 182.7 MB**, under the 200 MB budget (built by `app:install`, which
+  uses the same NSIS target as `npm run dist`). K-07 itself has not been run on Windows. Linux:
+  AppImage 167 MB, deb 169 MB, rpm 144 MB; macOS arm64: `dmg` 176 MB, passing K-07.
 - **E-UI-02 screenshots** are recorded on Linux (Fedora, KDE fonts) and macOS arm64
   (`*-linux.png`, `*-darwin.png`). The test is skipped in CI because other machines render text
   differently; re-record with
