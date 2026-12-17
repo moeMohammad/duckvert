@@ -490,7 +490,7 @@ async function video() {
     '-f',
     'lavfi',
     '-i',
-    'anoisesrc=d=1.5:a=0.3:sample_rate=48000',
+    'anoisesrc=d=1.5:a=0.3:sample_rate=48000:seed=12345',
     '-map',
     '0:v',
     '-map',
@@ -631,7 +631,7 @@ async function audio() {
       p,
     ]),
   );
-  const NOISE = ['-f', 'lavfi', '-i', 'anoisesrc=d=2:a=0.3:sample_rate=44100'];
+  const NOISE = ['-f', 'lavfi', '-i', 'anoisesrc=d=2:a=0.3:sample_rate=44100:seed=12345'];
   await task(g, 'hq.mp3', (p) =>
     ffmpeg([...NOISE, '-ac', '1', '-c:a', 'libmp3lame', '-b:a', '320k', p]),
   );
@@ -640,7 +640,7 @@ async function audio() {
     ffmpeg([...NOISE, '-ac', '1', '-c:a', 'aac', '-b:a', '256k', '-f', 'adts', p]),
   );
   await task(g, 'hq.ogg', (p) =>
-    ffmpeg([...NOISE, '-ac', '2', '-c:a', 'libvorbis', '-b:a', '192k', p]),
+    ffmpeg([...NOISE, '-ac', '2', '-c:a', 'libvorbis', '-b:a', '320k', p]),
   );
   await task(g, 'hq.opus', (p) =>
     ffmpeg([...NOISE, '-ac', '1', '-c:a', 'libopus', '-b:a', '256k', p]),
