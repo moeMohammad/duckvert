@@ -1,0 +1,17 @@
+# LF everywhere, on every OS: Biome checks for LF, shell scripts need it, and text fixtures
+# are compared byte for byte. Without this, Git for Windows (core.autocrlf=true) checks
+# files out with CRLF and `npm run lint` fails.
+* text=auto eol=lf
+
+# Binary fixtures and images: never convert, never diff as text.
+*.png  binary
+*.heic binary
+*.doc  binary
+*.docx binary
+*.xls  binary
+*.xlsx binary
+*.ppt  binary
+*.pptx binary
+*.odt  binary
+*.ods  binary
+*.odp  binary
