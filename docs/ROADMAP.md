@@ -3,10 +3,9 @@
 Milestones in build order. Each ends in something that runs and is tested. Do not start a
 milestone before the previous one meets its "done when" list.
 
-Current milestone: **M8**. M0–M7 are done on Linux and macOS (arm64). M8 is built and all
-automated tests pass on Linux and macOS (arm64), while its "done when" (SPEC.md section 14)
-still needs a Windows run and a manual pass on each OS. CI runs on pushes to `main` and on pull
-requests on all three OSes but has not run yet; its first Windows run is the next step. The
+Current milestone: **M8**. M0–M7 are done. Every automated suite passes in CI on Linux, Windows
+and macOS (arm64) (2026-12-18), and `v0.1.0` is published on GitHub Releases with in-app updates.
+M8's "done when" (SPEC.md section 14) still needs the manual pass on each OS. The
 HEIC routes pass with a real phone photo on Linux; the Google Sheets and hand-made Excel XLSX
 checks still wait for files (see `unfinished.md`).
 

@@ -10,9 +10,9 @@ compresses files locally: images, video, audio, Office documents, PDFs, and text
 **Status: in development.** M0 (scaffold), M1 (core pipeline with images), M2 (video,
 audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
 file size) and M7 (right-click integration) are done on Linux and macOS (arm64). M8 (polish and
-release) is built and all automated tests pass on Linux and macOS (arm64); its release checklist
-still waits for Windows and a manual pass. CI (`.github/workflows/ci.yml`) runs on pushes to
-`main` and on pull requests, but it has not run yet, so nothing has run on Windows. See
+release) is built and every automated suite passes in CI on Linux, Windows and macOS (arm64);
+`v0.1.0` is the first release, with in-app updates. Its "done when" still needs a manual pass on
+each OS. CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. See
 "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not be done or
 verified. When a milestone is finished, update the "Current milestone" line there and this
 paragraph.

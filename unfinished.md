@@ -3,60 +3,36 @@
 What could not be done or verified, and why. Each entry says what is missing and what is
 needed to finish it. Remove an entry when it is resolved.
 
-## Windows (CI has started running)
+## CI and Windows
 
-CI first ran on 2026-12-17 (`ci` on `main`, `release` on tags `v0.1.0-rc.1` to `rc.6`).
-`v0.1.0-rc.6` built, tested and published on all three OSes. Fixed since, each verified on CI
-runners with a targeted workflow before the full runs:
+Every automated suite passes on all three OSes in CI (`ci` run 50162178012, 2026-12-18): lint,
+typecheck, unit, integration with LibreOffice installed (Windows: 2,065 pass, 62 skipped),
+end-to-end, packaged-app end-to-end, and packaged-app tests, including X-WIN-01..07 and X-ALL-02.
+The `release` job passed K-07 and K-09 (NSIS silent install and uninstall) on Windows. Still not
+verified:
 
-- **Windows, truncated `.ppt` (I-ALL-06):** LibreOffice guessed "Writer" for the damaged file and
-  soffice.bin aborted; `.ppt` now opens with the PowerPoint 97 filter (three passes on
-  windows-latest, every `.ppt` route in about 0.5 s, no crash events).
-- **macOS, first markup → PDF prints timing out (I-MRK-02/03):** the hidden print window's
-  renderer was deprioritised and starved on a busy CPU; reproduced with the CPUs kept busy and no
-  LibreOffice, and fixed with `--disable-renderer-backgrounding` (two passes under the same load,
-  4–6 s instead of a 120 s timeout).
-
-Still open:
-
-- **After a hard kill of only Duckvert's main process on Windows, a new start can close at once.**
-  On windows-latest the killed app's GPU and network processes lived on for over 15 s (and
-  survived Stop-Process), and while they did, a new start handed over to them and exited
-  (2026-12-17). A user whose Duckvert crashed may need to wait, or end those processes, before
-  it opens again. I-PIP-04 therefore kills the whole tree on Windows. Not investigated further.
-
-
-- **The full `ci` and `release` runs with these fixes** had not finished when this was written.
 - **In-app updates have not replaced a real installed copy yet.** The pieces are tested (U-UPD,
   I-UPD with a local server and the real downloader, E-UPD in the app), and the real signing key
   signs and verifies, but an actual update can first happen from `v0.1.0` to a later release.
   Then check on each OS: the NSIS installer with `/S --updated --force-run` closes and restarts
   Duckvert; the macOS bundle swap and relaunch work from `~/Applications` and `/Applications`
   (and macOS does not block the replaced unsigned bundle); the AppImage swap and relaunch work.
-
-- **M0 "done when": CI passes lint, typecheck, one unit test and one e2e launch test on all
-  three OSes; `ffmpeg -version` runs from the fetched binary in CI.** Not run on Windows. On
-  Linux and macOS arm64 all of these pass locally (`npm run lint`, `typecheck`, `test`,
-  `test:e2e`, `test:integration` X-ALL-02 / X-MAC-02, `test:packaged` K-01 and K-05).
-- **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
+- **After a hard kill of only Duckvert's main process on Windows, a new start can close at once.**
+  On windows-latest the killed app's GPU and network processes lived on for over 15 s (and
+  survived Stop-Process), and while they did, a new start handed over to them and exited
+  (2026-12-17). A user whose Duckvert crashed may need to wait, or end those processes, before
+  it opens again. I-PIP-04 therefore kills the whole tree on Windows. Not investigated further.
+- **The LibreOffice download on Windows** (`msiexec /a` into the private folder) and the engine
+  dialog end to end have not run there: E-ENG serves fake Linux `.tar.gz` and macOS `.dmg`
+  packages and skips on Windows. CI installs LibreOffice with Chocolatey instead. Fedora 45 and
+  macOS arm64 are verified with the real download; Ubuntu is not.
+- **E-UI-02 screenshots** are skipped in CI (fonts differ between machines); see below.
+- **`npm run app:uninstall` on Windows** (the uninstaller with `/S` from the script) and the
+  right-click entry the first start adds have not been tried by hand. K-09 covers the NSIS
+  uninstaller itself in CI.
 - **The publish job's re-run path (`gh release upload --clobber`) has not run.** Publishing
-  itself works: `v0.1.0-rc.6` came out with the three installers under their expected names,
-  `SHA256SUMS`, and the generated notes after the unsigned-build note. Signing (`SHA256SUMS.sig`)
-  was added after rc.6.
-- TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". All
-  automated suites now pass on Linux and macOS arm64; Windows has not been run. Platform-specific
-  code that has never run: `taskkill` tree-kill, `attrib +h` on staging folders (X-WIN-03),
-  Windows path rules in commit, native sharp in the worker on Windows.
-- `npm test` passes on Windows 11 (2026-12-17) and on the Windows CI runner; `test:integration`
-  passes there apart from the LibreOffice items above. `test:e2e` has not finished on Windows.
-- M1 tests that need Windows and were not run: X-WIN-01, X-WIN-03, X-WIN-07. (On macOS, X-MAC-03
-  and native sharp in the worker pass.)
-- M2 tests that need Windows and were not run: X-WIN-02 (taskkill). (On macOS, X-MAC-02 passes.)
-- M3 on Windows: the LibreOffice download, `msiexec /a` install, `soffice.com` (X-WIN-05) and the
-  engine dialog end to end (E-ENG uses fake Linux `.tar.gz` and macOS `.dmg` packages) have never
-  run. ROADMAP M3 asks for "a clean VM of each OS"; Fedora 45 (53 s) and macOS arm64 (real
-  26.8.3.1 DMG download, `hdiutil`/`ditto` extract, self-test and conversion) are verified.
-  Ubuntu is unverified.
+  works: `v0.1.0-rc.6` and `rc.7` came out with the three installers, `SHA256SUMS` and (rc.7)
+  `SHA256SUMS.sig`.
 - **Ubuntu 24.04 and later may not start the AppImage.** These releases block unprivileged user
   namespaces (AppArmor), and Chromium then needs its setuid `chrome-sandbox` helper, which an
   AppImage cannot provide. The first CI run on `ubuntu-latest` (2026-12-17) showed this for the
@@ -64,18 +40,6 @@ Still open:
   The `.deb` makes the helper setuid when installed, so it should be fine; the AppImage and
   `app:install` on Ubuntu have not been tried. A fix might be an AppArmor profile, as other
   Electron apps ship, but `--no-sandbox` is not an option (IMPLEMENTATION.md section 19).
-- M4–M8 tests written for Windows and never run: X-WIN-06 (locked file), K-09 (NSIS silent install
-  and uninstall; the `installer.nsh` macro is untested), and the Windows side of K-02, K-04, K-07
-  and E-UI-02. (On macOS arm64, X-MAC-01..05, E-ENG-01..07, E-SET-05, E-UI-02, K-01..07, K-10,
-  K-11, S-09, S-16 and X-ALL-01 all pass.)
-- **`npm run app:install` on Windows: install verified, uninstall and K-09/K-11 not run.** First
-  run on Windows 11 x64 (2026-12-17): it built `dist/Duckvert Setup 0.1.0.exe`, ran it with `/S`,
-  and Duckvert landed in `%LOCALAPPDATA%\Programs\duckvert` with a Start menu shortcut and an
-  entry in Settings → Apps. Not yet checked: `npm run app:uninstall` (uninstaller with `/S`),
-  the right-click entry the first start adds, and the K-09 and K-11 tests on Windows.
-- **Windows installer size: 182.7 MB**, under the 200 MB budget (built by `app:install`, which
-  uses the same NSIS target as `npm run dist`). K-07 itself has not been run on Windows. Linux:
-  AppImage 167 MB, deb 169 MB, rpm 144 MB; macOS arm64: `dmg` 176 MB, passing K-07.
 - **E-UI-02 screenshots** are recorded on Linux (Fedora, KDE fonts) and macOS arm64
   (`*-linux.png`, `*-darwin.png`). The test is skipped in CI because other machines render text
   differently; re-record with
