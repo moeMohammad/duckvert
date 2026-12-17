@@ -597,7 +597,7 @@ With a fake encoder whose output size is a known function of its settings.
 
 | ID | Test |
 |---|---|
-| P-DEP-01 | `dependencies` in `package.json` equals the approved shipped list exactly; `devDependencies` equals the approved tool list exactly. The lists are constants in the test, and changing them requires the user's approval |
+| P-DEP-01 | `dependencies` in `package.json` equals the approved shipped list exactly, and `optionalDependencies` holds only `@img/sharp-wasm32`; `devDependencies` equals the approved tool list exactly. The lists are constants in the test, and changing them requires the user's approval |
 | P-DEP-02 | Every dependency version is exact (no `^`, `~`, ranges or tags) |
 | P-DEP-03 | No source file imports a package that is not in `dependencies` |
 | P-IMP-01 | Import boundaries from IMPLEMENTATION.md section 2 hold for every source file |
@@ -618,6 +618,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
 | P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
 | P-PKG-03 | The release workflow runs on `v*` tags with a read-only token except in the publish job, and publishes exactly the file names `artifactName` gives the Windows x64 installer, the Linux x86_64 AppImage and the macOS arm64 dmg; `install-local.mjs` runs the same Windows installer name |
+| P-PKG-04 | `scripts/stage-sharp-wasm.mjs` stages `@img/sharp-wasm32` and its dependencies, without nested `node_modules`, whether npm hoisted `@emnapi/runtime` or nested it under `@img/sharp-wasm32` |
 
 ## 7. Integration tests: converters with real engines
 
@@ -974,7 +975,7 @@ app's log instead.
 | K-07 | Installer size is under 200 MB |
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
-| K-10 | The licences file lists every shipped package and engine |
+| K-10 | The licences file lists every shipped package and engine (sharp's WebAssembly build and its dependencies count as shipped only on Linux) |
 | K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: on Linux, the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and `~/.local/bin` link exist; on macOS, `Duckvert.app` lands in `~/Applications`; on both, a second install replaces the copy cleanly and `--uninstall` removes it plus any right-click entry pointing at this copy while leaving other files and another copy's right-click entry alone (Windows installs through NSIS, tested by K-09) |
 
 ## 14. Manual checks

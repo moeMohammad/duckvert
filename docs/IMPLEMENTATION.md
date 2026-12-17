@@ -20,7 +20,7 @@ dependency needs the user's approval first, and a row in the tables below.
 
 Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold time.
 
-### Shipped in the app (8 packages)
+### Shipped in the app (8 packages, plus sharp's WebAssembly build on Linux)
 
 | Package | Major | Use | Why it cannot be in-house |
 |---|---|---|---|
@@ -31,6 +31,7 @@ Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold
 | `markdown-it` | 15 | Markdown → HTML | CommonMark has hundreds of edge cases |
 | `yaml` | 2 | YAML | The YAML specification is large and full of traps |
 | `fast-xml-parser` | 5 | XML | Entities, CDATA, namespaces and encodings are easy to get wrong |
+| `@img/sharp-wasm32` (in `optionalDependencies`) | 0.35 | sharp's WebAssembly build, which the Linux app uses instead of the native one (section 22, M1) | Part of sharp. sharp 0.35 dropped it from its own dependencies, so it is listed to stay installed; newer npm (11.19 on the CI runners) left it out of `npm ci` when it was only a leftover lock-file entry. Shipped only on Linux; approved 2026-11-28, listed 2026-12-17 |
 
 ### Build and test tools (not shipped)
 
@@ -57,7 +58,7 @@ source). These overrides cross upstream version constraints; recheck packaging o
 platforms when changing them or `electron-builder`.
 
 Pinned versions: react and react-dom 19.3.1, sharp 0.35.5, @cantoo/pdf-lib 2.11.1,
-@hyzyla/pdfium 3.0.0, markdown-it 15.0.3, yaml 2.9.1, fast-xml-parser 5.12.1; electron 45.5.0,
+@hyzyla/pdfium 3.0.0, markdown-it 15.0.3, yaml 2.9.1, fast-xml-parser 5.12.1, @img/sharp-wasm32 0.35.5; electron 45.5.0,
 electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.1, typescript 7.0.2, @biomejs/biome 2.6.9,
 @playwright/test 1.65.1, @types/node 24.19.4, @types/react 19.3.3, @types/react-dom 19.3.0.
 
@@ -181,7 +182,7 @@ Node and loads no conversion library.
 | `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (X-ALL-01, K-02) |
 | `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
-| `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`. `app:install` runs it after every change (see AGENTS.md) |
+| `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`, then on Linux `scripts/stage-sharp-wasm.mjs` copies `@img/sharp-wasm32` and its dependencies (found by Node's resolution, since npm versions place them differently) into `out/sharp-wasm/<name>`. `app:install` runs it after every change (see AGENTS.md) |
 | `npm run dist` | Installer for the current platform into `dist/` |
 | `npm run app:install` | `npm run build`, then `scripts/install-local.mjs` packages (electron-builder run through `node` and its `cli.js`, no shell) and installs for the current user. Linux: `--dir`, copy to `~/.local/opt/duckvert`, a desktop entry (`$XDG_DATA_HOME/applications/duckvert.desktop`, Exec with `%F`, the readable MIME types from the shell-integration catalogue), hicolor icons, a `~/.local/bin/duckvert` link if that folder exists and the name is free. macOS: `--dir`, copy `Duckvert.app` to `~/Applications`. Linux and macOS swap the new copy in by rename, so a running instance keeps working. Windows: `--win nsis`, then `Duckvert-<version>-x64.exe /S` (per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu). `--no-package` skips packaging and installs what is in `dist/`. Agents run it after every change (AGENTS.md) |
 | `npm run app:uninstall` | Remove what `app:install` wrote, plus the right-click entry (section 16) that copy added: Linux, the Dolphin, Nautilus and Nemo files whose command points at it; macOS, the Quick Action if it points at `~/Applications/Duckvert.app`; Windows, the silent uninstaller (`Uninstall Duckvert.exe /S`), whose `installer.nsh` removes the registry key |
@@ -1102,9 +1103,10 @@ files committed to the repository.
 - `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, `asar: true`
 - `asarUnpack`: `node_modules/sharp/**`, `node_modules/@img/**`
 - `extraResources`: `resources/bin/${platform}-${arch}` → `ffmpeg` (the stamp file is excluded).
-  Linux also ships sharp's WebAssembly build as `sharp-wasm/node_modules/@img/sharp-wasm32` and
-  `sharp-wasm/node_modules/@emnapi` (npm lists the package as extraneous, so electron-builder's
-  dependency walk leaves it out, and it drops nested `node_modules` folders). The worker puts
+  Linux also ships sharp's WebAssembly build: `out/sharp-wasm` (staged by
+  `scripts/stage-sharp-wasm.mjs`: `@img/sharp-wasm32`, `@emnapi/runtime`, `tslib`) →
+  `sharp-wasm/node_modules`. `files` keeps `out/sharp-wasm`, `@img/sharp-wasm32` and `@emnapi`
+  out of the archive on every platform (elsewhere sharp's native build loads). The worker puts
   `sharp-wasm/node_modules` on its module path (`NODE_PATH` + `Module._initPaths()`).
 - `publish: null` (no update metadata is written; auto-update is out of scope)
 - `fileAssociations` (macOS and Linux, defined once under `linux` and reused): every readable
@@ -1161,8 +1163,7 @@ Confirmed (removed from the table below):
   `RTLD_DEEPBIND` turns the crash into an allocator clash (`free(): invalid size`), because
   Electron replaces `malloc`. **Fallback used:** `src/worker/native-hook.ts` makes the worker
   refuse `@img/sharp-linux-*`, and sharp falls back to its own WebAssembly build,
-  `@img/sharp-wasm32`, which is part of sharp's dependency tree in `package-lock.json` (no new
-  entry in `package.json`). It reads and writes every format the app needs (libvips 8.18,
+  `@img/sharp-wasm32` (listed in `optionalDependencies` since 2026-12-17, see section 1). It reads and writes every format the app needs (libvips 8.18,
   libheif with AV1, resvg for SVG). The whole image suite passes on it
   (`npm run test:integration:wasm`). It is slower than native; a batch of 1,000 small PNGs
   still converts in seconds. Windows and macOS keep the native build. The user approved this

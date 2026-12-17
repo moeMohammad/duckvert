@@ -1,6 +1,15 @@
 // P-PKG: the installer configuration agrees with the code.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
@@ -89,4 +98,45 @@ test('P-PKG-03 the release workflow publishes the installers electron-builder na
   assert.ok(
     installer.includes(`\`${name(config.nsis.artifactName, 'x64', 'exe', `\${version}`)}\``),
   );
+});
+
+test('P-PKG-04 sharp-wasm staging finds its dependencies wherever npm put them', async () => {
+  const script = '../../scripts/stage-sharp-wasm.mjs';
+  const { stageSharpWasm } = (await import(script)) as {
+    stageSharpWasm(root: string, dest: string): string[];
+  };
+  const write = (dir: string, pkg: object) => {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+  };
+  const wasm = {
+    name: '@img/sharp-wasm32',
+    version: '0.35.5',
+    dependencies: { '@emnapi/runtime': '^1' },
+  };
+  const runtime = { name: '@emnapi/runtime', version: '1.11.3', dependencies: { tslib: '^2' } };
+  const tslib = { name: 'tslib', version: '2.9.1' };
+  for (const nested of [false, true]) {
+    const root = mkdtempSync(join(tmpdir(), 'duckvert-stage-'));
+    try {
+      const nm = join(root, 'node_modules');
+      write(join(nm, '@img', 'sharp-wasm32'), wasm);
+      const runtimeDir = nested
+        ? join(nm, '@img', 'sharp-wasm32', 'node_modules', '@emnapi', 'runtime')
+        : join(nm, '@emnapi', 'runtime');
+      write(runtimeDir, runtime);
+      write(join(nm, 'tslib'), tslib);
+      const dest = join(root, 'out', 'sharp-wasm');
+      assert.deepEqual(stageSharpWasm(root, dest), [
+        '@emnapi/runtime',
+        '@img/sharp-wasm32',
+        'tslib',
+      ]);
+      for (const name of ['@img/sharp-wasm32', '@emnapi/runtime', 'tslib'])
+        assert.ok(existsSync(join(dest, name, 'package.json')), `${name} (nested: ${nested})`);
+      assert.deepEqual(readdirSync(join(dest, '@img', 'sharp-wasm32')), ['package.json']);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
 });

@@ -17,6 +17,9 @@ const APPROVED_DEPENDENCIES = [
   'sharp',
   'yaml',
 ];
+// sharp's WebAssembly build, used on Linux (src/worker/native-hook.ts). sharp 0.35 no longer
+// depends on it, so it is listed here to stay installed.
+const APPROVED_OPTIONAL_DEPENDENCIES = ['@img/sharp-wasm32'];
 const APPROVED_DEV_DEPENDENCIES = [
   '@biomejs/biome',
   '@playwright/test',
@@ -32,16 +35,19 @@ const APPROVED_DEV_DEPENDENCIES = [
 
 const pkg = JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>;
+  optionalDependencies: Record<string, string>;
   devDependencies: Record<string, string>;
 };
 
 test('P-DEP-01 dependencies equal the approved lists exactly', () => {
   assert.deepEqual(Object.keys(pkg.dependencies).sort(), APPROVED_DEPENDENCIES);
+  assert.deepEqual(Object.keys(pkg.optionalDependencies).sort(), APPROVED_OPTIONAL_DEPENDENCIES);
   assert.deepEqual(Object.keys(pkg.devDependencies).sort(), APPROVED_DEV_DEPENDENCIES);
 });
 
 test('P-DEP-02 every dependency version is exact', () => {
-  for (const [name, version] of Object.entries({ ...pkg.dependencies, ...pkg.devDependencies })) {
+  const all = { ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.devDependencies };
+  for (const [name, version] of Object.entries(all)) {
     assert.match(version, /^\d+\.\d+\.\d+$/, `${name}@${version} is not an exact version`);
   }
 });

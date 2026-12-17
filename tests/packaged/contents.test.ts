@@ -141,16 +141,22 @@ test('K-10 the licences file lists every shipped package and engine', async () =
   const lock = JSON.parse(readFileSync(join(REPO_ROOT, 'package-lock.json'), 'utf8')) as {
     packages: Record<string, { dev?: boolean; devOptional?: boolean; optional?: boolean }>;
   };
+  const wasm = ['@img/sharp-wasm32'];
+  // sharp's WebAssembly build is installed everywhere but shipped only on Linux.
+  const notShipped = new Set<string>();
+  if (process.platform !== 'linux') {
+    const withoutWasm = new Set(shippedPackages(REPO_ROOT).map((p) => p.name));
+    for (const p of shippedPackages(REPO_ROOT, wasm))
+      if (!withoutWasm.has(p.name)) notShipped.add(p.name);
+  }
   const expected = new Set<string>();
   for (const [path, meta] of Object.entries(lock.packages)) {
     if (!path.startsWith('node_modules/') || meta.dev || meta.devOptional) continue;
     if (!existsSync(join(REPO_ROOT, path, 'package.json'))) continue;
-    expected.add(path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length));
+    const name = path.slice(path.lastIndexOf('node_modules/') + 'node_modules/'.length);
+    if (!notShipped.has(name)) expected.add(name);
   }
-  const listed = shippedPackages(
-    REPO_ROOT,
-    process.platform === 'linux' ? ['@img/sharp-wasm32'] : [],
-  );
+  const listed = shippedPackages(REPO_ROOT, process.platform === 'linux' ? wasm : []);
   const names = new Set(listed.map((p) => p.name));
   for (const name of expected) assert.ok(names.has(name), `${name} is shipped but not listed`);
   const text = renderLicences(listed, engineEntries(REPO_ROOT, PLATFORM_KEY), '0');

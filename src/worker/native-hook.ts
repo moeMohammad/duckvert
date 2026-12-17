@@ -2,7 +2,7 @@
 // prebuilt native libvips carries its own GLib, and mixing the two crashes the worker
 // (electron/electron#46323, unfixed as of Electron 45). Loading it with RTLD_DEEPBIND trades
 // that for an allocator clash, so on Linux the worker refuses sharp's native binary, and sharp
-// falls back to its WebAssembly build (@img/sharp-wasm32, part of sharp's own dependency tree).
+// falls back to its WebAssembly build (@img/sharp-wasm32, listed in package.json's optionalDependencies).
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';

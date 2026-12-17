@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const LICENCE_FILE = /^(licen[cs]e|copying|notice)(\.(md|txt|markdown))?$/i;
 
-function packageDir(name, from) {
+export function packageDir(name, from) {
   let dir = from;
   for (;;) {
     const candidate = join(dir, 'node_modules', name);
