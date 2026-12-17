@@ -19,11 +19,12 @@ runners with a targeted workflow before the full runs:
 
 Still open:
 
-- **A restart within seconds of a crash on Windows can close at once.** When the app is killed,
-  its child processes (workers finishing a file, Chromium's crash handler) can keep holding the
-  single-instance lock for a while; a new start then hands its files to the "running" instance
-  and exits. Seen in I-PIP-04 on windows-latest (2026-12-17); the test now waits for those
-  processes before the next start. A fix would make workers exit as soon as main is gone.
+- **After a hard kill of only Duckvert's main process on Windows, a new start can close at once.**
+  On windows-latest the killed app's GPU and network processes lived on for over 15 s (and
+  survived Stop-Process), and while they did, a new start handed over to them and exited
+  (2026-12-17). A user whose Duckvert crashed may need to wait, or end those processes, before
+  it opens again. I-PIP-04 therefore kills the whole tree on Windows. Not investigated further.
+
 
 - **The full `ci` and `release` runs with these fixes** had not finished when this was written.
 - **In-app updates have not replaced a real installed copy yet.** The pieces are tested (U-UPD,

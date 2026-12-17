@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { tempDir } from '../../tests/helpers/temp.ts';
 import type { ConverterRunner, RunMessage, WorkerToMain } from '../converters/types.ts';
 import { ConvertError } from '../shared/jobs.ts';
-import { createWorkerLoop } from './loop.ts';
+import { createWorkerLoop, parentAlive } from './loop.ts';
 
 function setup(runners: ConverterRunner[]) {
   const posted: WorkerToMain[] = [];
@@ -189,4 +189,39 @@ test('U-WRK-12 a missing or empty input fails before the runner starts', async (
     assert.ok(r && !r.ok && r.error.code === code, path);
   }
   assert.equal(ran, false);
+});
+
+test('U-WRK-13 when main is gone the worker aborts its job and exits, posting nothing', async () => {
+  let signal: AbortSignal | null = null;
+  const s = setup([
+    {
+      id: 'r',
+      run: (_req, ctx) => {
+        signal = ctx.signal;
+        return new Promise(() => {});
+      },
+    },
+  ]);
+  s.loop.handle(run('/s'));
+  while (signal === null) await new Promise((r) => setTimeout(r, 1));
+  const before = s.posted.length;
+  s.loop.orphaned();
+  assert.equal((signal as AbortSignal | null)?.aborted, true, 'the engine trees are killed');
+  await new Promise((r) => setTimeout(r, 80));
+  assert.deepEqual(s.exits, [1]);
+  assert.equal(s.posted.length, before, 'nothing is posted to a dead parent');
+  assert.equal(parentAlive(process.pid), true);
+  assert.equal(parentAlive(0), false);
+  assert.equal(
+    parentAlive(1234, () => {
+      throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+    }),
+    false,
+  );
+  assert.equal(
+    parentAlive(1234, () => {
+      throw Object.assign(new Error('not yours'), { code: 'EPERM' });
+    }),
+    true,
+  );
 });

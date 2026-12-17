@@ -296,6 +296,7 @@ All with `fakeWorker` and mock timers.
 | U-WRK-10 | A runner returning an output outside its staging folder, a missing file, or an empty file is turned into `internal` |
 | U-WRK-11 | Unknown `converterId` → `unsupported-route` |
 | U-WRK-12 | A missing input fails with `input-unreadable` and an empty one with `input-corrupt`, before the runner starts |
+| U-WRK-13 | When main is gone (checked every 2 s by PID) the worker aborts its job, which kills its engine trees, posts nothing and exits |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
 

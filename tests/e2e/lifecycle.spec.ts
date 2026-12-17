@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
+import { processAlive } from '../helpers/process.ts';
 import { addFiles, launch } from './app.ts';
 
 function bigFiles(dir: string, n: number): string[] {
@@ -36,6 +37,28 @@ function stopProcessesMentioning(path: string): void {
       windowsHide: true,
     },
   );
+}
+
+/**
+ * Kills the app as a crash would. POSIX: only the main process, so the test also sees that the
+ * workers' engines die with it. Windows: ChildProcess.kill('SIGKILL') left Playwright's Electron
+ * running, and after killing only the main process its GPU and network processes lived on and a
+ * new start handed over to them (seen on windows-latest); the whole tree is killed instead, which
+ * still leaves the half-written staging folders the next start must clean up.
+ */
+async function killMainOnly(pid: number | undefined): Promise<void> {
+  if (!pid) throw new Error('the app has no process id');
+  if (process.platform === 'win32') {
+    const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+    spawnSync(taskkill, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  } else {
+    process.kill(pid, 'SIGKILL');
+  }
+  const deadline = Date.now() + 10_000;
+  while (processAlive(pid)) {
+    if (Date.now() > deadline) throw new Error(`the app (pid ${pid}) did not die`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 
 /** Windows: how many processes have the folder at `path` on their command line. */
@@ -84,7 +107,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     await run.page.getByLabel('Convert all to').selectOption('bmp');
     await run.page.getByRole('button', { name: 'Start' }).click();
     await expect.poll(() => partials(dir).length, { timeout: 20_000 }).toBeGreaterThan(0);
-    run.app.process().kill('SIGKILL');
+    await killMainOnly(run.app.process().pid);
     await new Promise((r) => setTimeout(r, 500));
     // Engines started by the dead app's workers must not keep running.
     await expect.poll(() => engineProcessesFor(dir), { timeout: 5_000 }).toEqual([]);

@@ -24,6 +24,8 @@ export interface WorkerLoop {
   handle(message: unknown): void;
   /** Resolves when the current job (if any) has settled. */
   idle(): Promise<void>;
+  /** Main is gone: abort the job (killing its engines) and exit without posting. */
+  orphaned(): void;
 }
 
 function inside(dir: string, file: string): boolean {
@@ -157,6 +159,18 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
   };
 
   return {
+    /**
+     * Main is gone (killed or crashed): stop the job, which kills its engine process trees, and
+     * leave. Nobody is listening any more, so nothing is posted. Without this a worker finished
+     * its file first, and on Windows held the dead app's single-instance lock meanwhile.
+     */
+    orphaned() {
+      active?.controller.abort();
+      active = null;
+      for (const pending of pendingHost.values()) pending.reject(new ConvertError('cancelled'));
+      pendingHost.clear();
+      setTimeout(() => deps.exit(1), 50);
+    },
     handle(raw) {
       if (typeof raw !== 'object' || raw === null) return;
       const msg = raw as MainToWorker;
@@ -208,3 +222,17 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
 }
 
 export { isErrorCode };
+
+/** Whether process `pid` still exists (EPERM means it exists but belongs to someone else). */
+export function parentAlive(
+  pid: number,
+  kill: (pid: number, signal: 0) => void = process.kill,
+): boolean {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}

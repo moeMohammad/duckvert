@@ -4,7 +4,7 @@ import { installNativeHook } from './native-hook.ts';
 
 installNativeHook();
 const { RUNNERS } = await import('../converters/runners.ts');
-const { createWorkerLoop } = await import('./loop.ts');
+const { createWorkerLoop, parentAlive } = await import('./loop.ts');
 
 const port = process.parentPort;
 const loop = createWorkerLoop({
@@ -15,3 +15,9 @@ const loop = createWorkerLoop({
 
 port.on('message', (event) => loop.handle(event.data));
 port.postMessage({ type: 'ready' });
+
+// If main dies without cancelling (killed, crashed), stop at once instead of finishing the file.
+const parent = process.ppid;
+setInterval(() => {
+  if (!parentAlive(parent)) loop.orphaned();
+}, 2000).unref();
