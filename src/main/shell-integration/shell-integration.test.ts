@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { test } from 'node:test';
 import { XMLValidator } from 'fast-xml-parser';
 import { tempDir } from '../../../tests/helpers/temp.ts';
@@ -108,7 +108,7 @@ test('U-SHL-04 macOS: the workflow bundle has the expected files, valid plists, 
   assert.equal(root, `/Users/u/Library/Services/${ENTRY_LABEL}.workflow`);
   assert.deepEqual(
     files.map((f) => f.path),
-    [join(root, 'Contents', 'Info.plist'), join(root, 'Contents', 'document.wflow')],
+    [posix.join(root, 'Contents', 'Info.plist'), posix.join(root, 'Contents', 'document.wflow')],
   );
   for (const f of files) assert.equal(XMLValidator.validate(f.content), true, f.path);
   assert.equal(appBundle(exec), "/Applications/Duck & 'Co'.app");
@@ -146,9 +146,11 @@ test('U-SHL-05 Linux: service menu, Nautilus script and Nemo action contents', a
   assert.match(nemo, /^\[Nemo Action\]\n/);
   assert.ok(nemo.includes(`Extensions=${readableExtensions().join(';')};`));
   assert.ok(nemo.includes('Selection=notnone'));
-  // Dolphin and Nautilus run these only when they are executable.
-  assert.equal(statSync(p.dolphin).mode & 0o111, 0o111);
-  assert.equal(statSync(p.nautilus).mode & 0o111, 0o111);
+  // Dolphin and Nautilus run these only when they are executable. Windows has no execute bit.
+  if (process.platform !== 'win32') {
+    assert.equal(statSync(p.dolphin).mode & 0o111, 0o111);
+    assert.equal(statSync(p.nautilus).mode & 0o111, 0o111);
+  }
 });
 
 test('U-SHL-06 Linux: each file is written only if that file manager folder exists', () => {
@@ -282,29 +284,25 @@ test('U-SHL-11 a changed executable path makes start-up install again', async (t
   assert.equal(existsSync(linuxPaths(data).nautilus), false);
 });
 
-test('U-SHL-12 a failed write is reported in detail and does not throw', {
-  skip: process.getuid?.() === 0 ? 'root can write anywhere' : false,
-}, async (t) => {
+test('U-SHL-12 a failed write is reported in detail and does not throw', async (t) => {
   const data = await tempDir(t);
   mkdirSync(join(data, 'nautilus'));
-  chmodSync(join(data, 'nautilus'), 0o555);
-  try {
-    const service = createIntegrationService({
-      integration: createLinuxIntegration({
-        env: { XDG_DATA_HOME: data },
-        home: '/h',
-        execPath: '/x',
-      }),
-      enabled: () => true,
-      setEnabled: async () => {},
-    });
-    await service.sync();
-    const s = await service.status();
-    assert.equal(s.enabled, false);
-    assert.match(s.detail, /Adding the entry failed/);
-  } finally {
-    chmodSync(join(data, 'nautilus'), 0o755);
-  }
+  // A file where the scripts folder must go makes the write fail on every OS and for root;
+  // a read-only folder does not (Windows ignores folder permission bits, root ignores all).
+  writeFileSync(join(data, 'nautilus', 'scripts'), '');
+  const service = createIntegrationService({
+    integration: createLinuxIntegration({
+      env: { XDG_DATA_HOME: data },
+      home: '/h',
+      execPath: '/x',
+    }),
+    enabled: () => true,
+    setEnabled: async () => {},
+  });
+  await service.sync();
+  const s = await service.status();
+  assert.equal(s.enabled, false);
+  assert.match(s.detail, /Adding the entry failed/);
   const unsupported = createIntegrationService({
     integration: null,
     enabled: () => true,

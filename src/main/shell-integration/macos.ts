@@ -1,6 +1,8 @@
 // macOS: a Finder Quick Action (an Automator service) in ~/Library/Services that runs
 // `open -a <Duckvert.app> <files>`. "Open With" comes from the app's document types.
-import { dirname, join } from 'node:path';
+// path.posix: these are macOS paths, and building them the same way on every OS lets the unit
+// tests run on Windows too.
+import { posix } from 'node:path';
 import { ENTRY_LABEL } from './catalogue.ts';
 import { artefactsCurrent, removeArtefacts, writeArtefacts } from './files.ts';
 import type { Artefact, ShellIntegration } from './types.ts';
@@ -15,11 +17,11 @@ export function xmlEscape(s: string): string {
 
 /** Duckvert.app from …/Duckvert.app/Contents/MacOS/Duckvert. */
 export function appBundle(execPath: string): string {
-  return dirname(dirname(dirname(execPath)));
+  return posix.dirname(posix.dirname(posix.dirname(execPath)));
 }
 
 export function workflowPath(home: string): string {
-  return join(home, 'Library', 'Services', `${ENTRY_LABEL}.workflow`);
+  return posix.join(home, 'Library', 'Services', `${ENTRY_LABEL}.workflow`);
 }
 
 const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
@@ -151,9 +153,9 @@ export function documentWflow(app: string): string {
 export function macArtefacts(home: string, execPath: string): Artefact[] {
   const root = workflowPath(home);
   return [
-    { path: join(root, 'Contents', 'Info.plist'), content: infoPlist(), mode: 0o644 },
+    { path: posix.join(root, 'Contents', 'Info.plist'), content: infoPlist(), mode: 0o644 },
     {
-      path: join(root, 'Contents', 'document.wflow'),
+      path: posix.join(root, 'Contents', 'document.wflow'),
       content: documentWflow(appBundle(execPath)),
       mode: 0o644,
     },

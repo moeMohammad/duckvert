@@ -176,6 +176,9 @@ The user wants as few third-party packages as possible. Treat every dependency a
   `git rm --cached -r . && git reset --hard` once to rewrite them.
 - Branch on platform inside `platform-*.ts` or `shell-integration/<os>.ts` files, not inline
   across the codebase.
+- Paths that belong to one OS (a macOS bundle, a Linux data folder, a Windows install dir) are
+  built with `path.posix` or `path.win32`, not the host's `path`, so their unit tests give the
+  same result on every OS (see `candidates.ts`, `macos.ts`, `linux.ts`).
 - Kill process trees, not single PIDs (LibreOffice and ffmpeg both spawn children).
 - IMPLEMENTATION.md section 22 lists design points that are unverified. When your work
   touches one, test it on the real platform and correct the doc.

@@ -3,7 +3,8 @@
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
 **Status:** feature-complete for version 1 and tested on Linux (Fedora) and macOS (Apple
-Silicon). On Windows the app builds and installs, but the test suites do not pass there yet.
+Silicon). On Windows the app builds and installs and the unit tests pass; the other suites
+have not run there yet.
 See [unfinished.md](unfinished.md) for what is not verified.
 
 ## What it does

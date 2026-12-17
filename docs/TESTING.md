@@ -549,7 +549,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-SHL-09 | `uninstall` removes exactly what `install` wrote; running it twice does not fail |
 | U-SHL-10 | `status` reports enabled only when every expected artefact exists and points at the current executable |
 | U-SHL-11 | A changed executable path triggers re-install on start |
-| U-SHL-12 | Failure to write (read-only folder) is reported in `detail` and does not crash start-up |
+| U-SHL-12 | Failure to write (a file stands where a folder must go, so it fails on every OS and as root) is reported in `detail` and does not crash start-up |
 
 ### 6.22 IPC handlers — `src/main/ipc.ts`
 

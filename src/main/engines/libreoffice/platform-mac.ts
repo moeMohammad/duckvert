@@ -1,14 +1,15 @@
 // macOS: mount the dmg read-only, copy the app bundle out with ditto, always detach.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, posix } from 'node:path';
 import { run } from '../../../converters/lib/spawn.ts';
 
 export function attachArgs(dmg: string, mountPoint: string): string[] {
   return ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mountPoint, dmg];
 }
 
+/** macOS paths, built with path.posix so the argument list is the same on every OS. */
 export function dittoArgs(mountPoint: string, target: string): string[] {
-  return [join(mountPoint, 'LibreOffice.app'), join(target, 'LibreOffice.app')];
+  return [posix.join(mountPoint, 'LibreOffice.app'), posix.join(target, 'LibreOffice.app')];
 }
 
 export function detachArgs(mountPoint: string): string[] {

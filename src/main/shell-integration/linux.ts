@@ -2,7 +2,8 @@
 // direct entry is a Dolphin service menu, a Nautilus script and a Nemo action, each written
 // only when that file manager's data folder exists, under $XDG_DATA_HOME (~/.local/share).
 import { existsSync } from 'node:fs';
-import { join } from 'node:path';
+// path.posix for the paths written: they are Linux paths on every OS the unit tests run on.
+import { isAbsolute, posix } from 'node:path';
 import { ENTRY_LABEL, readableExtensions, readableMimeTypes } from './catalogue.ts';
 import { artefactsCurrent, removeArtefacts, writeArtefacts } from './files.ts';
 import type { Artefact, ShellIntegration } from './types.ts';
@@ -16,7 +17,8 @@ export interface LinuxEnv {
 
 export function dataHome(env: Record<string, string | undefined>, home: string): string {
   const x = env.XDG_DATA_HOME;
-  return x?.startsWith('/') ? x : join(home, '.local', 'share');
+  // The host's rule: on Linux, the same as "starts with /"; elsewhere, lets tests use a temp dir.
+  return x && isAbsolute(x) ? x : posix.join(home, '.local', 'share');
 }
 
 /** The AppImage itself, not the copy mounted under /tmp that is running. */
@@ -41,9 +43,9 @@ export function shellQuote(arg: string): string {
 
 export function linuxPaths(data: string) {
   return {
-    dolphin: join(data, 'kio', 'servicemenus', 'duckvert.desktop'),
-    nautilus: join(data, 'nautilus', 'scripts', ENTRY_LABEL),
-    nemo: join(data, 'nemo', 'actions', 'duckvert.nemo_action'),
+    dolphin: posix.join(data, 'kio', 'servicemenus', 'duckvert.desktop'),
+    nautilus: posix.join(data, 'nautilus', 'scripts', ENTRY_LABEL),
+    nemo: posix.join(data, 'nemo', 'actions', 'duckvert.nemo_action'),
   };
 }
 
@@ -56,7 +58,7 @@ export function linuxArtefacts(o: {
   const exec = `${desktopExecArg(o.exe)} %F`;
   const out: Artefact[] = [];
   // Dolphin (KDE) keeps view settings in <data>/dolphin; KIO service menus live in <data>/kio.
-  if (o.exists(join(o.data, 'dolphin')) || o.exists(join(o.data, 'kio'))) {
+  if (o.exists(posix.join(o.data, 'dolphin')) || o.exists(posix.join(o.data, 'kio'))) {
     out.push({
       path: p.dolphin,
       mode: 0o755,
@@ -75,7 +77,7 @@ export function linuxArtefacts(o: {
       ].join('\n'),
     });
   }
-  if (o.exists(join(o.data, 'nautilus'))) {
+  if (o.exists(posix.join(o.data, 'nautilus'))) {
     out.push({
       path: p.nautilus,
       mode: 0o755,
@@ -91,7 +93,7 @@ export function linuxArtefacts(o: {
       ].join('\n'),
     });
   }
-  if (o.exists(join(o.data, 'nemo'))) {
+  if (o.exists(posix.join(o.data, 'nemo'))) {
     out.push({
       path: p.nemo,
       mode: 0o644,
