@@ -209,4 +209,8 @@ The user wants as few third-party packages as possible. Treat every dependency a
 - Do not push unless the user has said to. The remote is `origin` on GitHub, branch `main`.
   Pushing to `main` starts the `ci` workflow on Linux, Windows and macOS; `release` is
   started by hand (see `.github/workflows`).
+- GitHub enforces some of this. The "Protect main" ruleset rejects force-pushes to and
+  deletion of `main`, with no bypass. Secret scanning push protection rejects a push that
+  contains a recognised secret. If a push is blocked, remove the secret from the commits;
+  do not bypass the block.
 - Never commit `resources/bin/`, `out/`, `dist/`, downloads or generated fixtures over 100 KB.
