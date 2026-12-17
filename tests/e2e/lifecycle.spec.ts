@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,24 @@ function bigFiles(dir: string, n: number): string[] {
     copyFileSync(join(GENERATED_FIXTURES_DIR, 'huge-8000.png'), p);
     return p;
   });
+}
+
+/**
+ * Windows: stop processes whose command line names `path`. A killed Electron leaves its crash
+ * handler running on purpose (it outlives a crash to report it), holding the user-data folder.
+ * The path reaches PowerShell through the environment, never inside the command text.
+ */
+function stopProcessesMentioning(path: string): void {
+  if (process.platform !== 'win32') return;
+  spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:DUCKVERT_KILL_PATH) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
+    ],
+    { env: { ...process.env, DUCKVERT_KILL_PATH: path }, stdio: 'ignore', windowsHide: true },
+  );
 }
 
 function engineProcessesFor(dir: string): string[] {
@@ -54,6 +73,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
   } finally {
     // On Windows the killed app's child processes let go of their files a moment after it dies.
     const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
+    stopProcessesMentioning(userData);
     rmSync(dir, gone);
     rmSync(userData, gone);
   }

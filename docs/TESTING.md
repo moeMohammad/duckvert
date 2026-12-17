@@ -595,7 +595,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-13 | Reorder helper: move up, down, to first, to last; indices out of range are ignored |
 | U-RND-14 | Virtual list: visible range for scroll positions at the top, middle and end; for an empty list; for a list shorter than the viewport |
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
-| U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, about a frame later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
+| U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, 100 ms later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
 
 ### 6.25 Updates — `src/shared/update.ts`, `src/main/update/`
 

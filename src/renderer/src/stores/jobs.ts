@@ -34,8 +34,12 @@ export function applyJobEvent(state: JobsState, event: JobEvent): JobsState {
   return applyJobEvents(state, [event]);
 }
 
-/** How long events wait to be applied together: about one frame. */
-export const JOB_EVENT_BATCH_MS = 16;
+/**
+ * How long events wait to be applied together. Main sends progress at most 10 times a second per
+ * job, so 100 ms loses nothing visible, and a 1,000-file batch re-renders 10 times a second
+ * instead of 60 (at 16 ms a sidebar click still took over 500 ms on the Linux CI runner).
+ */
+export const JOB_EVENT_BATCH_MS = 100;
 
 export function createJobsStore(
   schedule: (flush: () => void) => void = (flush) => setTimeout(flush, JOB_EVENT_BATCH_MS),

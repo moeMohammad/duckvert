@@ -892,7 +892,7 @@ Request/response (`ipcRenderer.invoke`):
 Events (main → renderer): `jobs:event` (`JobEvent`), `engines:event`
 (`needed` | `install-progress` | `installed` | `install-failed`), `intake:files` (`InspectResult`),
 `settings:changed` (`Settings`). The renderer's jobs store (`stores/jobs.ts`) applies
-`jobs:event`s in batches about a frame (16 ms) apart: one copy of the job map and one
+`jobs:event`s in batches 100 ms apart (main sends progress at most 10 times a second per job): one copy of the job map and one
 notification per batch, so starting 1,000 jobs does not stall the window (E-CNV-15, U-RND-16).
 
 ```ts
