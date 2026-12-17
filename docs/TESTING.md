@@ -1012,6 +1012,11 @@ data and so are never committed: `phone.heic` (a phone photo; it has GPS coordin
 after the committed and generated folders, and the tests that need them skip with a reason
 when they are absent.
 
+**Electron on Ubuntu CI.** Ubuntu 24.04 blocks unprivileged user namespaces, so Electron cannot
+start its sandbox from `node_modules` and the Markdown/HTML → PDF tests fail with "The SUID
+sandbox helper binary was found, but is not configured correctly". The Linux jobs lift that
+block with `sysctl` first. Tests never pass `--no-sandbox`.
+
 **LibreOffice in CI.** Installed from the runner's package manager before integration
 tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-06`,
 `I-PDF-20` and `I-DAT-04`; a reporter step fails the run if any of them is skipped.

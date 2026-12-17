@@ -30,6 +30,13 @@ manual workflow run) to finish.
   run. ROADMAP M3 asks for "a clean VM of each OS"; Fedora 45 (53 s) and macOS arm64 (real
   26.8.3.1 DMG download, `hdiutil`/`ditto` extract, self-test and conversion) are verified.
   Ubuntu is unverified.
+- **Ubuntu 24.04 and later may not start the AppImage.** These releases block unprivileged user
+  namespaces (AppArmor), and Chromium then needs its setuid `chrome-sandbox` helper, which an
+  AppImage cannot provide. The first CI run on `ubuntu-latest` (2026-12-17) showed this for the
+  print helper started from `node_modules` (fixed in CI with `sysctl`, see TESTING.md section 15).
+  The `.deb` makes the helper setuid when installed, so it should be fine; the AppImage and
+  `app:install` on Ubuntu have not been tried. A fix might be an AppArmor profile, as other
+  Electron apps ship, but `--no-sandbox` is not an option (IMPLEMENTATION.md section 19).
 - M4–M8 tests written for Windows and never run: X-WIN-06 (locked file), K-09 (NSIS silent install
   and uninstall; the `installer.nsh` macro is untested), and the Windows side of K-02, K-04, K-07
   and E-UI-02. (On macOS arm64, X-MAC-01..05, E-ENG-01..07, E-SET-05, E-UI-02, K-01..07, K-10,

@@ -1121,7 +1121,7 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
+| `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | on Linux, lift Ubuntu 24.04's AppArmor block on unprivileged user namespaces (`sysctl kernel.apparmor_restrict_unprivileged_userns=0`) so Electron starts with its normal sandbox, install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
 | `release` | by hand (`workflow_dispatch`); token is read-only | the same checks, then `npm run dist`, upload installers as artifacts |
 
 ## 22. Confirm by running
