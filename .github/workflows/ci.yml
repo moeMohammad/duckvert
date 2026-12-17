@@ -1,9 +1,21 @@
 name: ci
 
-# Manual only: the account's GitHub plan has no build minutes for a three-OS matrix, so pushes
-# do not start it. Run it from the Actions tab when minutes are available.
+# Runs on every push to main and on pull requests; it can also be started by hand from the
+# Actions tab. Standard runners are free for public repositories.
 on:
+  push:
+    branches: [main]
+  pull_request:
   workflow_dispatch:
+
+# Read-only token: pull requests from forks run this workflow, and it never writes to the repo.
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run it replaces.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   test:

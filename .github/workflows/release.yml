@@ -1,8 +1,12 @@
 name: release
 
-# Manual only, like ci.yml: no build minutes on the account's plan.
+# Manual only: start it from the Actions tab to build installers for all three OSes.
 on:
   workflow_dispatch:
+
+# Installers are uploaded as workflow artifacts, which needs no write access to the repo.
+permissions:
+  contents: read
 
 jobs:
   build:

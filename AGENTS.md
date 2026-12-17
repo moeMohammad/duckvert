@@ -11,8 +11,8 @@ compresses files locally: images, video, audio, Office documents, PDFs, and text
 audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
 file size) and M7 (right-click integration) are done on Linux and macOS (arm64). M8 (polish and
 release) is built and all automated tests pass on Linux and macOS (arm64); its release checklist
-still waits for Windows and a manual pass. There is no CI: the user's GitHub plan has no build
-minutes, so the workflows only run when started by hand and nothing has run on Windows. See
+still waits for Windows and a manual pass. CI (`.github/workflows/ci.yml`) runs on pushes to
+`main` and on pull requests, but it has not run yet, so nothing has run on Windows. See
 "Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not be done or
 verified. When a milestone is finished, update the "Current milestone" line there and this
 paragraph.
@@ -87,8 +87,8 @@ until all three are done, whether it came from a roadmap item or from a request 
    | Windows | `electron-builder --win nsis` | Runs `dist/Duckvert Setup <version>.exe /S`: per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu | The installer closes a running Duckvert; tell the user to start it again |
    | macOS | `electron-builder --dir` | `~/Applications/Duckvert.app` | Tell the user to restart Duckvert if it was running |
 
-   There is no CI to do this elsewhere. Do not leave the working tree in a state that does not
-   build. If the build or install fails, fix it before reporting the work as done; if it cannot
+   CI tests the code but does not install it, so this step stays local. Do not leave the
+   working tree in a state that does not build. If the build or install fails, fix it before reporting the work as done; if it cannot
    be fixed, say so and show the error. Never use `sudo` or an administrator prompt for it.
    Install instructions for people are in README.md, "Installing from source".
 
@@ -201,5 +201,6 @@ The user wants as few third-party packages as possible. Treat every dependency a
   only for your own local, unpushed work. Never force-push, never rewrite pushed history,
   never discard changes you did not make.
 - Do not push unless the user has said to. The remote is `origin` on GitHub, branch `main`.
-  Pushing does not start CI (the workflows are manual only, see `.github/workflows`).
+  Pushing to `main` starts the `ci` workflow on Linux, Windows and macOS; `release` is
+  started by hand (see `.github/workflows`).
 - Never commit `resources/bin/`, `out/`, `dist/`, downloads or generated fixtures over 100 KB.

@@ -89,7 +89,7 @@ files are only bundled and may contain React components only.
 
 ```
 duckvert/
-├─ AGENTS.md  CLAUDE.md  README.md  SPEC.md
+├─ AGENTS.md  CLAUDE.md  README.md  SECURITY.md  SPEC.md
 ├─ docs/                     ARCHITECTURE, IMPLEMENTATION, CONVERSIONS, XLSX-LIBRARY, TESTING, ROADMAP
 ├─ package.json  electron.vite.config.ts  electron-builder.yml  tsconfig*.json  biome.json
 ├─ engines.lock.json         pinned ffmpeg and LibreOffice downloads (url, sha256, size)
@@ -1120,8 +1120,8 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 
 | Workflow | Trigger | Steps |
 |---|---|---|
-| `ci` | manual (`workflow_dispatch`); the GitHub plan has no build minutes, so pushes do not start it | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
-| `release` | manual (`workflow_dispatch`) | the same checks, then `npm run dist`, upload installers as artifacts |
+| `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
+| `release` | by hand (`workflow_dispatch`); token is read-only | the same checks, then `npm run dist`, upload installers as artifacts |
 
 ## 22. Confirm by running
 

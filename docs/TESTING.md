@@ -1001,9 +1001,10 @@ What automation cannot judge. Run on each OS before a release; record the result
 ## 15. CI, coverage and flaky tests
 
 **Matrix.** The workflow runs on Linux, Windows and macOS (arm64): policy → unit →
-integration → build → end-to-end → packaged-app tests. It is started by hand only
-(`workflow_dispatch`): the project's GitHub plan has no build minutes, so pushes do not run
-it, and until someone runs it every result in this plan comes from the development machine.
+integration → build → end-to-end → packaged-app tests. It runs on pushes to `main`, on pull
+requests and by hand (`workflow_dispatch`). It has not run yet, so until it does every result in
+this plan comes from the development machines. Tests that need `tests/fixtures/local/` skip in
+CI, because those files are never committed.
 
 **Local fixtures.** `tests/fixtures/local/` (git-ignored) holds real files that carry personal
 data and so are never committed: `phone.heic` (a phone photo; it has GPS coordinates) and

@@ -3,10 +3,10 @@
 What could not be done or verified, and why. Each entry says what is missing and what is
 needed to finish it. Remove an entry when it is resolved.
 
-## Windows (no CI)
+## Windows (CI not run yet)
 
-There is no CI: the user's GitHub plan has no build minutes, so the workflows in
-`.github/workflows` run only when started by hand and have never run. The app is built and
+`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests (standard runners are
+free once the repository is public), but it has never run. The app is built and
 installed on the development machines instead (`npm run app:install`). Everything below has been
 verified on Fedora Linux x64 and macOS arm64 (Apple Silicon), and still needs a Windows PC (or a
 manual workflow run) to finish.
