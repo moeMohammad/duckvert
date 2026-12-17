@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { addFiles, launch } from './app.ts';
@@ -15,9 +15,11 @@ function bigFiles(dir: string, n: number): string[] {
 }
 
 /**
- * Windows: stop processes whose command line names `path`. A killed Electron leaves its crash
- * handler running on purpose (it outlives a crash to report it), holding the user-data folder.
- * The path reaches PowerShell through the environment, never inside the command text.
+ * Windows: stop processes whose command line names the folder at `path`. A killed Electron leaves
+ * its crash handler running on purpose (it outlives a crash to report it), holding the user-data
+ * folder. Matched on the folder's unique name: tmpdir() gives the short 8.3 form
+ * (C:\Users\RUNNER~1\…) while the process may have the long one. The name reaches PowerShell
+ * through the environment, never inside the command text.
  */
 function stopProcessesMentioning(path: string): void {
   if (process.platform !== 'win32') return;
@@ -28,7 +30,11 @@ function stopProcessesMentioning(path: string): void {
       '-Command',
       'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:DUCKVERT_KILL_PATH) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }',
     ],
-    { env: { ...process.env, DUCKVERT_KILL_PATH: path }, stdio: 'ignore', windowsHide: true },
+    {
+      env: { ...process.env, DUCKVERT_KILL_PATH: basename(path) },
+      stdio: 'ignore',
+      windowsHide: true,
+    },
   );
 }
 
@@ -75,7 +81,17 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
     stopProcessesMentioning(userData);
     rmSync(dir, gone);
-    rmSync(userData, gone);
+    if (process.platform === 'win32') {
+      // The test's own scratch folder, not what it checks (the staging folders, above); a
+      // crash handler of the killed app that still holds it on Windows must not fail the run.
+      try {
+        rmSync(userData, gone);
+      } catch (err) {
+        test.info().annotations.push({ type: 'warning', description: `left ${userData}: ${err}` });
+      }
+    } else {
+      rmSync(userData, gone);
+    }
   }
 });
 
