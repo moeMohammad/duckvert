@@ -30,6 +30,7 @@ private copy the first time it is needed.
 | [docs/TESTING.md](docs/TESTING.md) | The test plan: every required test, by ID |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Milestones and acceptance checks |
 | [AGENTS.md](AGENTS.md) | Rules for coding agents (and a good summary for humans) |
+| [SECURITY.md](SECURITY.md) | How to report a vulnerability privately |
 
 ## Development
 
