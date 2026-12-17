@@ -46,13 +46,19 @@ Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold
 
 Runtime: Node.js 24. Package manager: **npm**.
 
-The build dependency tree overrides `tar` to 8.1.9 and app-builder-lib's `semver` to
-7.8.6 to address security advisories. These overrides cross upstream version constraints;
-recheck packaging on all supported platforms when changing them or electron-builder.
+The build dependency tree overrides `tar` to 8.1.9 and, under `app-builder-lib`, overrides
+`semver` to 7.8.6, `minimatch` to 11.0.13, `@electron/asar` to 4.3.4, and `@electron/universal`
+to 3.0.6 to address security advisories (while pinning `filelist`'s `minimatch` to 5.1.9 and
+`rimraf`'s `glob`'s `minimatch` to 3.1.5 so legacy callers keep their expected major versions).
+`app-builder-lib`'s `tar.create`/`tar.extract({ file })`, `Minimatch`, and dynamic-imported
+`@electron/asar`/`@electron/universal` calls are API-compatible with these versions (`node-gyp`
+12.4.0's unused streaming `tar.extract` path is not, and Duckvert compiles no native addons from
+source). These overrides cross upstream version constraints; recheck packaging on all supported
+platforms when changing them or `electron-builder`.
 
-Pinned versions (M0): react and react-dom 19.3.1, sharp 0.35.5, @cantoo/pdf-lib 2.11.1,
+Pinned versions: react and react-dom 19.3.1, sharp 0.35.5, @cantoo/pdf-lib 2.11.1,
 @hyzyla/pdfium 3.0.0, markdown-it 15.0.3, yaml 2.9.1, fast-xml-parser 5.12.1; electron 45.5.0,
-electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.0, typescript 7.0.2, @biomejs/biome 2.6.9,
+electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.1, typescript 7.0.2, @biomejs/biome 2.6.9,
 @playwright/test 1.65.1, @types/node 24.19.4, @types/react 19.3.3, @types/react-dom 19.3.0.
 
 Notes from scaffolding:

@@ -103,11 +103,23 @@ them have automated stand-ins, named after each item.
 
 ## Known limits
 
-- **Dependency audit (2026-12-17).** The critical cross-spawn and high tar findings were
-  addressed. Eleven moderate findings remain in the development packaging tree. Old glob
-  callers use callback APIs that current fixed glob versions removed, so forcing an override
-  would break packaging; wait for compatible upstream fixes. The production-only audit reports
-  no vulnerabilities. The tar override also needs packaging verification on Windows and macOS.
+- **Dependency audit (2026-12-17).** Production dependencies (`npm audit --omit=dev`) have 0
+  vulnerabilities. In the development packaging tree, `electron-builder` 26.18.1 plus scoped
+  overrides (`tar` 8.1.9, and under `app-builder-lib`: `semver` 7.8.6, `minimatch` 11.0.13,
+  `@electron/asar` 4.3.4, `@electron/universal` 3.0.6, keeping `filelist` on `minimatch` 5.1.9
+  and `rimraf`/`glob` on `minimatch` 3.1.5) resolved the critical `cross-spawn`, high `tar`,
+  moderate `semver`, moderate `minimatch`, and `@electron/asar`/`@electron/universal` `glob`
+  findings. Eight moderate findings remain, all propagating from a single unused peer-dependency
+  chain: `electron-builder-squirrel-windows` 26.18.1 → `electron-winstaller` 5.4.0 → `temp`
+  0.9.4 → `rimraf` 2.6.3 → `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g). `temp` 0.9.4 calls `rimraf`'s
+  removed v2 callback API and `rimraf` 2.6.3 calls `glob` 7's removed callback API, so forcing
+  an override on `rimraf` or `glob` would break `temp`. Upstream removed `electron-winstaller` in
+  `electron-builder` v27 (currently prerelease `27.0.0-alpha.17`, disallowed by P-DEP-02 and
+  unverified across platforms); revisit when stable `electron-builder` 27.0.0 releases. Full
+  packaging and packaged-app tests with these overrides passed on Linux (`AppImage`, `rpm`,
+  `deb`, `test:packaged`, `test:e2e:packaged`, `app:install`); Windows and macOS packaging
+  verification of `electron-builder` 26.18.1 and the `tar`, `semver`, `minimatch`,
+  `@electron/asar` and `@electron/universal` overrides is still needed.
 
 - **LibreOffice and network paths on Windows.** The app's LibreOffice profile blocks HTTP,
   HTTPS and FTP fetches (S-16 checks it on Linux). A document that links an image by a
