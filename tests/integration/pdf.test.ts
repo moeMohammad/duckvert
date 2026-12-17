@@ -1,7 +1,7 @@
 // I-PDF: images → PDF, merge, split, PDF → images and text, and the PDF error cases.
 import assert from 'node:assert/strict';
 import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
@@ -25,7 +25,7 @@ async function job(
   const dir = await tempDir(t);
   const copies = inputs.map(([name, format], i) => {
     const p = join(dir, `${i}-${basename(name)}`);
-    copyFileSync(name.startsWith('/') ? name : fixture(name), p);
+    copyFileSync(isAbsolute(name) ? name : fixture(name), p);
     return { path: p, format };
   });
   const j = await runJob({ op, inputs: copies, to, options, outputDir: null }, dir);

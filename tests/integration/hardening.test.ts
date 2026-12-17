@@ -180,19 +180,19 @@ test('S-15 ffmpeg comes from the app, never from PATH', async (t) => {
   const saved = process.env.PATH;
   process.env.PATH = `${dir}${process.platform === 'win32' ? ';' : ':'}${saved ?? ''}`;
   try {
+    // A native path, so the prefix check below holds on Windows too.
+    const resourcesPath = join(await tempDir(t), 'Duckvert', 'resources');
     for (const isPackaged of [false, true]) {
       const loc = ffmpegLocation({
         isPackaged,
-        resourcesPath: '/opt/Duckvert/resources',
+        resourcesPath,
         appPath: REPO_ROOT,
         platform: process.platform,
         arch: process.arch,
       });
       assert.ok(!loc.ffmpeg.startsWith(dir));
       assert.ok(
-        loc.ffmpeg.startsWith(
-          isPackaged ? '/opt/Duckvert/resources' : join(REPO_ROOT, 'resources'),
-        ),
+        loc.ffmpeg.startsWith(isPackaged ? resourcesPath : join(REPO_ROOT, 'resources')),
         loc.ffmpeg,
       );
     }

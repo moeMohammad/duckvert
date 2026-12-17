@@ -249,7 +249,8 @@ export const NAME_VARIANTS = [
   'semi;colon&amp.png',
   `${'long'.repeat(48)}name.png`,
   ...(process.platform === 'win32' ? [] : ['CON.png', 'new\nline.png']),
-].filter((n) => process.platform !== 'win32' || !/["]/.test(n));
+  // Windows forbids " in names; keep the apostrophe case there.
+].map((n) => (process.platform === 'win32' ? n.replaceAll('"', '') : n));
 
 async function names() {
   mkdirSync(path('names'), { recursive: true });

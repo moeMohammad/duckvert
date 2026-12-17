@@ -67,10 +67,19 @@ export function mapSharpError(err: unknown): ConvertError {
   if (/pixel limit/i.test(message)) {
     return new ConvertError('too-large', 'This image has too many pixels to convert safely.');
   }
-  if (/ENOENT|EACCES|EPERM|no such file/i.test(message)) {
+  if (/ENOENT|EACCES|EPERM|EBUSY|no such file/i.test(message)) {
     return new ConvertError('input-unreadable', 'The file could not be read.');
   }
   return new ConvertError('input-corrupt', `The image could not be decoded: ${message}`);
+}
+
+/** Reads an input file, mapping a failure to a ConvertError. */
+export async function readInput(path: string): Promise<Buffer> {
+  try {
+    return await readFile(path);
+  } catch (err) {
+    throw mapSharpError(err);
+  }
 }
 
 async function loadSource(
@@ -80,7 +89,9 @@ async function loadSource(
 ): Promise<Source> {
   const first = req.inputs[0];
   if (!first) throw new ConvertError('internal', 'No input.');
-  let input: string | Buffer = first.path;
+  // sharp gets the bytes, not the path: libvips cannot open Windows paths over 260 characters,
+  // reports a file locked by another program as undecodable, and can keep the file open.
+  let input: string | Buffer;
   if (first.format === 'heic' || first.format === 'bmp') {
     input = await decodeToPng(first.path, first.format, req.stagingDir, ctx);
   } else if (first.format === 'ico') {
@@ -89,6 +100,8 @@ async function loadSource(
     input = entry.isPng
       ? data.subarray(entry.offset, entry.offset + entry.size)
       : await decodeToPng(first.path, 'ico', req.stagingDir, ctx, { streamIndex: entry.index });
+  } else {
+    input = await readInput(first.path);
   }
   let meta: Metadata;
   try {

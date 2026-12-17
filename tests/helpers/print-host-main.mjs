@@ -1,11 +1,15 @@
-// Electron main process for integration tests: the app's real print host, driven over stdin.
+// Electron main process for integration tests: the app's real print host, driven over the
+// local socket named in DUCKVERT_PRINT_SOCKET (tests/helpers/print-host.ts says why not stdin).
 // One JSON request per line; each answer is a line starting with "@@print ".
 // No top-level await: in an ESM main, Electron holds back "ready" until the module has loaded.
 import { writeFile } from 'node:fs/promises';
+import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import { app } from 'electron';
 
-const say = (m) => process.stdout.write(`@@print ${JSON.stringify(m)}\n`);
+const socket = connect(process.env.DUCKVERT_PRINT_SOCKET ?? '');
+socket.on('error', () => app.quit());
+const say = (m) => socket.write(`@@print ${JSON.stringify(m)}\n`);
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
   const { createPrintHost } = await import('../../src/main/host/print-to-pdf.ts');
@@ -17,7 +21,7 @@ app.whenReady().then(async () => {
       ? { timeoutMs: Number(process.env.DUCKVERT_PRINT_TIMEOUT_MS) }
       : {}),
   });
-  const lines = createInterface({ input: process.stdin });
+  const lines = createInterface({ input: socket });
   lines.on('line', (line) => {
     const r = JSON.parse(line);
     host.printToPdf(r.htmlPath, r.outPath, r.page, r.folders).then(

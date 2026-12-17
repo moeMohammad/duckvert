@@ -1,6 +1,11 @@
 import { spawnSync } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
 import sharp from 'sharp';
 import { FFMPEG } from './engines.ts';
+
+// libvips' operation cache keeps files open, and Windows then refuses to delete a test's temp
+// folder (EBUSY). sharp is one instance per process, so this covers every test that loads it.
+sharp.cache(false);
 
 export interface ImageProbe {
   format: string | undefined;
@@ -18,7 +23,8 @@ export interface ImageProbe {
 
 /** sharp reads most formats; BMP and ICO are decoded to PNG by the bundled ffmpeg first. */
 export async function readableImage(file: string | Buffer): Promise<string | Buffer> {
-  if (typeof file !== 'string' || !/\.(bmp|ico)$/i.test(file)) return file;
+  if (typeof file !== 'string') return file;
+  if (!/\.(bmp|ico)$/i.test(file)) return readFile(file);
   const r = spawnSync(
     FFMPEG.ffmpeg,
     ['-v', 'error', '-i', file, '-frames:v', '1', '-c:v', 'png', '-f', 'image2pipe', 'pipe:1'],

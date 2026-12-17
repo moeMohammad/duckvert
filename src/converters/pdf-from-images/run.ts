@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
 import sharp, { type Metadata } from 'sharp';
 import { ConvertError } from '../../shared/jobs.ts';
-import { mapSharpError, PIXEL_LIMIT } from '../image/run.ts';
+import { mapSharpError, PIXEL_LIMIT, readInput } from '../image/run.ts';
 import { decodeToPng } from '../lib/bridge.ts';
 import { largestEntry, readIcoDirectory } from '../lib/ico.ts';
 import { MM_TO_PT, PAGE_SIZES, savePdf } from '../lib/pdf.ts';
@@ -31,7 +31,7 @@ async function sourceFor(
       ? data.subarray(e.offset, e.offset + e.size)
       : decodeToPng(input.path, 'ico', req.stagingDir, ctx, { streamIndex: e.index });
   }
-  return input.path;
+  return readInput(input.path);
 }
 
 async function embed(

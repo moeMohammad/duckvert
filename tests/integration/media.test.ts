@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
@@ -26,7 +26,7 @@ async function convert(
 ) {
   const dir = await tempDir(t);
   const src = join(dir, basename(name));
-  copyFileSync(name.startsWith('/') ? name : fixture(name), src);
+  copyFileSync(isAbsolute(name) ? name : fixture(name), src);
   const job = await runJob(
     { op: 'convert', inputs: [{ path: src, format: from }], to, options, outputDir: null },
     dir,

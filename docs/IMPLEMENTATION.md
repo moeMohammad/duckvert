@@ -1038,8 +1038,13 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 - File-system errors in main map the same way (`src/main/queue/errors.ts`): `ENOSPC` →
   `disk-full`; `EACCES`/`EPERM`/`EROFS` → `permission-denied`; a missing output folder →
   `permission-denied` with a message saying the folder is gone.
-- sharp errors: "pixel limit" → `too-large`; missing file → `input-unreadable`; anything else
-  → `input-corrupt`. Images over 16,383 × 16,383 pixels are refused from their header.
+- sharp errors: "pixel limit" → `too-large`; a missing, unreadable or locked file (`ENOENT`,
+  `EACCES`, `EPERM`, `EBUSY`) → `input-unreadable`; anything else → `input-corrupt`. Images over
+  16,383 × 16,383 pixels are refused from their header.
+- The `image` and `pdf-from-images` runners read an input file with `readFile` and give sharp
+  the bytes, never the path. On Windows libvips cannot open paths over 260 characters, reports a
+  file locked by another program as undecodable, and its operation cache can keep a file open so
+  it cannot be deleted. Node's `fs` handles all three.
 - Main logs to `<userData>/logs/main.log` with the local logger (5 MB, one rotation). File
   paths are logged; file contents never are.
 - The renderer shows the message for the code and offers the log under "Details", with a copy button.

@@ -316,10 +316,11 @@ test('I-PIP-12 source and output on different file systems work', async (t) => {
 test('I-PIP-13 an output folder with spaces and non-ASCII characters works', async (t) => {
   const dir = await tempDir(t);
   const names = ['with spaces', 'ünïcødé 文件 🦆'];
-  if (process.platform === 'win32') names.push('long'.repeat(70));
+  // Over 260 characters in all; one name may not exceed 255 on NTFS.
+  if (process.platform === 'win32') names.push(join(...Array(4).fill('long'.repeat(20))));
   for (const n of names) {
     const out = join(dir, n);
-    mkdirSync(out);
+    mkdirSync(out, { recursive: true });
     const h = jobHarness(dir, { pool: realPool(t) });
     const { ids } = await h.queue.enqueue([spec(put(dir, 'p.png'), 'webp', { outputDir: out })]);
     const [job] = await h.waitFor(ids);
