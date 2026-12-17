@@ -50,5 +50,10 @@ export function convertFilter(from: string, to: string, pdf: PdfOptions): string
 export function inputFilter(from: string, to: string): string | undefined {
   if (from === 'pdf' && to === 'docx') return 'writer_pdf_import';
   if (from === 'html') return 'HTML (StarWriter)';
+  // Left to guess, LibreOffice opens a damaged .ppt as a Writer document, and on Windows the
+  // PowerPoint export then aborts soffice without a file (and Windows Error Reporting can hold
+  // the exit for over 30 s). Named, the import fails at once with "source file could not be
+  // loaded" (input-corrupt). LibreOffice imports only PowerPoint 97 and later anyway.
+  if (from === 'ppt') return 'MS PowerPoint 97';
   return undefined;
 }

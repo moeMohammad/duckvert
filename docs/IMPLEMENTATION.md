@@ -724,6 +724,10 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
   `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.
 - PDF → DOCX adds `--infilter=writer_pdf_import`. HTML → DOCX adds
   `--infilter="HTML (StarWriter)"` so the document opens in Writer rather than Writer/Web.
+  Every `.ppt` input adds `--infilter="MS PowerPoint 97"`: left to guess, LibreOffice opens a
+  damaged `.ppt` as a Writer document, and on Windows the PowerPoint export then aborts soffice
+  without a file (Windows Error Reporting logged the crash and once held the exit past 30 s).
+  Named, the import fails at once with "source file could not be loaded" (`input-corrupt`).
 - LibreOffice can exit 0 without writing a file. Treat a missing or empty output as
   `engine-failed`. It exits 1, printing "source file could not be loaded" on stdout, for a
   document it cannot open; that is `input-corrupt`. The runner (`lib/office-run.ts`) converts

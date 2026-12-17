@@ -651,6 +651,7 @@ test('U-LO-22 filter strings for each target, with PDF options and input filters
   assert.equal(inputFilter('pdf', 'docx'), 'writer_pdf_import');
   assert.equal(inputFilter('html', 'docx'), 'HTML (StarWriter)');
   assert.equal(inputFilter('docx', 'pdf'), undefined);
+  for (const to of ['pdf', 'pptx', 'odp']) assert.equal(inputFilter('ppt', to), 'MS PowerPoint 97');
 });
 
 test('U-LO-23 exit 0 with no output file gives engine-failed', { skip: posix }, async (t) => {

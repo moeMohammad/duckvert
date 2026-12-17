@@ -141,7 +141,8 @@ for (const route of ROUTES) {
       writeFileSync(bad, data);
       const started = Date.now();
       const job = await runJob(specFor(route, bad), dir);
-      assert.ok(Date.now() - started < 30_000);
+      const ms = Date.now() - started;
+      assert.ok(ms < 30_000, `${kind}: ${ms} ms, ${job.status} ${JSON.stringify(job.error)}`);
       // A truncated file that still decodes (formats with redundancy) may succeed; it must
       // never leave anything else behind.
       if (job.status === 'failed') {
