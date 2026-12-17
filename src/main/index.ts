@@ -30,7 +30,7 @@ import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
 import { parseLibreOfficeLock } from './engines/lock.ts';
 import { createHandlers, createReceivedPaths } from './handlers.ts';
 import { createPrintHost } from './host/print-to-pdf.ts';
-import { createPrintWindow } from './host/print-window.ts';
+import { createPrintWindow, preparePrintRenderer } from './host/print-window.ts';
 import { inspectPaths } from './inspect.ts';
 import { createIntake, pathsFromArgv, startOrHandOver } from './intake.ts';
 import { createDispatcher, registerIpc } from './ipc.ts';
@@ -46,6 +46,7 @@ import { createIntegrationService, createShellIntegration } from './shell-integr
 import { readTestHooks } from './test-hooks.ts';
 import { mainWindowOptions } from './window-options.ts';
 
+preparePrintRenderer();
 const hooks = readTestHooks(process.env, app.isPackaged);
 if (hooks.userData) app.setPath('userData', hooks.userData);
 const userData = app.getPath('userData');

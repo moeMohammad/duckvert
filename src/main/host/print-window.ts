@@ -1,12 +1,21 @@
 // The real print window for createPrintHost: hidden, sandboxed, scripts off, no preload, an
 // in-memory session whose every request is checked by isAllowedPrintRequest.
-import { BrowserWindow, powerSaveBlocker, session } from 'electron';
+import { app, BrowserWindow, powerSaveBlocker, session } from 'electron';
 import {
   isAllowedPrintRequest,
   PRINT_PARTITION,
   PRINT_WEB_PREFERENCES,
   type PrintWindow,
 } from './print-to-pdf.ts';
+
+/**
+ * Call before the app is ready. Chromium lowers the priority of a renderer whose windows are all
+ * hidden, and the print window is never shown; on a busy macOS machine such a renderer starved
+ * past the 120 s limit (reproduced on CI with the CPUs kept busy and no LibreOffice at all).
+ */
+export function preparePrintRenderer(): void {
+  app.commandLine.appendSwitch('disable-renderer-backgrounding');
+}
 
 export function createPrintWindow(): PrintWindow {
   // No "persist:" prefix: the partition lives in memory and shares nothing with the app.

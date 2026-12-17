@@ -6,7 +6,10 @@ import { writeFile } from 'node:fs/promises';
 import { connect } from 'node:net';
 import { createInterface } from 'node:readline';
 import { app } from 'electron';
+import { preparePrintRenderer } from '../../src/main/host/print-window.ts';
 
+// As the app does: before ready, or the hidden print window's renderer can starve on a busy CPU.
+preparePrintRenderer();
 const socket = connect(process.env.DUCKVERT_PRINT_SOCKET ?? '');
 socket.on('error', () => app.quit());
 const say = (m) => socket.write(`@@print ${JSON.stringify(m)}\n`);

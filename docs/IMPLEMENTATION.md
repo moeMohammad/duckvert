@@ -741,11 +741,14 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 ## 12. Print to PDF — `src/main/host/print-to-pdf.ts`
 
 - One hidden `BrowserWindow`, created on first use: `sandbox: true`, `javascript: false`,
-  no preload, its own in-memory session (`partition: 'print'`), `backgroundThrottling: false`
-  (it is never shown). From load until the PDF is written it holds
-  `powerSaveBlocker.start('prevent-app-suspension')`: on macOS CI, whenever LibreOffice started
-  at the same time, the first loads stalled past the time limit, which App Nap of a background
-  app with only hidden windows would explain. Unconfirmed until CI passes (section 22).
+  no preload, its own in-memory session (`partition: 'print'`), `backgroundThrottling: false`.
+- The window is never shown, so Chromium lowers its renderer's process priority, and on a busy
+  macOS machine that renderer starved: the first loads stalled past the 120 s limit. Reproduced
+  on CI with every core kept busy and no LibreOffice installed (in the `ci` job LibreOffice's
+  tests were the load). Main therefore starts with `--disable-renderer-backgrounding`
+  (`preparePrintRenderer()`, called before ready; the test print helper does the same). The
+  window also holds `powerSaveBlocker.start('prevent-app-suspension')` from load until the PDF
+  is written, so App Nap cannot suspend a print while Duckvert is in the background.
 - `session.webRequest.onBeforeRequest` cancels everything except `file:` URLs inside the
   source file's folder.
 - Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.
