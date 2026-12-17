@@ -75,18 +75,21 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
   asNode.stdout?.on('data', (b: Buffer) => {
     out += b.toString();
   });
-  t.after(() => {
-    asNode.kill('SIGKILL');
-  });
-  const log = join(userData, 'logs', 'main.log');
-  const started = await waitFor(
-    () => existsSync(log) && readFileSync(log, 'utf8').includes('starting'),
-    30_000,
-    200,
-  );
-  assert.ok(started, 'the app started as the app');
-  assert.ok(!out.includes('RAN-AS-NODE'), 'ran as Node');
-  asNode.kill('SIGKILL');
+  try {
+    const log = join(userData, 'logs', 'main.log');
+    const started = await waitFor(
+      () => existsSync(log) && readFileSync(log, 'utf8').includes('starting'),
+      30_000,
+      200,
+    );
+    t.diagnostic(`S-09 with ELECTRON_RUN_AS_NODE: started as the app = ${started}`);
+    assert.ok(started, 'the app started as the app');
+    assert.ok(!out.includes('RAN-AS-NODE'), 'ran as Node');
+  } finally {
+    // The whole tree, awaited: on Windows ChildProcess.kill leaves Electron running, and its
+    // open pipe kept this test file alive for an hour on windows-latest.
+    await killTreeAndWait(asNode);
+  }
 
   const port = 9339;
   const data2 = await tempDir(t);
@@ -94,24 +97,34 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
     env: { ...process.env, DUCKVERT_USER_DATA: data2, XDG_DATA_HOME: join(data2, 'xdg') },
     stdio: 'ignore',
   });
-  t.after(() => {
-    inspect.kill('SIGKILL');
-  });
-  const log2 = join(data2, 'logs', 'main.log');
-  assert.ok(
-    await waitFor(
+  try {
+    const log2 = join(data2, 'logs', 'main.log');
+    const started = await waitFor(
       () => existsSync(log2) && readFileSync(log2, 'utf8').includes('starting'),
       30_000,
       200,
-    ),
-  );
-  const listening = await new Promise<boolean>((resolve) => {
-    const socket = createConnection({ host: '127.0.0.1', port });
-    socket.once('connect', () => {
-      socket.destroy();
-      resolve(true);
+    );
+    t.diagnostic(`S-09 with --inspect: started = ${started}`);
+    assert.ok(started);
+    const listening = await new Promise<boolean>((resolve) => {
+      const socket = createConnection({ host: '127.0.0.1', port });
+      const timer = setTimeout(() => {
+        socket.destroy();
+        resolve(false);
+      }, 5000);
+      socket.once('connect', () => {
+        clearTimeout(timer);
+        socket.destroy();
+        resolve(true);
+      });
+      socket.once('error', () => {
+        clearTimeout(timer);
+        resolve(false);
+      });
     });
-    socket.once('error', () => resolve(false));
-  });
-  assert.equal(listening, false, 'an inspector port is open');
+    t.diagnostic(`S-09 inspector port open = ${listening}`);
+    assert.equal(listening, false, 'an inspector port is open');
+  } finally {
+    await killTreeAndWait(inspect);
+  }
 });

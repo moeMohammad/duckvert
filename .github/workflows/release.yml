@@ -71,9 +71,11 @@ jobs:
       - name: Packaged-app tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:packaged
+        timeout-minutes: 20
       - name: Packaged-app tests
         if: runner.os != 'Linux'
         run: npm run test:packaged
+        timeout-minutes: 20
       # Names come from artifactName in electron-builder.yml (Duckvert-<version>-<arch>.<ext>).
       # The rpm and deb are kept here for testing but are not published.
       - uses: actions/upload-artifact@v4

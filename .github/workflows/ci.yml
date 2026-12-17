@@ -113,9 +113,11 @@ jobs:
       - name: Packaged-app tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:packaged
+        timeout-minutes: 20
       - name: Packaged-app tests
         if: runner.os != 'Linux'
         run: npm run test:packaged
+        timeout-minutes: 20
 
       - name: Upload test artifacts on failure
         if: failure()
