@@ -3,31 +3,40 @@
 What could not be done or verified, and why. Each entry says what is missing and what is
 needed to finish it. Remove an entry when it is resolved.
 
-## Windows (CI not run yet)
+## Windows (CI has started running)
 
-`.github/workflows/ci.yml` runs on pushes to `main` and on pull requests (standard runners are
-free once the repository is public), but it has never run. The app is built and
-installed on the development machines instead (`npm run app:install`). Everything below has been
-verified on Fedora Linux x64 and macOS arm64 (Apple Silicon), and still needs a Windows PC (or a
-manual workflow run) to finish.
+CI first ran on 2026-12-17 (`ci` on `main`, `release` on tags `v0.1.0-rc.1` to `rc.5`). Where
+things stand after rc.5:
+
+- **Windows without LibreOffice (`release`):** lint, typecheck, unit (435 pass, 14 skipped) and
+  integration (1,845 pass, 0 fail, 280 skipped: the LibreOffice tests, since the release job does
+  not install it) pass. K-01 then failed only in its clean-up; fixed after rc.5, not yet re-run.
+- **Windows with LibreOffice (`ci`):** I-OFF-09 (a conversion while another LibreOffice runs with
+  its own profile) timed out, cause unknown; the next run prints the job log (the harness now
+  gives LibreOffice 120 s, under the test's 180 s). I-ALL-06 for a truncated `.ppt` → `pptx` gave
+  `engine-failed` instead of `input-corrupt`; the assertion now prints the error to find the exit
+  code. The test file then hung for 80 minutes because only `soffice.exe` was killed; fixed with
+  a tree kill, and integration steps now stop after 40 minutes.
+- **macOS with LibreOffice (`ci`):** the first markup → PDF prints (I-MRK-02, I-MRK-03) time out
+  whenever LibreOffice tests run at the same time; without LibreOffice (`release`) they pass.
+  `backgroundThrottling: false` did not help; holding `prevent-app-suspension` during a print
+  (App Nap) is the current attempt, unconfirmed.
+- **Publishing a GitHub Release** has not happened yet: every tag so far failed a test first.
 
 - **M0 "done when": CI passes lint, typecheck, one unit test and one e2e launch test on all
   three OSes; `ffmpeg -version` runs from the fetched binary in CI.** Not run on Windows. On
   Linux and macOS arm64 all of these pass locally (`npm run lint`, `typecheck`, `test`,
   `test:e2e`, `test:integration` X-ALL-02 / X-MAC-02, `test:packaged` K-01 and K-05).
 - **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
-- **The tag-triggered release (`release.yml`, 2026-12-17) has never run.** Locally checked: the
-  AppImage comes out as `Duckvert-<version>-x86_64.AppImage`, and P-PKG-03 keeps the workflow's
-  file names equal to `artifactName`. Not checked: the Windows and macOS file names on real
-  runners, `gh release create` with `--generate-notes` plus `--notes`, and the re-run path
-  (`--clobber`). The first `v*` tag push (or a prerelease tag such as `v0.1.0-rc.1`, with
-  `package.json` set to match) will show it.
+- **The publish job of `release.yml` has never run.** The build jobs have, on all three OSes.
+  Not checked: the Windows and macOS file names on real runners, `gh release create` with
+  `--generate-notes` plus `--notes`, and the re-run path (`--clobber`).
 - TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". All
   automated suites now pass on Linux and macOS arm64; Windows has not been run. Platform-specific
   code that has never run: `taskkill` tree-kill, `attrib +h` on staging folders (X-WIN-03),
   Windows path rules in commit, native sharp in the worker on Windows.
-- `npm test` passes on Windows 11 (2026-12-17); `test:integration`, `test:e2e` and
-  `test:packaged` have not run on Windows.
+- `npm test` passes on Windows 11 (2026-12-17) and on the Windows CI runner; `test:integration`
+  passes there apart from the LibreOffice items above. `test:e2e` has not finished on Windows.
 - M1 tests that need Windows and were not run: X-WIN-01, X-WIN-03, X-WIN-07. (On macOS, X-MAC-03
   and native sharp in the worker pass.)
 - M2 tests that need Windows and were not run: X-WIN-02 (taskkill). (On macOS, X-MAC-02 passes.)

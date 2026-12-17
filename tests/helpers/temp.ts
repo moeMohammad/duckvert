@@ -9,6 +9,7 @@ interface HasAfter {
 /** A unique folder under the OS temp folder, removed when the test ends. */
 export async function tempDir(t: HasAfter, prefix = 'duckvert-test-'): Promise<string> {
   const dir = await mkdtemp(join(tmpdir(), prefix));
-  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }));
+  // Windows releases a file a moment after the process holding it exits; retry for ~3 s.
+  t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 15, retryDelay: 200 }));
   return dir;
 }

@@ -1,6 +1,6 @@
 // The real print window for createPrintHost: hidden, sandboxed, scripts off, no preload, an
 // in-memory session whose every request is checked by isAllowedPrintRequest.
-import { BrowserWindow, session } from 'electron';
+import { BrowserWindow, powerSaveBlocker, session } from 'electron';
 import {
   isAllowedPrintRequest,
   PRINT_PARTITION,
@@ -38,18 +38,36 @@ export function createPrintWindow(): PrintWindow {
   wc.on('will-attach-webview', (event) => event.preventDefault());
   wc.setAudioMuted(true);
 
+  // The window is never shown, so while the app is in the background macOS may suspend it (App
+  // Nap) and a load stalls past the time limit; seen on macOS CI whenever LibreOffice started.
+  // Held from load until the PDF is made.
+  let blocker: number | null = null;
+  const hold = () => {
+    if (blocker === null) blocker = powerSaveBlocker.start('prevent-app-suspension');
+  };
+  const release = () => {
+    if (blocker !== null && powerSaveBlocker.isStarted(blocker)) powerSaveBlocker.stop(blocker);
+    blocker = null;
+  };
+
   return {
     allowFolders(f) {
       folders = [...f];
     },
     async load(url) {
+      hold();
       // Resolves on did-finish-load; sub-resources the filter cancelled do not stop it.
       await wc.loadURL(url);
     },
     async print(options) {
-      return wc.printToPDF(options);
+      try {
+        return await wc.printToPDF(options);
+      } finally {
+        release();
+      }
     },
     destroy() {
+      release();
       if (!win.isDestroyed()) win.destroy();
     },
   };

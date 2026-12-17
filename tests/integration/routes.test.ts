@@ -148,7 +148,7 @@ for (const route of ROUTES) {
         // Half of a text data file can still parse (YAML especially), just into another shape.
         const allowed = ['input-corrupt', 'input-unreadable'];
         if (route.converterId === 'data' && kind === 'truncated') allowed.push('shape-mismatch');
-        assert.ok(allowed.includes(job.error?.code ?? ''), `${kind}: ${job.error?.code}`);
+        assert.ok(allowed.includes(job.error?.code ?? ''), `${kind}: ${JSON.stringify(job.error)}`);
         assert.deepEqual(await listTree(sub), [basename(src)]);
       } else {
         assert.equal(kind, 'truncated', `${kind} input was accepted`);

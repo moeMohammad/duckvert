@@ -108,7 +108,8 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
     engines: () => ({
       ffmpeg: FFMPEG.ffmpeg,
       ffprobe: FFMPEG.ffprobe,
-      officeTimeoutMs: 180_000,
+      // Under the 180 s test timeout, so a stuck conversion fails with its log instead.
+      officeTimeoutMs: 120_000,
       ...options.engines,
     }),
     libreoffice: options.libreoffice ?? {

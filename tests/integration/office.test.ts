@@ -20,7 +20,7 @@ import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probePdf } from '../helpers/probes.ts';
-import { processAlive, waitFor } from '../helpers/process.ts';
+import { killTreeAndWait, processAlive, waitFor } from '../helpers/process.ts';
 import { jobHarness, runJob } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
@@ -179,14 +179,16 @@ test('I-OFF-09 conversion works while another LibreOffice runs with its own prof
 }, async (t) => {
   const userProfile = await tempDir(t, 'duckvert-user-lo-');
   const other = startUserInstance(userProfile);
-  t.after(() => {
-    if (other.pid && process.platform !== 'win32') process.kill(-other.pid, 'SIGKILL');
-    else other.kill('SIGKILL');
-  });
-  await waitFor(() => existsSync(join(userProfile, 'user')), 20_000, 100);
-  const { job, out } = await convert(t, 'office/text.docx', 'docx', 'pdf');
-  ok(job);
-  assert.ok((await probePdf(out)).pages >= 1);
+  try {
+    await waitFor(() => existsSync(join(userProfile, 'user')), 20_000, 100);
+    const { job, out } = await convert(t, 'office/text.docx', 'docx', 'pdf');
+    ok(job);
+    assert.ok((await probePdf(out)).pages >= 1);
+  } finally {
+    // The whole tree: on Windows soffice.exe is a launcher, and a soffice.bin left running holds
+    // this test file open for good (it hung CI for 80 minutes).
+    await killTreeAndWait(other);
+  }
 });
 
 test('I-OFF-10 two queued office jobs both succeed, one after the other', { skip }, async (t) => {

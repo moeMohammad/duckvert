@@ -79,13 +79,17 @@ jobs:
       - name: Integration tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:integration
+        # A test file that never exits (a process left running) must not hold the runner for hours.
+        timeout-minutes: 40
       - name: Integration tests
         if: runner.os != 'Linux'
         run: npm run test:integration
+        timeout-minutes: 40
 
       - name: Integration tests on sharp's WebAssembly build (as the app runs on Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:integration:wasm
+        timeout-minutes: 40
 
       - run: npm run build
 

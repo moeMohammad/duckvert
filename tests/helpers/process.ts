@@ -1,4 +1,6 @@
+import { type ChildProcess, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /** Whether a process with this PID still exists (zombies count as gone on POSIX). */
 export function processAlive(pid: number): boolean {
@@ -28,4 +30,33 @@ export async function waitFor(fn: () => boolean, timeoutMs: number, stepMs = 25)
     await new Promise((r) => setTimeout(r, stepMs));
   }
   return fn();
+}
+
+/**
+ * Kills a child and everything it started, and waits until the child has exited. On Windows a
+ * launcher (soffice.exe, Electron) leaves its children running when only it is killed, and they
+ * keep files and pipes open. Children spawned `detached` on POSIX are killed by process group.
+ */
+export async function killTreeAndWait(child: ChildProcess, timeoutMs = 10_000): Promise<void> {
+  const exited =
+    child.exitCode !== null || child.signalCode !== null
+      ? Promise.resolve()
+      : new Promise<void>((r) => child.once('exit', () => r()));
+  const pid = child.pid;
+  if (pid) {
+    if (process.platform === 'win32') {
+      const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
+      spawnSync(taskkill, ['/PID', String(pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      });
+    } else {
+      try {
+        process.kill(-pid, 'SIGKILL');
+      } catch {
+        child.kill('SIGKILL');
+      }
+    }
+  }
+  await Promise.race([exited, new Promise((r) => setTimeout(r, timeoutMs))]);
 }

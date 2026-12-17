@@ -738,8 +738,10 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 
 - One hidden `BrowserWindow`, created on first use: `sandbox: true`, `javascript: false`,
   no preload, its own in-memory session (`partition: 'print'`), `backgroundThrottling: false`
-  (it is never shown; throttled as a background page, its first load once stalled past the
-  time limit on macOS CI while LibreOffice was starting).
+  (it is never shown). From load until the PDF is written it holds
+  `powerSaveBlocker.start('prevent-app-suspension')`: on macOS CI, whenever LibreOffice started
+  at the same time, the first loads stalled past the time limit, which App Nap of a background
+  app with only hidden windows would explain. Unconfirmed until CI passes (section 22).
 - `session.webRequest.onBeforeRequest` cancels everything except `file:` URLs inside the
   source file's folder.
 - Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.

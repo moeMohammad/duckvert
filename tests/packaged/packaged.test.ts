@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { readFuses } from '../helpers/fuses.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
-import { waitFor } from '../helpers/process.ts';
+import { killTreeAndWait, waitFor } from '../helpers/process.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { findPackagedApp, NOT_BUILT } from './packaged-app.ts';
 
@@ -24,23 +24,25 @@ test('K-01 the packaged app starts and reports its version', {
     env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: join(userData, 'xdg') },
     stdio: 'ignore',
   });
-  t.after(() => {
-    child.kill('SIGKILL');
-  });
-  const log = join(userData, 'logs', 'main.log');
-  const started = await waitFor(
-    () => existsSync(log) && readFileSync(log, 'utf8').includes(`Duckvert ${version} starting`),
-    30_000,
-    200,
-  );
-  assert.ok(started, `no start-up line in ${log}`);
-  assert.match(readFileSync(log, 'utf8'), /"packaged":true/);
-  const windowUp = await waitFor(
-    () => readFileSync(log, 'utf8').includes('window created'),
-    30_000,
-    200,
-  );
-  assert.ok(windowUp, 'window was not created');
+  try {
+    const log = join(userData, 'logs', 'main.log');
+    const started = await waitFor(
+      () => existsSync(log) && readFileSync(log, 'utf8').includes(`Duckvert ${version} starting`),
+      30_000,
+      200,
+    );
+    assert.ok(started, `no start-up line in ${log}`);
+    assert.match(readFileSync(log, 'utf8'), /"packaged":true/);
+    const windowUp = await waitFor(
+      () => readFileSync(log, 'utf8').includes('window created'),
+      30_000,
+      200,
+    );
+    assert.ok(windowUp, 'window was not created');
+  } finally {
+    // Before the user-data folder is removed: Electron's helper processes still write to it.
+    await killTreeAndWait(child);
+  }
 });
 
 test('K-05 the fuses have the documented values', { skip: app ? false : NOT_BUILT }, () => {
