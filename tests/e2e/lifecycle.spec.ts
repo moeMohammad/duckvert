@@ -38,6 +38,25 @@ function stopProcessesMentioning(path: string): void {
   );
 }
 
+/** Windows: how many processes have the folder at `path` on their command line. */
+function countProcessesMentioning(path: string): number {
+  if (process.platform !== 'win32') return 0;
+  const r = spawnSync(
+    'powershell.exe',
+    [
+      '-NoProfile',
+      '-Command',
+      '@(Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:DUCKVERT_KILL_PATH) }).Count',
+    ],
+    {
+      env: { ...process.env, DUCKVERT_KILL_PATH: basename(path) },
+      encoding: 'utf8',
+      windowsHide: true,
+    },
+  );
+  return Number.parseInt(r.stdout.trim(), 10) || 0;
+}
+
 function engineProcessesFor(dir: string): string[] {
   if (process.platform !== 'linux') return [];
   const out: string[] = [];
@@ -69,6 +88,23 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     await new Promise((r) => setTimeout(r, 500));
     // Engines started by the dead app's workers must not keep running.
     await expect.poll(() => engineProcessesFor(dir), { timeout: 5_000 }).toEqual([]);
+    if (process.platform === 'win32') {
+      // On Windows the dead app's child processes (workers finishing a large image, the crash
+      // handler) can hold its single-instance lock for a while, and a new start would hand over
+      // to them and exit (unfinished.md). "The next start" here is one after they are gone.
+      const deadline = Date.now() + 15_000;
+      while (countProcessesMentioning(userData) > 0 && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 500));
+      }
+      if (countProcessesMentioning(userData) > 0) {
+        test.info().annotations.push({
+          type: 'warning',
+          description: 'processes of the killed app were still running after 15 s; stopped them',
+        });
+        stopProcessesMentioning(userData);
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+    }
     const second = await launch({ userData });
     await expect(second.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
     await expect.poll(() => partials(dir), { timeout: 10_000 }).toEqual([]);

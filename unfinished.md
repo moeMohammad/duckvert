@@ -19,6 +19,12 @@ runners with a targeted workflow before the full runs:
 
 Still open:
 
+- **A restart within seconds of a crash on Windows can close at once.** When the app is killed,
+  its child processes (workers finishing a file, Chromium's crash handler) can keep holding the
+  single-instance lock for a while; a new start then hands its files to the "running" instance
+  and exits. Seen in I-PIP-04 on windows-latest (2026-12-17); the test now waits for those
+  processes before the next start. A fix would make workers exit as soon as main is gone.
+
 - **The full `ci` and `release` runs with these fixes** had not finished when this was written.
 - **In-app updates have not replaced a real installed copy yet.** The pieces are tested (U-UPD,
   I-UPD with a local server and the real downloader, E-UPD in the app), and the real signing key
