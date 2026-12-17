@@ -171,6 +171,9 @@ The user wants as few third-party packages as possible. Treat every dependency a
 
 - Code must work on Linux, Windows and macOS. Use `node:path`, never join paths by hand.
   Never assume `/tmp`, a drive letter or case-sensitive names.
+- Text files are LF on every OS (`.gitattributes`); Biome fails on CRLF. A Windows checkout
+  made before `.gitattributes` existed still has CRLF files: with a clean tree, run
+  `git rm --cached -r . && git reset --hard` once to rewrite them.
 - Branch on platform inside `platform-*.ts` or `shell-integration/<os>.ts` files, not inline
   across the codebase.
 - Kill process trees, not single PIDs (LibreOffice and ffmpeg both spawn children).

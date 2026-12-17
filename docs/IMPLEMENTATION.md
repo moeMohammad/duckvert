@@ -90,6 +90,7 @@ files are only bundled and may contain React components only.
 ```
 duckvert/
 ├─ AGENTS.md  CLAUDE.md  README.md  SECURITY.md  SPEC.md
+├─ .gitattributes          LF line endings on every OS; binary fixtures marked binary
 ├─ docs/                     ARCHITECTURE, IMPLEMENTATION, CONVERSIONS, XLSX-LIBRARY, TESTING, ROADMAP
 ├─ package.json  electron.vite.config.ts  electron-builder.yml  tsconfig*.json  biome.json
 ├─ engines.lock.json         pinned ffmpeg and LibreOffice downloads (url, sha256, size)
