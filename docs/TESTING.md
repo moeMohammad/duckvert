@@ -882,7 +882,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-CNV-12 | Choosing an output folder sends outputs there; the default writes next to the source |
 | E-CNV-13 | Start is disabled with no files, with no target chosen, and while a batch is starting |
 | E-CNV-14 | Removing a row before Start excludes it; Clear finished removes done rows only |
-| E-CNV-15 | 1,000 files loaded: the list scrolls smoothly (virtualised), Start works, a sidebar click responds within 500 ms during the run |
+| E-CNV-15 | 1,000 files loaded: the list scrolls smoothly (virtualised), Start works, and during the run a sidebar click shows the new screen within 500 ms, timed inside the page (click to the first frame with the new heading); the page must also start handling the test's request within 1 s, so a blocked renderer still fails. Playwright's own click and polling are left out of the 500 ms: on the Linux CI runner they alone took about 250 ms |
 | E-CNV-16 | Folder passed as input expands to its files |
 | E-CMP-01 | Compress with each level produces a smaller file and shows the saved percentage |
 | E-CMP-02 | Compress with a target size; with a percentage |

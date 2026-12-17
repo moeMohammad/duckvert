@@ -271,11 +271,34 @@ test('E-CNV-15 1,000 files: virtualised list, Start works, the sidebar responds 
   await run.page.getByLabel('Convert all to').selectOption('webp');
   await run.page.getByRole('button', { name: 'Start' }).click();
   await run.page.waitForTimeout(500);
-  const t0 = Date.now();
-  await run.page.getByRole('button', { name: 'Settings' }).click();
+  // Timed inside the page, from the click to the first frame that shows the Settings heading:
+  // Playwright's own click checks and polling added up to 250 ms on the Linux CI runner.
+  const asked = Date.now();
+  const { started, clickMs } = await run.page.evaluate(async () => {
+    const button = [...document.querySelectorAll('nav button')].find(
+      (b) => b.textContent?.trim() === 'Settings',
+    ) as HTMLButtonElement | undefined;
+    if (!button) throw new Error('no Settings button');
+    const t0 = performance.now();
+    const started = performance.timeOrigin + t0;
+    button.click();
+    await new Promise<void>((resolve) => {
+      const check = () => {
+        if (document.querySelector('h1')?.textContent === 'Settings') resolve();
+        else requestAnimationFrame(check);
+      };
+      check();
+    });
+    return { started, clickMs: performance.now() - t0 };
+  });
   await expect(run.page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();
-  const clickMs = Date.now() - t0;
+  // A blocked renderer would delay the start of that code; Playwright's round trip is in here too.
+  const waitedMs = started - asked;
+  console.log(
+    `E-CNV-15 click to Settings ${Math.round(clickMs)} ms, waited ${Math.round(waitedMs)} ms`,
+  );
   expect(clickMs).toBeLessThan(500);
+  expect(waitedMs).toBeLessThan(1000);
   await run.page.getByRole('button', { name: 'Convert' }).click();
   await expect
     .poll(() => readdirSync(dir).filter((f) => f.endsWith('.webp')).length, {
