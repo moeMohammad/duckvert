@@ -20,6 +20,12 @@ manual workflow run) to finish.
   automated suites now pass on Linux and macOS arm64; Windows has not been run. Platform-specific
   code that has never run: `taskkill` tree-kill, `attrib +h` on staging folders (X-WIN-03),
   Windows path rules in commit, native sharp in the worker on Windows.
+- **`npm test` on Windows: 9 of 447 fail** (first run, Windows 11, 2026-12-17): U-LO-16,
+  U-SHL-04, -05, -06, -07, -09, -10, -11 and -12. They test the macOS and Linux code paths
+  (the `.dmg` extraction commands, the Quick Action and the Dolphin/Nautilus/Nemo files) and
+  build or compare paths with the host's `node:path`, so on Windows they get `\` where they
+  expect `/`. The Windows CI job will fail on them until those tests (or the code under test)
+  use `path.posix` for non-Windows targets.
 - M1 tests that need Windows and were not run: X-WIN-01, X-WIN-03, X-WIN-07. (On macOS, X-MAC-03
   and native sharp in the worker pass.)
 - M2 tests that need Windows and were not run: X-WIN-02 (taskkill). (On macOS, X-MAC-02 passes.)
