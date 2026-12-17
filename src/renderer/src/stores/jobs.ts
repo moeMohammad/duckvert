@@ -4,35 +4,64 @@ import { createStore } from '../lib/store.ts';
 
 export type JobsState = ReadonlyMap<string, Job>;
 
-export function applyJobEvent(state: JobsState, event: JobEvent): JobsState {
-  const next = new Map(state);
-  switch (event.type) {
-    case 'added':
-      next.set(event.job.id, event.job);
-      return next;
-    case 'updated': {
-      const job = next.get(event.id);
-      if (!job) return state;
-      next.set(event.id, { ...job, ...event.patch });
-      return next;
+/** Applies events in order to one copy of the state; returns `state` itself if none changed it. */
+export function applyJobEvents(state: JobsState, events: readonly JobEvent[]): JobsState {
+  let next: Map<string, Job> | null = null;
+  const draft = () => {
+    next ??= new Map(state);
+    return next;
+  };
+  for (const event of events) {
+    const current = next ?? state;
+    switch (event.type) {
+      case 'added':
+        draft().set(event.job.id, event.job);
+        break;
+      case 'updated': {
+        const job = current.get(event.id);
+        if (job) draft().set(event.id, { ...job, ...event.patch });
+        break;
+      }
+      case 'removed':
+        if (current.has(event.id)) draft().delete(event.id);
+        break;
     }
-    case 'removed':
-      if (!next.has(event.id)) return state;
-      next.delete(event.id);
-      return next;
   }
+  return next ?? state;
 }
 
-export function createJobsStore() {
+export function applyJobEvent(state: JobsState, event: JobEvent): JobsState {
+  return applyJobEvents(state, [event]);
+}
+
+/** How long events wait to be applied together: about one frame. */
+export const JOB_EVENT_BATCH_MS = 16;
+
+export function createJobsStore(
+  schedule: (flush: () => void) => void = (flush) => setTimeout(flush, JOB_EVENT_BATCH_MS),
+) {
   const store = createStore<JobsState>(new Map());
+  // Starting 1,000 jobs sends thousands of events within a second. Applied one by one, each
+  // copied the whole map and woke every listener, and the window stopped answering clicks on a
+  // two-core machine (E-CNV-15). A batch costs one copy and one notification.
+  let pending: JobEvent[] = [];
+  const flush = () => {
+    if (pending.length === 0) return;
+    const batch = pending;
+    pending = [];
+    store.set((s) => applyJobEvents(s, batch));
+  };
   return {
     ...store,
     load(jobs: readonly Job[]) {
       store.set(new Map(jobs.map((j) => [j.id, j])));
     },
     apply(event: JobEvent) {
-      store.set((s) => applyJobEvent(s, event));
+      pending.push(event);
+      if (pending.length === 1) schedule(flush);
     },
+    /** Applies waiting events now. */
+    flush,
   };
 }
 

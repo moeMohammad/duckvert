@@ -19,6 +19,9 @@ export const PRINT_WEB_PREFERENCES = {
   // An in-memory partition: nothing from this window touches the app's own session.
   partition: PRINT_PARTITION,
   spellcheck: false,
+  // The window is never shown. Without this, Chromium may throttle it as a background page:
+  // on macOS CI, while LibreOffice started, the first load stalled past the 120 s limit.
+  backgroundThrottling: false,
 } as const;
 
 export interface RequestInfo {

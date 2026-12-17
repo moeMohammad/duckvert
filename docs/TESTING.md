@@ -592,6 +592,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-13 | Reorder helper: move up, down, to first, to last; indices out of range are ignored |
 | U-RND-14 | Virtual list: visible range for scroll positions at the top, middle and end; for an empty list; for a list shorter than the viewport |
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
+| U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, about a frame later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
 
 ### 6.25 Policy tests — `tests/policy/`
 
@@ -917,7 +918,7 @@ change a budget only with a note explaining why.
 |---|---|---|
 | R-01 | Cold start to interactive window | under 3 s |
 | R-02 | 1,000 small png → webp | under 120 s; main-process event-loop delay p95 under 100 ms |
-| R-03 | Inspect 5,000 files | under 5 s |
+| R-03 | Inspect 5,000 files (the faster of two passes, so a busy shared CI runner does not decide it) | under 5 s |
 | R-04 | Main-process memory after 2,000 finished jobs and Clear finished | within 30 MB of the starting value |
 | R-05 | Renderer memory with 5,000 rows | under 300 MB |
 | R-06 | Worker memory for the 300-page pdf → images | under 1.5 GB |

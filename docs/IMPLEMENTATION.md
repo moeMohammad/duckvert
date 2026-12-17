@@ -737,7 +737,9 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 ## 12. Print to PDF — `src/main/host/print-to-pdf.ts`
 
 - One hidden `BrowserWindow`, created on first use: `sandbox: true`, `javascript: false`,
-  no preload, its own in-memory session (`partition: 'print'`).
+  no preload, its own in-memory session (`partition: 'print'`), `backgroundThrottling: false`
+  (it is never shown; throttled as a background page, its first load once stalled past the
+  time limit on macOS CI while LibreOffice was starting).
 - `session.webRequest.onBeforeRequest` cancels everything except `file:` URLs inside the
   source file's folder.
 - Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.
@@ -879,7 +881,9 @@ Request/response (`ipcRenderer.invoke`):
 
 Events (main → renderer): `jobs:event` (`JobEvent`), `engines:event`
 (`needed` | `install-progress` | `installed` | `install-failed`), `intake:files` (`InspectResult`),
-`settings:changed` (`Settings`).
+`settings:changed` (`Settings`). The renderer's jobs store (`stores/jobs.ts`) applies
+`jobs:event`s in batches about a frame (16 ms) apart: one copy of the job map and one
+notification per batch, so starting 1,000 jobs does not stall the window (E-CNV-15, U-RND-16).
 
 ```ts
 export interface FileInfo {

@@ -6,7 +6,7 @@ import { ERROR_CODES, type Job, type JobEvent, WARNING_CODES } from '../../../sh
 import { isVisible, visibleValues } from '../../../shared/options.ts';
 import { routeKey } from '../../../shared/settings.ts';
 import { createFilesStore } from '../stores/files.ts';
-import { applyJobEvent, createJobsStore } from '../stores/jobs.ts';
+import { applyJobEvent, applyJobEvents, createJobsStore } from '../stores/jobs.ts';
 import { formatBytes, formatDuration, parseSize, savedPercent, sizeText } from './format.ts';
 import { ERROR_MESSAGES, WARNING_MESSAGES } from './messages.ts';
 import { commonTargets, fieldsFor, initialOptions, targetsFor } from './routes.ts';
@@ -63,13 +63,36 @@ test('U-RND-02 jobs store: events in any valid order match the list snapshot', (
     { type: 'updated', id: '1', patch: { status: 'done', progress: 1 } },
     { type: 'removed', id: '2' },
   ];
-  const store = createJobsStore();
+  const store = createJobsStore(() => {});
   for (const e of events) store.apply(e);
+  store.flush();
   const snapshot = [{ ...job('1'), status: 'done' as const, progress: 1 }];
   assert.deepEqual([...store.get().values()], snapshot);
   const loaded = createJobsStore();
   loaded.load(snapshot);
   assert.deepEqual([...loaded.get().values()], [...store.get().values()]);
+});
+
+test('U-RND-16 jobs store applies a burst of events as one batch: one copy, one notification', () => {
+  const flushes: (() => void)[] = [];
+  const store = createJobsStore((f) => flushes.push(f));
+  let notified = 0;
+  store.subscribe(() => notified++);
+  for (let i = 0; i < 1000; i++) store.apply({ type: 'added', job: job(String(i)) });
+  for (let i = 0; i < 1000; i++)
+    store.apply({ type: 'updated', id: String(i), patch: { status: 'running' } });
+  assert.equal(flushes.length, 1, 'one flush scheduled for the burst');
+  assert.equal(store.get().size, 0, 'nothing applied before the flush');
+  flushes[0]?.();
+  assert.equal(notified, 1);
+  assert.equal(store.get().size, 1000);
+  assert.equal(store.get().get('999')?.status, 'running');
+  // A later event schedules a new batch.
+  store.apply({ type: 'removed', id: '0' });
+  assert.equal(flushes.length, 2);
+  // A batch that changes nothing keeps the same state object.
+  const state = store.get();
+  assert.equal(applyJobEvents(state, [{ type: 'removed', id: 'missing' }]), state);
 });
 
 test('U-RND-03 jobs store ignores updated for an unknown id', () => {
