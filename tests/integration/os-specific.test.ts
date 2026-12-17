@@ -82,15 +82,21 @@ test('X-WIN-06 a file locked by another program fails with a clear message', {
     '-Command',
     `$f=[IO.File]::Open('${src.replace(/'/g, "''")}','Open','ReadWrite','None'); Write-Output locked; Start-Sleep 60`,
   ]);
-  t.after(() => holder.kill());
-  await new Promise((r) => holder.stdout?.once('data', r));
-  const job = await runJob(toJpg(src), await tempDir(t));
-  assert.equal(job.status, 'failed');
-  assert.ok(
-    ['input-unreadable', 'permission-denied'].includes(job.error?.code ?? ''),
-    job.error?.code,
-  );
-  assert.ok((job.error?.message ?? '').length > 10);
+  const exited = new Promise((r) => holder.once('exit', r));
+  try {
+    await new Promise((r) => holder.stdout?.once('data', r));
+    const job = await runJob(toJpg(src), await tempDir(t));
+    assert.equal(job.status, 'failed');
+    assert.ok(
+      ['input-unreadable', 'permission-denied'].includes(job.error?.code ?? ''),
+      job.error?.code,
+    );
+    assert.ok((job.error?.message ?? '').length > 10);
+  } finally {
+    // The lock must be gone before the temp folder is removed, or Windows refuses (EBUSY).
+    holder.kill();
+    await exited;
+  }
 });
 
 test('X-WIN-07 a name that differs only in case counts as taken', { skip: win }, async (t) => {
