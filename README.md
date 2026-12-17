@@ -69,6 +69,22 @@ Commands run in a normal terminal: PowerShell or Command Prompt on Windows, Term
 On Windows it has been run once (Windows 11); the uninstall side is not yet verified (see
 `unfinished.md`).
 
+## Downloading
+
+Installers are on the repository's GitHub Releases page, one per platform:
+
+| Platform | File |
+|---|---|
+| Windows 10/11 x64 | `Duckvert-<version>-x64.exe` (per-user installer, no admin rights) |
+| Linux x64 | `Duckvert-<version>-x86_64.AppImage` |
+| macOS 13+ (Apple Silicon) | `Duckvert-<version>-arm64.dmg` |
+
+`SHA256SUMS` lists each file's checksum (`sha256sum -c SHA256SUMS --ignore-missing`).
+
+Maintainers: bump `version` in `package.json`, commit, then push a matching tag
+(`git tag v0.2.0 && git push origin v0.2.0`). The `release` workflow tests and builds on all
+three platforms and publishes the release.
+
 ## Installing unsigned builds
 
 The installers are not code-signed.
@@ -76,8 +92,8 @@ The installers are not code-signed.
 - **Windows:** SmartScreen shows "Windows protected your PC". Choose More info → Run anyway.
 - **macOS:** the first launch is blocked. Open System Settings → Privacy & Security and
   choose Open Anyway.
-- **Linux:** make the AppImage executable (`chmod +x`), or install the rpm or deb. Without
-  FUSE, run the AppImage with `--appimage-extract-and-run`.
+- **Linux:** make the AppImage executable (`chmod +x`). Without FUSE, run it with
+  `--appimage-extract-and-run`. An rpm or deb built from source (`npm run dist`) also works.
 
 The right-click entry ("Convert with Duckvert") is added when the installed app first starts
 and can be turned off in Settings. The Windows uninstaller removes it; on Linux, turn it off in

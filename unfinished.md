@@ -16,6 +16,12 @@ manual workflow run) to finish.
   Linux and macOS arm64 all of these pass locally (`npm run lint`, `typecheck`, `test`,
   `test:e2e`, `test:integration` X-ALL-02 / X-MAC-02, `test:packaged` K-01 and K-05).
 - **win32-x64 ffmpeg** (BtbN shared build) is pinned by hash but has never been executed.
+- **The tag-triggered release (`release.yml`, 2026-12-17) has never run.** Locally checked: the
+  AppImage comes out as `Duckvert-<version>-x86_64.AppImage`, and P-PKG-03 keeps the workflow's
+  file names equal to `artifactName`. Not checked: the Windows and macOS file names on real
+  runners, `gh release create` with `--generate-notes` plus `--notes`, and the re-run path
+  (`--clobber`). The first `v*` tag push (or a prerelease tag such as `v0.1.0-rc.1`, with
+  `package.json` set to match) will show it.
 - TESTING.md section 16 asks for every milestone's tests to pass "on all three OSes". All
   automated suites now pass on Linux and macOS arm64; Windows has not been run. Platform-specific
   code that has never run: `taskkill` tree-kill, `attrib +h` on staging folders (X-WIN-03),

@@ -21,7 +21,9 @@ const config = parse(readFileSync(join(REPO_ROOT, 'electron-builder.yml'), 'utf8
   linux: { fileAssociations?: Assoc[] };
   win: { fileAssociations?: Assoc[] };
   fileAssociations?: Assoc[];
-  nsis: { include?: string };
+  nsis: { include?: string; artifactName?: string };
+  appImage?: { artifactName?: string };
+  dmg?: { artifactName?: string };
 };
 
 test('P-PKG-01 "Open With" lists every readable format, never as the default, and not on Windows', () => {
@@ -52,4 +54,39 @@ test('P-PKG-02 the Windows uninstaller removes the right-click key the app write
   const key = VERB_KEY.replace(/^HKCU\\/, '');
   assert.ok(nsh.includes(`DeleteRegKey HKCU "${key}"`), nsh);
   assert.match(nsh, /!macro customUnInstall[\s\S]*!macroend/);
+});
+
+test('P-PKG-03 the release workflow publishes the installers electron-builder names', () => {
+  const workflow = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  const parsed = parse(workflow) as {
+    on: { push?: { tags?: string[] } };
+    permissions: { contents?: string };
+    jobs: Record<string, { permissions?: { contents?: string } }>;
+  };
+  assert.deepEqual(parsed.on.push?.tags, ['v*']);
+  assert.equal(parsed.permissions.contents, 'read');
+  assert.equal(parsed.jobs.build?.permissions, undefined, 'only the publish job may write');
+  assert.equal(parsed.jobs.publish?.permissions?.contents, 'write');
+
+  // The workflow spells each name with a shell variable, install-local.mjs with a JS template.
+  const name = (pattern: string | undefined, arch: string, ext: string, version: string) => {
+    const vars: Record<string, string> = { productName: 'Duckvert', version, arch, ext };
+    return (pattern ?? '').replace(/\$\{(\w+)\}/g, (m, key: string) => vars[key] ?? m);
+  };
+  const targets = [
+    [config.nsis.artifactName, 'x64', 'exe'],
+    [config.appImage?.artifactName, 'x86_64', 'AppImage'],
+    [config.dmg?.artifactName, 'arm64', 'dmg'],
+  ] as const;
+  for (const [pattern, arch, ext] of targets) {
+    assert.ok(pattern, `${ext}: set artifactName in electron-builder.yml`);
+    assert.ok(
+      workflow.includes(`"${name(pattern, arch, ext, '$version')}"`),
+      `${ext} not published`,
+    );
+  }
+  const installer = readFileSync(join(REPO_ROOT, 'scripts', 'install-local.mjs'), 'utf8');
+  assert.ok(
+    installer.includes(`\`${name(config.nsis.artifactName, 'x64', 'exe', `\${version}`)}\``),
+  );
 });

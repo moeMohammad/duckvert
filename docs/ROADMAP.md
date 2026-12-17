@@ -103,7 +103,7 @@ Done when: on each OS, selecting 20 files and choosing "Convert with Duckvert" a
 - Settings screen complete; themes; last-used options
 - Keyboard and screen-reader pass; reduced motion
 - Error messages reviewed for every `ErrorCode`
-- Installers for the three platforms; release workflow; About screen with third-party licences
+- Installers for the three platforms; release workflow (a `v*` tag publishes a GitHub Release with the Windows x64 `.exe`, Linux AppImage, macOS arm64 `.dmg` and `SHA256SUMS`); About screen with third-party licences
 - README install notes for the unsigned Windows and macOS builds
 
 Manual test pass on each OS:

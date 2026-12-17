@@ -617,6 +617,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-ICO-01 | Every icon referenced by a component exists in `icons.tsx` |
 | P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
 | P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
+| P-PKG-03 | The release workflow runs on `v*` tags with a read-only token except in the publish job, and publishes exactly the file names `artifactName` gives the Windows x64 installer, the Linux x86_64 AppImage and the macOS arm64 dmg; `install-local.mjs` runs the same Windows installer name |
 
 ## 7. Integration tests: converters with real engines
 

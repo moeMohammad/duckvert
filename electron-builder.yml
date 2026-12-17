@@ -298,12 +298,19 @@ linux:
       rank: Alternate
   maintainer: Duckvert
   synopsis: Convert and compress files locally
+# Release file names carry the version and architecture, like Duckvert-0.1.0-x86_64.AppImage
+# (electron-builder writes x86_64 for an AppImage's x64). The release workflow uploads exactly
+# these three; P-PKG-03 keeps them in step.
+appImage:
+  artifactName: ${productName}-${version}-${arch}.${ext}
 rpm:
   afterRemove: resources/build/rpm-after-remove.sh
 win:
   target:
-    - nsis
+    - target: nsis
+      arch: x64
 nsis:
+  artifactName: ${productName}-${version}-${arch}.${ext}
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
@@ -311,6 +318,8 @@ nsis:
   # Windows gets no fileAssociations: electron-builder's NSIS association sets the extension's
   # default handler, and Duckvert must never take over opening a user's files.
   include: resources/build/installer.nsh
+dmg:
+  artifactName: ${productName}-${version}-${arch}.${ext}
 mac:
   target:
     - target: dmg

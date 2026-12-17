@@ -1,10 +1,14 @@
 name: release
 
-# Manual only: start it from the Actions tab to build installers for all three OSes.
+# Pushing a tag such as v0.2.0 builds the installers on all three OSes and publishes them as a
+# GitHub Release. Started by hand from the Actions tab, it builds and tests the same way but
+# only keeps the installers as workflow artifacts; nothing is published.
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
 
-# Installers are uploaded as workflow artifacts, which needs no write access to the repo.
+# Read-only by default; only the publish job may write (it creates the release).
 permissions:
   contents: read
 
@@ -23,6 +27,16 @@ jobs:
         with:
           node-version: 24
           cache: npm
+      # A release must be built from the version it is named after.
+      - name: Tag matches package.json
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version (expected v$version)."
+            exit 1
+          fi
       # Ubuntu 24.04 blocks unprivileged user namespaces (AppArmor), so Chromium falls back to the
       # setuid sandbox helper, which is not set up in node_modules, and Electron exits. Lift the
       # restriction on the runner so the normal sandbox works; the app is never run without one.
@@ -57,13 +71,63 @@ jobs:
       - name: Packaged-app tests
         if: runner.os != 'Linux'
         run: npm run test:packaged
+      # Names come from artifactName in electron-builder.yml (Duckvert-<version>-<arch>.<ext>).
+      # The rpm and deb are kept here for testing but are not published.
       - uses: actions/upload-artifact@v4
         with:
           name: installers-${{ matrix.os }}
           path: |
-            dist/*.AppImage
+            dist/Duckvert-*.AppImage
+            dist/Duckvert-*.exe
+            dist/Duckvert-*.dmg
             dist/*.rpm
             dist/*.deb
-            dist/*.exe
-            dist/*.dmg
           if-no-files-found: error
+
+  publish:
+    name: GitHub Release
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: downloaded
+          merge-multiple: true
+      # Exactly one installer per platform: Windows x64, Linux x64 AppImage, macOS arm64.
+      - name: Collect release files
+        run: |
+          mkdir release
+          version="${GITHUB_REF_NAME#v}"
+          for f in "Duckvert-$version-x64.exe" "Duckvert-$version-x86_64.AppImage" "Duckvert-$version-arm64.dmg"; do
+            if [ ! -f "downloaded/$f" ]; then
+              echo "::error::$f was not built."
+              ls -la downloaded
+              exit 1
+            fi
+            cp "downloaded/$f" release/
+          done
+          (cd release && sha256sum -- * > SHA256SUMS)
+          cat release/SHA256SUMS
+      # A re-run of a failed publish replaces the files on the existing release.
+      - name: Create or update the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            prerelease=()
+            case "$tag" in *-*) prerelease=(--prerelease) ;; esac
+            gh release create "$tag" release/* \
+              --verify-tag \
+              --title "Duckvert ${tag#v}" \
+              --generate-notes \
+              --notes "The installers are not code-signed. See \"Installing unsigned builds\" in the README for the first-launch steps on Windows and macOS. SHA256SUMS lists the checksum of each file." \
+              "${prerelease[@]}"
+          fi

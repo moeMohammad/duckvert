@@ -205,7 +205,7 @@ function windows() {
   }
   if (packageFirst) electronBuilder(['--win', 'nsis']);
   const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version;
-  const installer = join(ROOT, 'dist', `Duckvert Setup ${version}.exe`);
+  const installer = join(ROOT, 'dist', `Duckvert-${version}-x64.exe`);
   if (!existsSync(installer))
     throw new Error(`${installer} is missing; run "npm run app:install", which builds it first.`);
   // Per-user and silent; the installer closes a running Duckvert before replacing it.

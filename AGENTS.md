@@ -84,7 +84,7 @@ until all three are done, whether it came from a roadmap item or from a request 
    | OS | Packages with | Installs to | Then |
    |---|---|---|---|
    | Linux | `electron-builder --dir` | `~/.local/opt/duckvert`, plus a desktop entry and icons in `~/.local/share` | Tell the user to restart Duckvert if it was running |
-   | Windows | `electron-builder --win nsis` | Runs `dist/Duckvert Setup <version>.exe /S`: per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu | The installer closes a running Duckvert; tell the user to start it again |
+   | Windows | `electron-builder --win nsis` | Runs `dist/Duckvert-<version>-x64.exe /S`: per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu | The installer closes a running Duckvert; tell the user to start it again |
    | macOS | `electron-builder --dir` | `~/Applications/Duckvert.app` | Tell the user to restart Duckvert if it was running |
 
    CI tests the code but does not install it, so this step stays local. Do not leave the
@@ -207,8 +207,12 @@ The user wants as few third-party packages as possible. Treat every dependency a
   only for your own local, unpushed work. Never force-push, never rewrite pushed history,
   never discard changes you did not make.
 - Do not push unless the user has said to. The remote is `origin` on GitHub, branch `main`.
-  Pushing to `main` starts the `ci` workflow on Linux, Windows and macOS; `release` is
-  started by hand (see `.github/workflows`).
+  Pushing to `main` starts the `ci` workflow on Linux, Windows and macOS. Pushing a `v*` tag
+  starts `release`, which builds on all three and publishes a public GitHub Release; never
+  push a tag unless the user asks for a release. To release: bump `version` in `package.json`,
+  commit, then `git tag v<version>` and `git push origin v<version>` (the tag must match the
+  version or the workflow fails). `release` can also be started by hand to build without
+  publishing (see `.github/workflows`).
 - GitHub enforces some of this. The "Protect main" ruleset rejects force-pushes to and
   deletion of `main`, with no bypass. Secret scanning push protection rejects a push that
   contains a recognised secret. If a push is blocked, remove the secret from the commits;

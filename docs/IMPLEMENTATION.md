@@ -183,7 +183,7 @@ Node and loads no conversion library.
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
 | `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`. `app:install` runs it after every change (see AGENTS.md) |
 | `npm run dist` | Installer for the current platform into `dist/` |
-| `npm run app:install` | `npm run build`, then `scripts/install-local.mjs` packages (electron-builder run through `node` and its `cli.js`, no shell) and installs for the current user. Linux: `--dir`, copy to `~/.local/opt/duckvert`, a desktop entry (`$XDG_DATA_HOME/applications/duckvert.desktop`, Exec with `%F`, the readable MIME types from the shell-integration catalogue), hicolor icons, a `~/.local/bin/duckvert` link if that folder exists and the name is free. macOS: `--dir`, copy `Duckvert.app` to `~/Applications`. Linux and macOS swap the new copy in by rename, so a running instance keeps working. Windows: `--win nsis`, then `Duckvert Setup <version>.exe /S` (per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu). `--no-package` skips packaging and installs what is in `dist/`. Agents run it after every change (AGENTS.md) |
+| `npm run app:install` | `npm run build`, then `scripts/install-local.mjs` packages (electron-builder run through `node` and its `cli.js`, no shell) and installs for the current user. Linux: `--dir`, copy to `~/.local/opt/duckvert`, a desktop entry (`$XDG_DATA_HOME/applications/duckvert.desktop`, Exec with `%F`, the readable MIME types from the shell-integration catalogue), hicolor icons, a `~/.local/bin/duckvert` link if that folder exists and the name is free. macOS: `--dir`, copy `Duckvert.app` to `~/Applications`. Linux and macOS swap the new copy in by rename, so a running instance keeps working. Windows: `--win nsis`, then `Duckvert-<version>-x64.exe /S` (per-user, `%LOCALAPPDATA%\Programs\duckvert`, Start menu). `--no-package` skips packaging and installs what is in `dist/`. Agents run it after every change (AGENTS.md) |
 | `npm run app:uninstall` | Remove what `app:install` wrote, plus the right-click entry (section 16) that copy added: Linux, the Dolphin, Nautilus and Nemo files whose command points at it; macOS, the Quick Action if it points at `~/Applications/Duckvert.app`; Windows, the silent uninstaller (`Uninstall Duckvert.exe /S`), whose `installer.nsh` removes the registry key |
 
 `postinstall` downloads the Electron binary, then runs `engines:fetch` (skipped when the
@@ -1123,7 +1123,8 @@ files committed to the repository.
   notes for Electron/Chromium and LibreOffice to `out/licenses.txt`. Settings → About shows it
   (`app:about`).
 - Linux: `executableName: duckvert`, `AppImage`, `rpm`, `deb`, category `Utility`
-- Windows: `nsis`, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
+- Release file names (`artifactName`): `Duckvert-<version>-x64.exe`, `Duckvert-<version>-x86_64.AppImage` (electron-builder writes `x86_64` for an AppImage's x64), `Duckvert-<version>-arm64.dmg`; the rpm and deb keep electron-builder's defaults. P-PKG-03 checks that the release workflow publishes these names
+- Windows: `nsis` for `x64` only, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
 - macOS: `dmg`, `arm64`, `Duckvert.app` (`Contents/MacOS/Duckvert`), ad-hoc signature (`identity: "-"`), hardened runtime off (176 MB `.dmg`)
 - `electronFuses` set to the values in section 19
 
@@ -1132,7 +1133,7 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 | Workflow | Trigger | Steps |
 |---|---|---|
 | `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | on Linux, lift Ubuntu 24.04's AppArmor block on unprivileged user namespaces (`sysctl kernel.apparmor_restrict_unprivileged_userns=0`) so Electron starts with its normal sandbox, install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
-| `release` | by hand (`workflow_dispatch`); token is read-only | the same checks, then `npm run dist`, upload installers as artifacts |
+| `release` | push of a `v*` tag, or by hand (`workflow_dispatch`) | build job (read-only token): on a tag, fail unless the tag is `v` + the `package.json` version; the same checks, then `npm run dist`, packaged-app tests, upload installers as artifacts. Publish job, tags only, the only job with `contents: write`: take `Duckvert-<version>-x64.exe`, `-x86_64.AppImage` and `-arm64.dmg` from the three builds, write `SHA256SUMS`, and `gh release create` (title `Duckvert <version>`, GitHub's generated notes after a note on unsigned builds, pre-release when the tag has a `-`). A re-run uploads to the existing release with `--clobber`. A manual run only keeps the artifacts |
 
 ## 22. Confirm by running
 

@@ -192,9 +192,11 @@ notarization, macOS Intel, Linux ARM, native Windows ARM.
 
 ## 13. Open items
 
-| Item | Why it matters | Default until decided |
-|---|---|---|
-| Where releases live | Needed for the CI release step | Build artifacts only, no publishing |
+None at the moment.
+
+Decided: releases are published on GitHub Releases. Pushing a `v<version>` tag builds and
+publishes one installer per platform (Windows x64 NSIS `.exe`, Linux x64 AppImage, macOS arm64
+`.dmg`) with a `SHA256SUMS` file. The rpm and deb are built and tested but not published.
 
 Decided: Duckvert is licensed under the GNU General Public License, version 3 or later
 (`LICENSE`), the same licence as the bundled ffmpeg build.
