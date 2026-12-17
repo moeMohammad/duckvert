@@ -112,3 +112,27 @@ test('U-SET-10 two quick saves end with the second value on disk', async (t) => 
   await store.flush();
   assert.equal(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).theme, 'light');
 });
+
+test('U-SET-11 at quit, a save still on its way to disk is written at once; nothing pending, nothing written', async (t) => {
+  const dir = await tempDir(t);
+  // The background save never finishes, as on a slow disk when the app quits.
+  const stuck: SettingsFs = {
+    readFile: (p, enc) => fsp.readFile(p, enc),
+    writeFile: () => new Promise(() => {}),
+    rename: (a, b) => fsp.rename(a, b),
+    rm: (p, o) => fsp.rm(p, o),
+    mkdir: (p, o) => fsp.mkdir(p, o),
+  };
+  const store = await openSettingsStore({ dir, fs: stuck });
+  store.saveNowIfPending();
+  assert.equal(existsSync(join(dir, 'settings.json')), false, 'nothing to save yet');
+  void store.set({ onConflict: 'skip' });
+  await new Promise((r) => setTimeout(r, 10));
+  store.saveNowIfPending();
+  assert.equal(JSON.parse(readFileSync(join(dir, 'settings.json'), 'utf8')).onConflict, 'skip');
+  assert.deepEqual(
+    readdirSync(dir).filter((n) => n.endsWith('.tmp')),
+    [],
+    'the synchronous save leaves no temporary file',
+  );
+});

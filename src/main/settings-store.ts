@@ -2,6 +2,7 @@
 // default); a file that is not valid JSON is kept as settings.json.bad and defaults are used.
 // Saves go through a temporary file and a rename, one at a time, so the last save wins.
 import { randomBytes } from 'node:crypto';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { join } from 'node:path';
 import type { OptionValue } from '../shared/options.ts';
@@ -27,6 +28,11 @@ export interface SettingsStore {
   rememberOptions(key: string, values: Record<string, OptionValue>): Promise<void>;
   /** Resolves when every queued save has finished. */
   flush(): Promise<void>;
+  /**
+   * At quit: if a save has not finished, write the current settings synchronously, so the
+   * process cannot exit before they reach the disk. Does nothing when everything is saved.
+   */
+  saveNowIfPending(): void;
 }
 
 export async function openSettingsStore(options: {
@@ -51,8 +57,10 @@ export async function openSettingsStore(options: {
   }
 
   let chain: Promise<void> = Promise.resolve();
+  let pending = 0;
   const save = (value: Settings) => {
     const text = `${JSON.stringify(value, null, 2)}\n`;
+    pending++;
     chain = chain.then(async () => {
       const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
       try {
@@ -62,6 +70,8 @@ export async function openSettingsStore(options: {
       } catch (err) {
         options.log?.warn('could not save settings', err);
         await fs.rm(tmp, { force: true }).catch(() => {});
+      } finally {
+        pending--;
       }
     });
     return chain;
@@ -83,5 +93,17 @@ export async function openSettingsStore(options: {
       await save(current);
     },
     flush: () => chain,
+    saveNowIfPending() {
+      if (pending === 0) return;
+      const tmp = `${file}.${randomBytes(4).toString('hex')}.tmp`;
+      try {
+        mkdirSync(options.dir, { recursive: true });
+        writeFileSync(tmp, `${JSON.stringify(current, null, 2)}\n`);
+        renameSync(tmp, file);
+      } catch (err) {
+        options.log?.warn('could not save settings at quit', err);
+        rmSync(tmp, { force: true });
+      }
+    },
   };
 }

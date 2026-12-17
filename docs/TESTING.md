@@ -211,6 +211,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | U-SET-08 | Concurrency values outside the allowed range are clamped |
 | U-SET-09 | `lastOptions` is stored per route key and capped at 200 entries |
 | U-SET-10 | Two saves in quick succession end with the second value on disk |
+| U-SET-11 | At quit, a settings save that has not reached the disk is written synchronously (no temporary file left); with nothing pending nothing is written |
 
 ### 6.6 Registry — `src/main/registry.ts`
 

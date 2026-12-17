@@ -945,7 +945,8 @@ renamed, one save at a time so the last one wins. A file that is not valid JSON 
 `heavy` 1–2, `libreoffice.timeoutSeconds` 10–3600 (values outside are clamped).
 `lastOptions` keeps the 200 most recently used routes. `settings:set` applies a partial
 object; any invalid field rejects the whole update (`invalid-settings`), and success
-broadcasts `settings:changed`.
+broadcasts `settings:changed`. At `will-quit`, a save that has not finished is written again synchronously
+(`saveNowIfPending`), so a change made just before quitting is not lost (it was, on Windows).
 
 ## 15a. Window and quitting
 

@@ -426,6 +426,9 @@ async function start(): Promise<void> {
     mainWindow?.close();
   });
   app.on('will-quit', () => {
+    // A setting changed just before quitting may still be on its way to disk (slow on Windows,
+    // where the last change was lost, E-SET-04); write it now, synchronously.
+    settings.saveNowIfPending();
     updateService.dispose();
     pool.shutdown();
   });

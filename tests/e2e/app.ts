@@ -62,7 +62,8 @@ export async function launch(
         })
         .catch(() => {});
       await app.close().catch(() => {});
-      if (!options.userData) rmSync(userData, { recursive: true, force: true });
+      if (!options.userData)
+        rmSync(userData, { recursive: true, force: true, maxRetries: 20, retryDelay: 250 });
     },
   };
 }

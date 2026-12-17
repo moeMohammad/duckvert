@@ -237,8 +237,13 @@ function EnginesSection() {
   );
 }
 
+/** Shown at once, saved in the background; main's answer (or, on failure, its state) wins. */
 function save(patch: Partial<Settings>) {
-  void api.settingsSet(patch).then((s) => settings.set(s));
+  settings.set({ ...settings.get(), ...patch });
+  void api.settingsSet(patch).then(
+    (s) => settings.set(s),
+    () => api.settingsGet().then((s) => settings.set(s)),
+  );
 }
 
 export function SettingsScreen() {

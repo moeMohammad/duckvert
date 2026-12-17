@@ -61,8 +61,14 @@ test('S-03 an injected inline script is blocked by the CSP', async () => {
   expect(ran).toBe(false);
 });
 
+// Windows forbids < and > in file names, so there the names carry HTML entities instead: rendered
+// as HTML they would show as "<img …>", rendered as text they show exactly as written.
+const WIN = process.platform === 'win32';
+
 test('S-04 a file name containing HTML is shown as text', async () => {
-  const name = '<img src=x onerror=window.__pwned=1>.png';
+  const name = WIN
+    ? '&lt;img src=x onerror=window.__pwned=1&gt; &amp; co.png'
+    : '<img src=x onerror=window.__pwned=1>.png';
   const p = join(dir, name);
   copyFileSync(join(GENERATED_FIXTURES_DIR, 'gradient.png'), p);
   await addFiles(run, [p]);
@@ -74,7 +80,7 @@ test('S-04 a file name containing HTML is shown as text', async () => {
 });
 
 test('S-05 log text and error messages containing HTML are shown as text', async () => {
-  const name = '<b onmouseover=x>bold<b>.jpg';
+  const name = WIN ? '&lt;b onmouseover=x&gt;bold&lt;b&gt;.jpg' : '<b onmouseover=x>bold<b>.jpg';
   const p = join(dir, name);
   copyFileSync(join(GENERATED_FIXTURES_DIR, 'truncated.jpg'), p);
   await addFiles(run, [p]);

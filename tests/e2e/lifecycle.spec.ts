@@ -52,8 +52,10 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     }
     await second.close();
   } finally {
-    rmSync(dir, { recursive: true, force: true });
-    rmSync(userData, { recursive: true, force: true });
+    // On Windows the killed app's child processes let go of their files a moment after it dies.
+    const gone = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
+    rmSync(dir, gone);
+    rmSync(userData, gone);
   }
 });
 
