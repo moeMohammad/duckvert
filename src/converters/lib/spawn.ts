@@ -181,6 +181,37 @@ export function killTree(pid: number, platform: NodeJS.Platform = process.platfo
   }
 }
 
+/**
+ * Starts a program that outlives this process (the update installer), with no window, no pipes
+ * and no shell. Returns once it has started; rejects if it could not be started at all.
+ */
+export function spawnDetached(
+  command: string,
+  args: string[],
+  spawnFn: SpawnFn = nodeSpawn as unknown as SpawnFn,
+): Promise<void> {
+  return new Promise((resolve, reject) => {
+    let child: ChildProcess;
+    try {
+      child = spawnFn(command, args, {
+        shell: false,
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true,
+        env: cleanEnv(process.env),
+      });
+    } catch (err) {
+      reject(err instanceof Error ? err : new Error(String(err)));
+      return;
+    }
+    child.once('error', reject);
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
+  });
+}
+
 export function run(command: string, args: string[], options?: RunOptions): Promise<RunResult> {
   return runWith(nodeSpawn, command, args, options);
 }

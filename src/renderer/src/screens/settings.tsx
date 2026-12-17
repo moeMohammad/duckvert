@@ -3,12 +3,94 @@ import type { EngineStatus } from '../../../shared/engines.ts';
 import type { AboutInfo, IntegrationStatus } from '../../../shared/ipc.ts';
 import type { Settings } from '../../../shared/settings.ts';
 import { TIMEOUT_MAX, TIMEOUT_MIN } from '../../../shared/settings.ts';
+import type { UpdateStatus } from '../../../shared/update.ts';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
 import { useStore } from '../lib/use-store.ts';
-import { engines, settings } from '../stores/index.ts';
+import { engines, settings, update } from '../stores/index.ts';
 
 const select = (s: Settings) => s;
+const selectUpdate = (s: UpdateStatus | null) => s;
+
+function updateLine(s: UpdateStatus | null): string {
+  if (!s) return UI.update.never;
+  switch (s.state) {
+    case 'checking':
+      return UI.update.checking;
+    case 'up-to-date':
+      return UI.update.upToDate(s.current);
+    case 'available':
+      return UI.update.available(s.latest ?? '');
+    case 'downloading':
+      return UI.update.downloading(Math.round((s.progress ?? 0) * 100));
+    case 'installing':
+      return UI.update.installing;
+    case 'error':
+      return s.detail ?? UI.update.failed;
+    default:
+      return s.checkedAt
+        ? UI.update.lastChecked(new Date(s.checkedAt).toLocaleString())
+        : UI.update.never;
+  }
+}
+
+function UpdatesSection({ autoCheck }: { autoCheck: boolean }) {
+  const id = useId();
+  const status = useStore(update, selectUpdate);
+  const [checking, setChecking] = useState(false);
+  return (
+    <section aria-labelledby="set-updates">
+      <h2 id="set-updates">{UI.update.title}</h2>
+      <div className="field field-check">
+        <input
+          id={id}
+          type="checkbox"
+          checked={autoCheck}
+          aria-describedby={`${id}-detail`}
+          onChange={(e) => save({ updates: { autoCheck: e.target.checked } })}
+        />
+        <label htmlFor={id}>{UI.update.autoCheck}</label>
+      </div>
+      <p id={`${id}-detail`} className="muted">
+        {UI.update.autoCheckDetail}
+      </p>
+      <p role="status">{updateLine(status)}</p>
+      <div className="actions">
+        <button
+          type="button"
+          disabled={checking || status?.state === 'downloading' || status?.state === 'installing'}
+          onClick={async () => {
+            setChecking(true);
+            try {
+              update.set(await api.updateCheck());
+            } finally {
+              setChecking(false);
+            }
+          }}
+        >
+          {UI.update.checkNow}
+        </button>
+        {status?.state === 'available' && status.canInstall && (
+          <button
+            type="button"
+            className="primary"
+            onClick={() => void api.updateInstall().catch(() => {})}
+          >
+            {UI.update.installRestart}
+          </button>
+        )}
+        {status?.latest && status.state !== 'up-to-date' && (
+          <button type="button" onClick={() => void api.updateOpenPage()}>
+            {status.canInstall ? UI.update.releasePage : UI.update.downloadPage}
+          </button>
+        )}
+      </div>
+      {status?.state === 'available' && !status.canInstall && status.detail && (
+        <p className="muted">{status.detail}</p>
+      )}
+    </section>
+  );
+}
 const selectEngines = (s: ReturnType<typeof engines.get>) => s;
 
 function AboutSection() {
@@ -288,6 +370,7 @@ export function SettingsScreen() {
           />
         </div>
       </section>
+      <UpdatesSection autoCheck={s.updates.autoCheck} />
       <IntegrationSection enabled={s.integration.contextMenu} />
       <EnginesSection />
       <AboutSection />

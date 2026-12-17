@@ -1,4 +1,5 @@
-// macOS: mount the dmg read-only, copy the app bundle out with ditto, always detach.
+// macOS: mount the dmg read-only, copy the app bundle out with ditto, always detach. Used for
+// the LibreOffice download and for Duckvert's own updates.
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { run } from '../../../converters/lib/spawn.ts';
@@ -8,8 +9,8 @@ export function attachArgs(dmg: string, mountPoint: string): string[] {
 }
 
 /** macOS paths, built with path.posix so the argument list is the same on every OS. */
-export function dittoArgs(mountPoint: string, target: string): string[] {
-  return [posix.join(mountPoint, 'LibreOffice.app'), posix.join(target, 'LibreOffice.app')];
+export function dittoArgs(mountPoint: string, target: string, app = 'LibreOffice.app'): string[] {
+  return [posix.join(mountPoint, app), posix.join(target, app)];
 }
 
 export function detachArgs(mountPoint: string): string[] {
@@ -28,12 +29,14 @@ export async function extractMac(
   work: string,
   signal: AbortSignal,
   runFn: RunFn = run,
+  /** The bundle to copy out: LibreOffice's, or Duckvert's own for an update. */
+  app = 'LibreOffice.app',
 ): Promise<void> {
   await mkdir(work, { recursive: true });
   const mountPoint = await mkdtemp(join(work, 'mnt-'));
   await runFn('/usr/bin/hdiutil', attachArgs(dmg, mountPoint), { signal, timeoutMs: 5 * 60_000 });
   try {
-    await runFn('/usr/bin/ditto', dittoArgs(mountPoint, target), {
+    await runFn('/usr/bin/ditto', dittoArgs(mountPoint, target, app), {
       signal,
       timeoutMs: 15 * 60_000,
     });

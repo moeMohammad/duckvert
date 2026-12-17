@@ -86,8 +86,9 @@ Test hooks in the app (environment variables):
 | `DUCKVERT_TEST_LO=missing` or `=<path>` | Hide LibreOffice installed on the system (a path chosen in the app and a private copy installed during the test still count, so every dialog path can run), or use this binary | Unpackaged builds only |
 | `DUCKVERT_TEST_LOCK=<file>` | Use this file in place of `engines.lock.json` | Unpackaged builds only |
 | `DUCKVERT_TEST_SHELL=1` | Add the right-click entry from an unpackaged build (normally only the installed app does) | Unpackaged builds only |
+| `DUCKVERT_TEST_UPDATE_URL=<url>`, `DUCKVERT_TEST_UPDATE_KEY=<base64 SPKI>` | Check this release endpoint (a local test server; `http:` allowed) with this public key, and run the automatic check in an unpackaged build | Unpackaged builds only |
 
-A policy test (P-HOOK-01) asserts the last two are ignored when `app.isPackaged` is true.
+A policy test (P-HOOK-01) asserts that every variable but `DUCKVERT_USER_DATA` is ignored when `app.isPackaged` is true.
 
 ## 4. Helpers
 
@@ -595,7 +596,21 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
 | U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, about a frame later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
 
-### 6.25 Policy tests — `tests/policy/`
+### 6.25 Updates — `src/shared/update.ts`, `src/main/update/`
+
+| ID | Test |
+|---|---|
+| U-UPD-01 | Versions order by semantic versioning: `0.1.0-rc.1 < rc.2 < rc.10 < 0.1.0 < 0.1.1 < 1.0.0`, numeric pre-release parts before text, a `v` prefix ignored; non-versions rejected |
+| U-UPD-02 | The release file name for each install kind equals electron-builder's `artifactName` for it; `SHA256SUMS` lines parse (text and `*` binary marker, CRLF), junk lines ignored |
+| U-UPD-03 | Only the release key's Ed25519 signature over the exact checksum text verifies: a changed list, another key, a malformed signature or key all fail; the embedded key is a valid Ed25519 key |
+| U-UPD-04 | Release JSON: drafts, pre-releases and non-version tags are ignored; assets with a non-HTTPS URL (unless a test allows `http:`) or no size are dropped |
+| U-UPD-05 | Install kind: NSIS when the uninstaller sits beside the program; a macOS bundle in a writable folder, not on a disk image or translocated; an AppImage in a writable folder; everything else (package, read-only, development build) has a reason. The AppImage update is saved beside it |
+| U-UPD-06 | Applying: NSIS starts the installer detached with `/S --updated --force-run` then quits; macOS copies the bundle out of the dmg beside the running one, renames old out and new in, relaunches and quits; AppImage is made executable, renamed over the old file, relaunched from that path; nothing happens when the AppImage path is unknown |
+| U-UPD-07 | A check reports up to date (same, older or no release), available with or without self-install, or a quiet error when GitHub cannot be reached |
+| U-UPD-08 | Install verifies the signed list before any download, downloads with the listed hash and the release size, then applies; a list signed by another key stops before downloading; refused while conversions run, without an update this copy can install, or before any check |
+| U-UPD-09 | Automatic checks start 10 s after start-up and repeat every 6 hours; switching them off cancels the timer and no request is made; overlapping checks share one request |
+
+### 6.26 Policy tests — `tests/policy/`
 
 | ID | Test |
 |---|---|
@@ -610,7 +625,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-SEC-03 | Main window options equal the security checklist values |
 | P-SEC-04 | The CSP in `index.html` equals the documented policy |
 | P-SEC-05 | `electron-builder.yml` sets every fuse to its documented value |
-| P-SEC-06 | No `fetch(`, `http.request`, `https.request` or `net.request` outside the LibreOffice downloader |
+| P-SEC-06 | No `fetch(`, `http.request`, `https.request` or `net.request`, and no `node:http`/`https`/`net`/`tls` import, outside the downloader (`engines/libreoffice/download.ts`) and the update check (`update/release.ts`) |
 | P-SEC-07 | Every URL host in `engines.lock.json` is in the allow-list; every entry has a 64-hex-digit hash and a positive size |
 | P-HOOK-01 | Test-only environment variables are ignored when the app is packaged |
 | P-TS-01 | `src/shared` and `src/converters` contain no `enum`, no parameter properties, and only `.ts`-suffixed relative imports |
@@ -620,6 +635,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
 | P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
 | P-PKG-03 | The release workflow runs on `v*` tags with a read-only token except in the publish job, and publishes exactly the file names `artifactName` gives the Windows x64 installer, the Linux x86_64 AppImage and the macOS arm64 dmg; `install-local.mjs` runs the same Windows installer name |
+| P-PKG-05 | The publish job signs `SHA256SUMS` with the `UPDATE_SIGNING_KEY` secret through `scripts/sign-checksums.mjs`, which reads the same public key the app embeds and refuses a private key that does not match it |
 | P-PKG-04 | `scripts/stage-sharp-wasm.mjs` stages `@img/sharp-wasm32` and its dependencies, without nested `node_modules`, whether npm hoisted `@emnapi/runtime` or nested it under `@img/sharp-wasm32` |
 
 ## 7. Integration tests: converters with real engines
@@ -823,6 +839,14 @@ harness allows and `fakeWorker` otherwise.
 | I-PIP-13 | Output folder path containing spaces, non-ASCII characters and (Windows) over 260 characters |
 | I-PIP-14 | LibreOffice missing: office jobs wait, image jobs in the same batch finish; after a (faked) install the office jobs run |
 
+### 8.1 Updates
+
+| ID | Test |
+|---|---|
+| I-UPD-01 | Against a local release server with a test key: the update is found, the installer downloaded with the real downloader, verified against the signed list and handed to the installer step; the API request carries no credentials or cookies |
+| I-UPD-02 | An installer whose bytes do not match the signed checksum is never handed to the installer and is not left under its final name |
+
+
 ## 9. End-to-end tests
 
 Playwright launches the built app with `DUCKVERT_USER_DATA` set to a fresh folder and
@@ -835,6 +859,8 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 |---|---|
 | E-APP-01 | The app starts, shows the Convert screen, and has no console errors or failed resource loads |
 | E-APP-02 | `window` exposes `api` and no `require`, `process` or `ipcRenderer` |
+| E-UPD-01 | With a local release server announcing a newer version, "Check now" shows the update banner (a development build offers the download page and says why); Later hides it; the automatic-check box is on by default |
+| E-UPD-02 | With automatic checks switched off, no update request is made past the first check time |
 | E-APP-03 | A second launch with a file adds it to the first window and exits; the first window is focused |
 | E-APP-04 | Reloading the window during a batch restores the job list and progress |
 | E-APP-05 | Closing the window during a batch asks for confirmation; confirming cancels jobs and leaves no staging folder |

@@ -4,6 +4,7 @@ import { invalidVariants, VALID_REQUESTS } from '../../tests/helpers/ipc-samples
 import { INVOKE_CHANNELS, type InvokeChannel } from '../shared/ipc.ts';
 import { ConvertError } from '../shared/jobs.ts';
 import { defaultSettings } from '../shared/settings.ts';
+import { initialUpdateStatus } from '../shared/update.ts';
 import { createHandlers, createReceivedPaths, type HandlerDeps } from './handlers.ts';
 import { createDispatcher, type Handlers, IpcRefusal, registerIpc } from './ipc.ts';
 
@@ -62,6 +63,12 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     },
     intake: { ready: () => {} },
     about: async () => ({ version: '0', electron: '', chrome: '', ffmpeg: null, licences: null }),
+    updates: {
+      status: () => initialUpdateStatus('0.1.0'),
+      check: async () => initialUpdateStatus('0.1.0'),
+      install: async () => {},
+      openPage: async () => {},
+    },
     received: createReceivedPaths(),
     broadcast: () => {},
     ...overrides,

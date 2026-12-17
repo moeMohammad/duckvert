@@ -131,8 +131,10 @@ The user wants as few third-party packages as possible. Treat every dependency a
 4. **Runners write only inside their staging folder.** Main alone chooses final names and moves files.
 5. **Validate every IPC payload** in main with a guard from `src/shared/validate.ts`. Add
    new channels to `src/shared/ipc.ts` first; preload and main are typed from it.
-6. **No network access** except the LibreOffice download, and only to URLs in
-   `engines.lock.json`, verified by SHA-256. No telemetry, update checks or remote assets.
+6. **No network access** except the LibreOffice download (only URLs in `engines.lock.json`,
+   verified by SHA-256) and the updater (GitHub's release API for this repository, and only
+   files listed in the release's `SHA256SUMS`, whose Ed25519 signature must match the key in
+   the app; IMPLEMENTATION.md section 23). No telemetry or remote assets.
 7. **Do not weaken the security settings** in IMPLEMENTATION.md section 19. If a task seems
    to need it, stop and ask.
 8. **Tests come from the plan.** `docs/TESTING.md` lists every required test by ID. Write
@@ -212,7 +214,10 @@ The user wants as few third-party packages as possible. Treat every dependency a
   push a tag unless the user asks for a release. To release: bump `version` in `package.json`,
   commit, then `git tag v<version>` and `git push origin v<version>` (the tag must match the
   version or the workflow fails). `release` can also be started by hand to build without
-  publishing (see `.github/workflows`).
+  publishing (see `.github/workflows`). The publish job signs `SHA256SUMS` with the
+  `UPDATE_SIGNING_KEY` secret; without it, or with a key that does not match the one in the
+  app, the release fails, because installed copies would refuse the update. Pushing a stable
+  tag (no `-`) offers the update to every installed copy within hours.
 - GitHub enforces some of this. The "Protect main" ruleset rejects force-pushes to and
   deletion of `main`, with no bypass. Secret scanning push protection rejects a push that
   contains a recognised secret. If a push is blocked, remove the secret from the commits;

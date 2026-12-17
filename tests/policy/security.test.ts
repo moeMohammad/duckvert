@@ -76,9 +76,10 @@ test('P-SEC-05 electron-builder.yml sets every fuse to its documented value', ()
   assert.equal(f.enableEmbeddedAsarIntegrityValidation, true);
 });
 
-const NETWORK_ALLOWED = ['src/main/engines/libreoffice/download.ts'];
+// The LibreOffice and update downloader, and the update check (IMPLEMENTATION.md section 23).
+const NETWORK_ALLOWED = ['src/main/engines/libreoffice/download.ts', 'src/main/update/release.ts'];
 
-test('P-SEC-06 no network calls outside the LibreOffice downloader', () => {
+test('P-SEC-06 no network calls outside the downloader and the update check', () => {
   const banned = [/\bfetch\(/, /\bhttps?\.request\(/, /\bnet\.request\(/, /\bhttps?\.get\(/];
   for (const file of nonTestSources) {
     if (NETWORK_ALLOWED.includes(file.rel)) continue;

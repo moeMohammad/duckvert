@@ -140,3 +140,22 @@ test('P-PKG-04 sharp-wasm staging finds its dependencies wherever npm put them',
     }
   }
 });
+
+test('P-PKG-05 the release signs SHA256SUMS with a key that matches the app', async () => {
+  const workflow = readFileSync(join(REPO_ROOT, '.github', 'workflows', 'release.yml'), 'utf8');
+  assert.match(workflow, /UPDATE_SIGNING_KEY: \$\{\{ secrets\.UPDATE_SIGNING_KEY \}\}/);
+  assert.match(workflow, /node scripts\/sign-checksums\.mjs release\/SHA256SUMS/);
+  const script = '../../scripts/sign-checksums.mjs';
+  const { appPublicKey, signChecksums } = (await import(script)) as {
+    appPublicKey(): string;
+    signChecksums(text: string, pem: string, pub: string): string;
+  };
+  const { UPDATE_PUBLIC_KEY } = await import('../../src/main/update/release.ts');
+  assert.equal(appPublicKey(), UPDATE_PUBLIC_KEY);
+  const { generateKeyPairSync } = await import('node:crypto');
+  const pair = generateKeyPairSync('ed25519');
+  const pem = pair.privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const pub = pair.publicKey.export({ type: 'spki', format: 'der' }).toString('base64');
+  assert.equal(Buffer.from(signChecksums('x', pem, pub), 'base64').length, 64);
+  assert.throws(() => signChecksums('x', pem, UPDATE_PUBLIC_KEY), /does not match/);
+});

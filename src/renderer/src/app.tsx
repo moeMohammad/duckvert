@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { EngineDialog } from './components/engine-dialog.tsx';
 import { Icon, type IconName } from './components/icons.tsx';
+import { UpdateBanner } from './components/update-banner.tsx';
 import { announcements } from './lib/announce.ts';
 import { api } from './lib/api.ts';
 import { UI } from './lib/messages.ts';
@@ -64,6 +65,7 @@ export function App() {
         </ul>
       </nav>
       <main className="screen">
+        <UpdateBanner />
         <h1>{UI.screens[screen]}</h1>
         {screen === 'convert' && <ConvertScreen />}
         {screen === 'compress' && <CompressScreen onConvertInstead={() => setScreen('convert')} />}

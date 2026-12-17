@@ -136,6 +136,7 @@ duckvert/
 │  │  ├─ engines/            ffmpeg.ts, libreoffice/{locate,install,lock,platform-*}.ts
 │  │  ├─ host/              print-to-pdf.ts, print-window.ts, print-call.ts
 │  │  ├─ shell-integration/  index.ts, windows.ts, macos.ts, linux.ts
+│  │  ├─ update/             release.ts, updater.ts, platform-update.ts, service.ts (section 23)
 │  │  └─ settings-store.ts
 │  ├─ worker/index.ts        utilityProcess entry: message loop around runners
 │  ├─ preload/index.ts
@@ -932,6 +933,7 @@ export interface Settings {
   notifyOnFinish: boolean;
   libreoffice: { customPath: string | null; timeoutSeconds: number };
   integration: { contextMenu: boolean };
+  updates: { autoCheck: boolean };  // default true (section 23)
   lastOptions: Record<string, Record<string, OptionValue>>;  // key: `${op}:${from}>${to}`
 }
 ```
@@ -1077,7 +1079,7 @@ denies every permission request on the default session, and prevents `will-attac
 - [ ] ffmpeg always gets `-protocol_whitelist file,pipe` and absolute paths
 - [ ] Print window: scripts off, no preload, network blocked
 - [ ] Fuses: `RunAsNode` off, `EnableNodeOptionsEnvironmentVariable` off, `EnableNodeCliInspectArguments` off, `OnlyLoadAppFromAsar` on, `EnableEmbeddedAsarIntegrityValidation` on (Electron checks asar integrity on macOS and Windows only; on Linux this fuse has no effect). Also `EnableCookieEncryption` on, `LoadBrowserProcessSpecificV8Snapshot` off. `GrantFileProtocolExtraPrivileges` stays on (Electron's default): with it off, the packaged app cannot load its own `file://…/app.asar/out/renderer/index.html` (ERR_FILE_NOT_FOUND)
-- [ ] Downloads only from URLs in `engines.lock.json`, verified by SHA-256
+- [ ] Downloads only from URLs in `engines.lock.json`, verified by SHA-256, and update files only when listed in a `SHA256SUMS` signed with the release key (section 23)
 
 ## 20. Testing
 
@@ -1126,7 +1128,7 @@ files committed to the repository.
   `sharp-wasm/node_modules`. `files` keeps `out/sharp-wasm`, `@img/sharp-wasm32` and `@emnapi`
   out of the archive on every platform (elsewhere sharp's native build loads). The worker puts
   `sharp-wasm/node_modules` on its module path (`NODE_PATH` + `Module._initPaths()`).
-- `publish: null` (no update metadata is written; auto-update is out of scope)
+- `publish: null` (electron-builder writes no update metadata; Duckvert's own updater reads the GitHub release, section 23)
 - `fileAssociations` (macOS and Linux, defined once under `linux` and reused): every readable
   format, `role: Viewer`, `rank: Alternate`; none on Windows (section 16). P-PKG-01 keeps the
   list equal to the catalogue.
@@ -1153,7 +1155,7 @@ CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (a
 | Workflow | Trigger | Steps |
 |---|---|---|
 | `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | on Linux, lift Ubuntu 24.04's AppArmor block on unprivileged user namespaces (`sysctl kernel.apparmor_restrict_unprivileged_userns=0`) so Electron starts with its normal sandbox, install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `electron-builder --dir`, packaged-app tests |
-| `release` | push of a `v*` tag, or by hand (`workflow_dispatch`) | build job (read-only token): on a tag, fail unless the tag is `v` + the `package.json` version; the same checks, then `npm run dist`, packaged-app tests, upload installers as artifacts. Publish job, tags only, the only job with `contents: write`: take `Duckvert-<version>-x64.exe`, `-x86_64.AppImage` and `-arm64.dmg` from the three builds, write `SHA256SUMS`, and `gh release create` (title `Duckvert <version>`, GitHub's generated notes after a note on unsigned builds, pre-release when the tag has a `-`). A re-run uploads to the existing release with `--clobber`. A manual run only keeps the artifacts |
+| `release` | push of a `v*` tag, or by hand (`workflow_dispatch`) | build job (read-only token): on a tag, fail unless the tag is `v` + the `package.json` version; the same checks, then `npm run dist`, packaged-app tests, upload installers as artifacts. Publish job, tags only, the only job with `contents: write`: take `Duckvert-<version>-x64.exe`, `-x86_64.AppImage` and `-arm64.dmg` from the three builds, write `SHA256SUMS`, sign it with the `UPDATE_SIGNING_KEY` secret into `SHA256SUMS.sig` (`scripts/sign-checksums.mjs`, which also checks the signature against the public key in `src/main/update/release.ts` and fails the release on a mismatch), and `gh release create` (title `Duckvert <version>`, GitHub's generated notes after a note on unsigned builds, pre-release when the tag has a `-`). A re-run uploads to the existing release with `--clobber`. A manual run only keeps the artifacts |
 
 ## 22. Confirm by running
 
@@ -1220,3 +1222,53 @@ Confirmed (removed from the table below):
 | `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
 | A generated `.workflow` bundle is picked up by Finder without opening Automator (confirmed with `plutil -lint` and `automator`; Finder UI click not yet tried by hand) | M7 |
 | KDE Plasma 6 service-menu location and the executable-bit requirement | M7 |
+
+## 23. Updates — `src/main/update/`, `src/shared/update.ts`
+
+The app finds, downloads, verifies and installs new releases itself. No package is used
+(section 1): GitHub's release API through `fetch`, the LibreOffice downloader for the file, and
+`node:crypto` for the signature.
+
+**Finding.** `updater.ts` asks `https://api.github.com/repos/moeMohammad/duckvert/releases/latest`
+(`release.ts`, headers `Accept: application/vnd.github+json` and `User-Agent: Duckvert-updater`,
+no credentials, no cookies). That endpoint never returns drafts or pre-releases, and
+`parseRelease` drops them too. A release is newer when its tag compares greater than the running
+version by semantic versioning (`compareVersions`; a pre-release sorts before its release).
+Automatic checks run 10 s after start-up and then every 6 hours, only in a packaged build and
+only while `settings.updates.autoCheck` is on (default on). "Check now" in Settings asks at
+once. A failed check is shown in Settings only, never as an alert.
+
+**What can install itself** (`platform-update.ts`, `detectInstall`):
+
+| Install | Detected by | Release file | How it is replaced |
+|---|---|---|---|
+| Windows, NSIS | `Uninstall Duckvert.exe` beside the program | `Duckvert-<v>-x64.exe` | Saved in `<userData>/updates/`, started detached with `/S --updated --force-run` (`spawnDetached` in `spawn.ts`); the app quits; the installer closes it if needed, installs per user and starts the new version |
+| macOS app bundle | `…/X.app/Contents/MacOS/…`, not under `/Volumes/` or App Translocation, parent folder writable | `Duckvert-<v>-arm64.dmg` | Saved in `<userData>/updates/`; the bundle is copied out of the mounted dmg (`extractMac` with the app's name) into `.duckvert-update-XXXX/` beside the running bundle; the running bundle is renamed into that folder and the new `Duckvert.app` renamed to the running bundle's path (so a renamed bundle keeps its name); `app.relaunch()` and quit. The next start removes `.duckvert-update-*` folders |
+| Linux AppImage | `APPIMAGE` set and its folder writable | `Duckvert-<v>-x86_64.AppImage` | Downloaded beside it as `.<name>`, made executable, renamed over the old file (the running copy keeps its mounted image); `app.relaunch({ execPath: APPIMAGE })` and quit |
+| Anything else | | | The alert offers the release page, with the reason (package manager, read-only folder, disk image, development build) |
+
+Files left in `<userData>/updates/` are removed at start-up.
+
+**Verifying.** The publish job of `release.yml` writes `SHA256SUMS` (`sha256sum` of the three
+installers) and signs it with Ed25519 into `SHA256SUMS.sig` (base64). Before downloading, the
+updater fetches both (64 KiB and 1 KiB limits), checks the signature against `UPDATE_PUBLIC_KEY`
+(base64 SPKI DER in `release.ts`) and takes the installer's SHA-256 from the list. The download
+(`engines/libreoffice/download.ts`) is checked against that hash and the size the release API
+gave before it gets its final name; a mismatch deletes it. Integrity therefore rests on the
+key, not on TLS, GitHub's storage or redirects. The private key is the repository secret
+`UPDATE_SIGNING_KEY` (PKCS#8 PEM); keep a backup outside the repository. A lost key means
+installed copies can no longer verify updates: a new key has to reach them in a release they
+install by hand.
+
+**State and IPC.** `UpdateStatus` (`src/shared/update.ts`): `state` (`idle`, `checking`,
+`up-to-date`, `available`, `downloading`, `installing`, `error`), `current`, `latest`, `pageUrl`,
+`progress`, `canInstall`, `detail`, `checkedAt`. Channels: `update:status`, `update:check`,
+`update:install` (refused with a message while conversions run, or when nothing can be
+installed), `update:openPage` (opens only this repository's release pages), and the event
+`update:event`. The renderer shows the banner (`components/update-banner.tsx`) for `available`,
+`downloading`, `installing` and a failed install, and the Updates section in Settings.
+
+**Test hooks.** `DUCKVERT_TEST_UPDATE_URL` and `DUCKVERT_TEST_UPDATE_KEY` point an unpackaged
+build at a local release server with a test key (`http:` allowed); a packaged build ignores
+them (P-HOOK-01). Tests: U-UPD-01..09, I-UPD-01..02, E-UPD-01..02.
+

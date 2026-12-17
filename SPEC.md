@@ -31,8 +31,9 @@ gets the results next to the originals. Everything runs on the user's machine.
 | Dependencies | Third-party packages only where truly needed; everything else is written in-house (list in IMPLEMENTATION.md section 1) |
 | LibreOffice | Not bundled. Detected on the machine when a job needs it. If missing, the app asks, and on confirmation downloads and installs a private copy |
 | Extras | Right-click integration in the file manager; "max file size" option; a Compress mode |
-| Not in v1 | Ebooks, archives, saved presets, auto-update, editing tools (trim, crop) |
-| Privacy | No telemetry, no uploads. The only network use is the LibreOffice download the user confirms |
+| Not in v1 | Ebooks, archives, saved presets, editing tools (trim, crop) |
+| Privacy | No telemetry, no uploads. Network use: the LibreOffice download the user confirms, and a check for new Duckvert versions (can be turned off) |
+| Updates | Tells the user when a new version is out; one click downloads, verifies and installs it, then restarts (section 10) |
 
 ## 3. Platforms
 
@@ -167,12 +168,29 @@ Choosing a target format directly from the right-click menu is not in v1.
   the source.
 - A file appears under its final name only when complete. Cancelled or failed jobs leave nothing behind.
 
-## 10. Privacy and network
+## 10. Privacy, network and updates
 
 - Files are processed locally. Nothing is uploaded.
-- No telemetry, analytics, crash reporting or update checks.
-- The only network request the app makes is the LibreOffice download, after the user confirms.
+- No telemetry, analytics or crash reporting.
+- The app makes two kinds of network request: the LibreOffice download, after the user
+  confirms; and the update check, which asks GitHub's public release API for the latest
+  Duckvert release at start-up (after 10 seconds) and every 6 hours. Settings → Updates turns
+  the automatic check off; "Check now" still works. Nothing about the user or their files is sent.
 - HTML and Markdown are rendered with scripts disabled and remote content blocked.
+
+Updates:
+
+- When a newer stable release is published (pre-releases are never offered), a banner says
+  "Duckvert X is available" with **Update and restart**, **What's new** (the release page) and
+  **Later** (hides it until the next start). Settings → Updates shows the same state.
+- **Update and restart** downloads the installer for this system from the release, checks it
+  against the release's signed checksum list, installs it and starts the new version. It works
+  for the Windows installer, a macOS app in a folder the user may write to (such as
+  Applications), and the Linux AppImage. Other copies (rpm, deb, built from source, a
+  read-only folder, a macOS app still on the disk image) get a button to the download page
+  and a sentence saying why.
+- It is refused while conversions run. A failed download or a bad signature leaves the
+  installed copy untouched and offers to try again.
 
 ## 11. Quality requirements
 
@@ -185,7 +203,7 @@ Choosing a target format directly from the right-click menu is not in v1.
 
 ## 12. Out of scope for v1
 
-Ebooks, archives, saved presets, auto-update, trim/crop/rotate editing, OCR, password-protected
+Ebooks, archives, saved presets, trim/crop/rotate editing, OCR, password-protected
 PDFs, DRM-protected media, hardware-accelerated encoding, HDR tone mapping, camera RAW, HEIC
 output, raster → SVG tracing, a command-line interface, translations, code signing and
 notarization, macOS Intel, Linux ARM, native Windows ARM.

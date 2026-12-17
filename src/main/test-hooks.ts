@@ -6,6 +6,11 @@ export interface TestHooks {
   lockFile: string | null;
   /** DUCKVERT_TEST_SHELL=1: install the right-click entry from a development build. */
   shellIntegration: boolean;
+  /**
+   * DUCKVERT_TEST_UPDATE_URL (+ DUCKVERT_TEST_UPDATE_KEY, base64 SPKI): check this release
+   * endpoint, with this public key, from a development build. Never honoured when packaged.
+   */
+  update: { apiUrl: string; publicKey: string | null } | null;
 }
 
 export function readTestHooks(
@@ -13,7 +18,9 @@ export function readTestHooks(
   isPackaged: boolean,
 ): TestHooks {
   const userData = nonEmpty(env.DUCKVERT_USER_DATA);
-  if (isPackaged) return { userData, libreoffice: null, lockFile: null, shellIntegration: false };
+  if (isPackaged)
+    return { userData, libreoffice: null, lockFile: null, shellIntegration: false, update: null };
+  const updateUrl = nonEmpty(env.DUCKVERT_TEST_UPDATE_URL);
   const lo = nonEmpty(env.DUCKVERT_TEST_LO);
   return {
     userData,
@@ -21,6 +28,10 @@ export function readTestHooks(
       lo === null ? null : lo === 'missing' ? { mode: 'missing' } : { mode: 'path', path: lo },
     lockFile: nonEmpty(env.DUCKVERT_TEST_LOCK),
     shellIntegration: env.DUCKVERT_TEST_SHELL === '1',
+    update:
+      updateUrl === null
+        ? null
+        : { apiUrl: updateUrl, publicKey: nonEmpty(env.DUCKVERT_TEST_UPDATE_KEY) },
   };
 }
 

@@ -105,6 +105,7 @@ Done when: on each OS, selecting 20 files and choosing "Convert with Duckvert" a
 - Error messages reviewed for every `ErrorCode`
 - Installers for the three platforms; release workflow (a `v*` tag publishes a GitHub Release with the Windows x64 `.exe`, Linux AppImage, macOS arm64 `.dmg` and `SHA256SUMS`); About screen with third-party licences
 - README install notes for the unsigned Windows and macOS builds
+- In-app updates: alert for a new release; download, verify (signed checksums) and install it, then restart (IMPLEMENTATION.md section 23)
 
 Manual test pass on each OS:
 
@@ -122,5 +123,5 @@ Done when: the list in SPEC.md section 14 is fully checked.
 ## After v1
 
 Not planned in detail. Candidates, roughly by value: saved presets, target format directly
-in the right-click menu, auto-update, hardware-accelerated encoding, multi-step routes
+in the right-click menu, hardware-accelerated encoding, multi-step routes
 (PPTX → images), trim and crop, ebooks, archives, a command-line interface, signing and notarization.

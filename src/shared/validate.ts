@@ -222,6 +222,10 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'integration:set': object({ enabled: boolean }),
   'intake:ready': noPayload,
   'app:about': noPayload,
+  'update:status': noPayload,
+  'update:check': noPayload,
+  'update:install': noPayload,
+  'update:openPage': noPayload,
 };
 
 export function validateRequest<C extends InvokeChannel>(

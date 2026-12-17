@@ -81,6 +81,16 @@ Installers are on the repository's GitHub Releases page, one per platform:
 
 `SHA256SUMS` lists each file's checksum (`sha256sum -c SHA256SUMS --ignore-missing`).
 
+### Updating
+
+Duckvert checks GitHub for a new release when it starts and every few hours (Settings →
+Updates turns this off; "Check now" is always there). When one is out, a banner offers
+**Update and restart**: the app downloads the installer for your system, checks it against the
+release's signed checksum list, installs it and restarts. This works for the Windows installer,
+the macOS app in Applications (or another folder you can write to) and the Linux AppImage. A
+copy installed another way (rpm, deb, built from source) shows the download page instead.
+Nothing about you or your files is sent.
+
 Maintainers: bump `version` in `package.json`, commit, then push a matching tag
 (`git tag v0.2.0 && git push origin v0.2.0`). The `release` workflow tests and builds on all
 three platforms and publishes the release.

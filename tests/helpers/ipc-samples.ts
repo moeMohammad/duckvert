@@ -39,6 +39,10 @@ export const VALID_REQUESTS: { [C in InvokeChannel]: IpcRequest<C> } = {
   'integration:set': { enabled: false },
   'intake:ready': undefined,
   'app:about': undefined,
+  'update:status': undefined,
+  'update:check': undefined,
+  'update:install': undefined,
+  'update:openPage': undefined,
 };
 
 /** Payloads that every guard must reject for its channel. */

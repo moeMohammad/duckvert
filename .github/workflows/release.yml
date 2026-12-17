@@ -95,6 +95,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      # For scripts/sign-checksums.mjs and the public key it checks against.
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: installers-*
@@ -115,6 +117,12 @@ jobs:
           done
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
+      # The app installs an update only if this signature, made with the key only this workflow
+      # holds, matches the public key compiled into it (IMPLEMENTATION.md section 23).
+      - name: Sign the checksum list
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: node scripts/sign-checksums.mjs release/SHA256SUMS
       # A re-run of a failed publish replaces the files on the existing release.
       - name: Create or update the release
         env:
@@ -131,6 +139,6 @@ jobs:
               --verify-tag \
               --title "Duckvert ${tag#v}" \
               --generate-notes \
-              --notes "The installers are not code-signed. See \"Installing unsigned builds\" in the README for the first-launch steps on Windows and macOS. SHA256SUMS lists the checksum of each file." \
+              --notes "The installers are not code-signed. See \"Installing unsigned builds\" in the README for the first-launch steps on Windows and macOS. SHA256SUMS lists the checksum of each file; SHA256SUMS.sig is its signature, which Duckvert checks before installing an update." \
               "${prerelease[@]}"
           fi

@@ -7,6 +7,8 @@ const env = {
   DUCKVERT_USER_DATA: '/tmp/ud',
   DUCKVERT_TEST_LO: 'missing',
   DUCKVERT_TEST_LOCK: '/tmp/lock.json',
+  DUCKVERT_TEST_UPDATE_URL: 'http://127.0.0.1:1/latest',
+  DUCKVERT_TEST_UPDATE_KEY: 'a2V5',
 };
 
 test('P-HOOK-01 test-only environment variables are ignored when packaged', () => {
@@ -14,9 +16,11 @@ test('P-HOOK-01 test-only environment variables are ignored when packaged', () =
   assert.equal(packaged.userData, '/tmp/ud');
   assert.equal(packaged.libreoffice, null);
   assert.equal(packaged.lockFile, null);
+  assert.equal(packaged.update, null, 'a packaged app always checks the real release service');
   const dev = readTestHooks(env, false);
   assert.deepEqual(dev.libreoffice, { mode: 'missing' });
   assert.equal(dev.lockFile, '/tmp/lock.json');
+  assert.deepEqual(dev.update, { apiUrl: 'http://127.0.0.1:1/latest', publicKey: 'a2V5' });
   assert.deepEqual(
     readTestHooks({ ...env, DUCKVERT_TEST_LO: '/opt/lo/soffice' }, false).libreoffice,
     {

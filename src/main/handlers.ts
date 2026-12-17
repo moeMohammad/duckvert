@@ -5,6 +5,7 @@ import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
 import type { AboutInfo, InspectResult, IntegrationStatus, IpcEventMap } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
+import type { UpdateStatus } from '../shared/update.ts';
 import { type Handlers, IpcRefusal } from './ipc.ts';
 import type { Queue } from './queue/queue.ts';
 
@@ -39,6 +40,13 @@ export interface HandlerDeps {
   };
   intake: { ready(): void };
   about(): Promise<AboutInfo>;
+  updates: {
+    status(): UpdateStatus;
+    check(): Promise<UpdateStatus>;
+    /** Throws a message for the user when it cannot start (conversions running, nothing to install). */
+    install(): Promise<void>;
+    openPage(): Promise<void>;
+  };
   /** Paths the user gave the app; shared with intake, which adds to it too. */
   received: ReceivedPaths;
   broadcast<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void;
@@ -142,5 +150,19 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       return undefined;
     },
     'app:about': () => deps.about(),
+    'update:status': () => deps.updates.status(),
+    'update:check': () => deps.updates.check(),
+    'update:install': async () => {
+      try {
+        await deps.updates.install();
+      } catch (err) {
+        throw new IpcRefusal('update-failed', err instanceof Error ? err.message : String(err));
+      }
+      return undefined;
+    },
+    'update:openPage': async () => {
+      await deps.updates.openPage();
+      return undefined;
+    },
   };
 }

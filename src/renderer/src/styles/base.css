@@ -545,3 +545,28 @@ fieldset.segmented {
   border-radius: var(--radius);
   padding: var(--size-2);
 }
+
+.update-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--size-2) var(--size-3);
+  padding: var(--size-2) var(--size-3);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+
+  & p {
+    margin: 0;
+  }
+
+  & progress {
+    flex: 1;
+    min-width: 120px;
+  }
+
+  & .muted {
+    flex-basis: 100%;
+  }
+}

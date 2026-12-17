@@ -14,6 +14,8 @@ export interface Settings {
   notifyOnFinish: boolean;
   libreoffice: { customPath: string | null; timeoutSeconds: number };
   integration: { contextMenu: boolean };
+  /** Look for a new version on GitHub at start-up and every few hours. */
+  updates: { autoCheck: boolean };
   /** key: `${op}:${from}>${to}` */
   lastOptions: Record<string, Record<string, OptionValue>>;
 }
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifyOnFinish: true,
   libreoffice: { customPath: null, timeoutSeconds: 300 },
   integration: { contextMenu: true },
+  updates: { autoCheck: true },
   lastOptions: {},
 };
 
@@ -112,6 +115,12 @@ const fields = {
       return { ok: false, error: 'integration.contextMenu must be true or false' };
     }
     return { ok: true, value: { contextMenu: v.contextMenu } };
+  },
+  updates(v: unknown): FieldResult<Settings['updates']> {
+    if (!isPlainObject(v) || typeof v.autoCheck !== 'boolean') {
+      return { ok: false, error: 'updates.autoCheck must be true or false' };
+    }
+    return { ok: true, value: { autoCheck: v.autoCheck } };
   },
   lastOptions(v: unknown): FieldResult<Settings['lastOptions']> {
     if (!isPlainObject(v)) return { ok: false, error: 'lastOptions must be an object' };

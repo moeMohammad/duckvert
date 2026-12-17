@@ -5,6 +5,7 @@ import type { FileInfo } from './files.ts';
 import type { Category } from './formats.ts';
 import type { ErrorCode, Job, JobEvent, JobSpec } from './jobs.ts';
 import type { Settings } from './settings.ts';
+import type { UpdateStatus } from './update.ts';
 
 export interface InspectResult {
   files: FileInfo[];
@@ -63,6 +64,11 @@ export interface IpcInvokeMap {
   /** The renderer can take files: main sends any it is holding (command line, right-click). */
   'intake:ready': { request: undefined; response: undefined };
   'app:about': { request: undefined; response: AboutInfo };
+  'update:status': { request: undefined; response: UpdateStatus };
+  'update:check': { request: undefined; response: UpdateStatus };
+  /** Download, verify and install the update the last check found; the app then restarts. */
+  'update:install': { request: undefined; response: undefined };
+  'update:openPage': { request: undefined; response: undefined };
 }
 
 export interface IpcEventMap {
@@ -71,6 +77,7 @@ export interface IpcEventMap {
   'engines:event': EngineEvent;
   /** Files from the command line, a second launch or macOS "open-file", for the Convert list. */
   'intake:files': InspectResult;
+  'update:event': UpdateStatus;
 }
 
 export type InvokeChannel = keyof IpcInvokeMap;
@@ -104,12 +111,17 @@ const invokeChannels: Record<InvokeChannel, true> = {
   'integration:set': true,
   'intake:ready': true,
   'app:about': true,
+  'update:status': true,
+  'update:check': true,
+  'update:install': true,
+  'update:openPage': true,
 };
 const eventChannels: Record<EventChannel, true> = {
   'jobs:event': true,
   'settings:changed': true,
   'engines:event': true,
   'intake:files': true,
+  'update:event': true,
 };
 
 export const INVOKE_CHANNELS = Object.keys(invokeChannels) as InvokeChannel[];

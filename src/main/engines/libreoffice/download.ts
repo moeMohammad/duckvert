@@ -1,6 +1,7 @@
-// The app's only network code: fetches the pinned LibreOffice package. Integrity comes from the
-// SHA-256 in engines.lock.json, not from the transport, so mirrors may redirect anywhere; no
-// credentials or cookies are ever sent.
+// Fetches the pinned LibreOffice package and Duckvert's own updates (with update/release.ts, the
+// app's only network code). Integrity comes from the SHA-256 the caller gives (engines.lock.json,
+// or the signed checksum list of a release), not from the transport, so mirrors may redirect
+// anywhere; no credentials or cookies are ever sent.
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { open, rename, rm, stat } from 'node:fs/promises';

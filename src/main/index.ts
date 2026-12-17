@@ -44,6 +44,7 @@ import { createRegistry } from './registry.ts';
 import { openSettingsStore } from './settings-store.ts';
 import { createIntegrationService, createShellIntegration } from './shell-integration/index.ts';
 import { readTestHooks } from './test-hooks.ts';
+import { createUpdateService } from './update/service.ts';
 import { mainWindowOptions } from './window-options.ts';
 
 preparePrintRenderer();
@@ -151,8 +152,11 @@ async function start(): Promise<void> {
     onChange: (value) => {
       applyTheme(value);
       send('settings:changed', value);
+      updates?.settingsChanged();
     },
   });
+  // Created once the queue exists (it needs to know whether conversions are running).
+  let updates: ReturnType<typeof createUpdateService> | null = null;
   applyTheme(settings.get());
   const staging = createStaging({
     journalFile: join(userData, 'staging-journal.json'),
@@ -298,6 +302,19 @@ async function start(): Promise<void> {
     log: (m, d) => log.warn(m, d),
   });
 
+  updates = createUpdateService({
+    userData,
+    testHook: hooks.update,
+    autoCheck: () => settings.get().updates.autoCheck,
+    busy: () => queue.activeCount() > 0,
+    emit: (status) => send('update:event', status),
+    beforeQuit: () => {
+      quitting = true;
+    },
+    log,
+  });
+  const updateService = updates;
+
   const handlers = createHandlers({
     queue,
     inspect: (paths) => inspectPaths(paths),
@@ -353,6 +370,12 @@ async function start(): Promise<void> {
         () => null,
       ),
     }),
+    updates: {
+      status: () => updateService.updater.status(),
+      check: () => updateService.updater.check(),
+      install: () => updateService.updater.install(),
+      openPage: () => updateService.openPage(),
+    },
     received,
     broadcast: send,
   });
@@ -402,12 +425,16 @@ async function start(): Promise<void> {
     event.preventDefault();
     mainWindow?.close();
   });
-  app.on('will-quit', () => pool.shutdown());
+  app.on('will-quit', () => {
+    updateService.dispose();
+    pool.shutdown();
+  });
   app.on('activate', () => {
     if (!mainWindow) createWindow();
   });
 
   createWindow();
+  updateService.start();
 }
 
 const first = startOrHandOver({

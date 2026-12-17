@@ -126,7 +126,7 @@ Main owns a small engine manager:
 3. **Run** — always with a private profile folder, so the app's LibreOffice never collides
    with one the user has open, and with its network access sent to a dead end (section 7).
 
-The download is the app's only network use. (The engine dialog can also open LibreOffice's
+The download and the update check (section 7) are the app's only network use. (The engine dialog can also open LibreOffice's
 own download page in the user's browser, a fixed address; the app itself fetches nothing.) Version, URL, size and hash per platform live
 in a lock file in the repository, so the app can only fetch what was reviewed.
 
@@ -171,6 +171,11 @@ The app handles untrusted files with powerful native tools, so:
 - Untrusted HTML renders in a locked-down window (section 5).
 - Electron fuses disable running the app as plain Node and loading code from outside the app archive.
 - The LibreOffice download is pinned by hash.
+- Updates: main asks GitHub's release API for the latest release and, on the user's word,
+  downloads the installer for this system. It is installed only if its SHA-256 is in the
+  release's `SHA256SUMS` and that file's Ed25519 signature matches the public key compiled into
+  the app. The private key exists only as a secret of the release workflow, so neither TLS nor
+  GitHub storage is trusted for integrity. No credentials or cookies are sent.
 
 ## 8. State
 
@@ -197,5 +202,6 @@ The renderer can reload at any time and rebuild from `jobs:list` and `settings:g
 | pdfium as WebAssembly | Same build on all platforms, permissive licence | Slower than native rendering |
 | No multi-step conversion graph in v1 | Predictable quality and options per route | A few chains (for example PPTX → images) are missing |
 | Few third-party packages (8 shipped) | Smaller attack surface, nothing to go unmaintained underneath the app, full control of behaviour | More code to write and test in-house: CSV parser, validators, UI components, logger |
+| Own updater (signed checksums, per-OS install) instead of electron-updater | No new package; the signature check is a few lines of `node:crypto`; works for unsigned builds, where electron-updater's code-signature checks would not apply | Per-OS install code to own (NSIS re-run, macOS bundle swap, AppImage swap); rpm and deb copies update by hand |
 | Own XLSX and ZIP code instead of a spreadsheet package | No package with many transitive dependencies; XLSX data routes work without LibreOffice and keep cell types | About 600 lines to own and test; values only, no formatting (XLSX-LIBRARY.md) |
 | npm, not pnpm | Flat `node_modules` avoids native-module packaging problems with electron-builder | Slower installs |
