@@ -48,6 +48,34 @@ export async function launch(
   page.on('pageerror', (err) => consoleErrors.push(err.message));
   page.on('requestfailed', (req) => failedRequests.push(req.url()));
   await page.waitForLoadState('domcontentloaded');
+  // The main window starts hidden until ready-to-show; wait for it so tests that look for
+  // a visible BrowserWindow (such as X-MAC-05) do not race the first paint. On macOS Electron
+  // does not always emit "show" when ready-to-show calls win.show(), so check isVisible() too.
+  const win = await app.browserWindow(page);
+  try {
+    await win.evaluate(async (w) => {
+      if (w.isDestroyed() || w.isVisible()) return;
+      await new Promise<void>((resolve) => {
+        const done = () => {
+          clearInterval(poll);
+          w.off('ready-to-show', check);
+          w.off('show', check);
+          w.off('closed', done);
+          resolve();
+        };
+        const check = () => {
+          if (w.isDestroyed() || w.isVisible()) done();
+        };
+        const poll = setInterval(check, 25);
+        w.on('ready-to-show', check);
+        w.on('show', check);
+        w.once('closed', done);
+        check();
+      });
+    });
+  } finally {
+    await win.dispose();
+  }
   return {
     app,
     page,

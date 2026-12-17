@@ -38,12 +38,23 @@ for (const [platform, needs] of [
 test('X-MAC-05 closing the last window quits the app and stops its jobs', async () => {
   test.skip(process.platform !== 'darwin', 'macOS only (the same rule holds everywhere; E-APP-05)');
   const run = await launch();
-  const exited = new Promise<void>((resolve) => run.app.process().on('exit', () => resolve()));
-  await run.app.evaluate(({ BrowserWindow }) => {
-    for (const w of BrowserWindow.getAllWindows()) if (w.isVisible()) w.close();
-  });
-  await exited;
-  expect(run.app.process().exitCode !== null || run.app.process().signalCode !== null).toBe(true);
+  try {
+    const proc = run.app.process();
+    const exited =
+      proc.exitCode !== null || proc.signalCode !== null
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => proc.once('exit', () => resolve()));
+    const closed = await run.app.evaluate(({ BrowserWindow }) => {
+      const visible = BrowserWindow.getAllWindows().filter((w) => w.isVisible());
+      for (const w of visible) w.close();
+      return visible.length;
+    });
+    expect(closed).toBeGreaterThan(0);
+    await exited;
+    expect(proc.exitCode !== null || proc.signalCode !== null).toBe(true);
+  } finally {
+    await run.close();
+  }
 });
 
 test('X-MAC-01 open-file delivers files at launch and while running', async () => {
