@@ -46,6 +46,10 @@ Versions current on 2026-11-27. Pin exact versions in `package.json` at scaffold
 
 Runtime: Node.js 24. Package manager: **npm**.
 
+The build dependency tree overrides `tar` to 8.1.9 and app-builder-lib's `semver` to
+7.8.6 to address security advisories. These overrides cross upstream version constraints;
+recheck packaging on all supported platforms when changing them or electron-builder.
+
 Pinned versions (M0): react and react-dom 19.3.1, sharp 0.35.5, @cantoo/pdf-lib 2.11.1,
 @hyzyla/pdfium 3.0.0, markdown-it 15.0.3, yaml 2.9.1, fast-xml-parser 5.12.1; electron 45.5.0,
 electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.0, typescript 7.0.2, @biomejs/biome 2.6.9,

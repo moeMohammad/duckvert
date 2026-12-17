@@ -103,6 +103,12 @@ them have automated stand-ins, named after each item.
 
 ## Known limits
 
+- **Dependency audit (2026-12-17).** The critical cross-spawn and high tar findings were
+  addressed. Eleven moderate findings remain in the development packaging tree. Old glob
+  callers use callback APIs that current fixed glob versions removed, so forcing an override
+  would break packaging; wait for compatible upstream fixes. The production-only audit reports
+  no vulnerabilities. The tar override also needs packaging verification on Windows and macOS.
+
 - **LibreOffice and network paths on Windows.** The app's LibreOffice profile blocks HTTP,
   HTTPS and FTP fetches (S-16 checks it on Linux). A document that links an image by a
   Windows network path (`\\server\share\a.png`) could still make LibreOffice open that
