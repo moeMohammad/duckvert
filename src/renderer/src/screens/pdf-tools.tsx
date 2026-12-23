@@ -10,7 +10,7 @@ import { Icon } from '../components/icons.tsx';
 import { OptionForm } from '../components/option-form.tsx';
 import { api } from '../lib/api.ts';
 import { formatBytes } from '../lib/format.ts';
-import { errorMessage, UI } from '../lib/messages.ts';
+import { failureText, UI } from '../lib/messages.ts';
 import { moveItem } from '../lib/reorder.ts';
 import { fieldsFor, initialOptions } from '../lib/routes.ts';
 import { createStore } from '../lib/store.ts';
@@ -166,8 +166,7 @@ function JobLine({ job }: { job: Job }) {
         />
       )}
       <span className={`status status-${job.status}`}>
-        {job.status === 'failed' ? errorMessage(job.error?.code) : UI.status[job.status]}
-        {job.status === 'failed' && job.error?.message ? ` ${job.error.message}` : ''}
+        {job.status === 'failed' ? failureText(job.error) : UI.status[job.status]}
       </span>
       {job.status === 'done' && out && (
         <>

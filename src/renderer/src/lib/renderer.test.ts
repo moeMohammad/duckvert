@@ -8,7 +8,7 @@ import { routeKey } from '../../../shared/settings.ts';
 import { createFilesStore } from '../stores/files.ts';
 import { applyJobEvent, applyJobEvents, createJobsStore } from '../stores/jobs.ts';
 import { formatBytes, formatDuration, parseSize, savedPercent, sizeText } from './format.ts';
-import { ERROR_MESSAGES, WARNING_MESSAGES } from './messages.ts';
+import { ERROR_MESSAGES, failureText, WARNING_MESSAGES } from './messages.ts';
 import { commonTargets, fieldsFor, initialOptions, targetsFor } from './routes.ts';
 import { createStore, watch } from './store.ts';
 import { visibleRange } from './virtual.ts';
@@ -197,6 +197,16 @@ test('U-RND-10 every error and warning code has a plain message', () => {
     const m = WARNING_MESSAGES[code];
     assert.ok(m && m.length > 5 && !m.includes(code), code);
   }
+});
+
+test('U-RND-17 a failure shows its message once, with the reason only when it adds something', () => {
+  const plain = ERROR_MESSAGES['encrypted-pdf'];
+  assert.equal(failureText({ code: 'encrypted-pdf', message: plain }), plain);
+  assert.equal(
+    failureText({ code: 'shape-mismatch', message: 'Page 9 does not exist.' }),
+    `${ERROR_MESSAGES['shape-mismatch']} Page 9 does not exist.`,
+  );
+  assert.equal(failureText(undefined), ERROR_MESSAGES.internal);
 });
 
 test('U-RND-14 virtual list visible range', () => {

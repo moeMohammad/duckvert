@@ -1,5 +1,5 @@
 // Every user-facing string, in plain language. Raw engine output belongs in "Details".
-import type { ErrorCode, WarningCode } from '../../../shared/jobs.ts';
+import type { ErrorCode, Job, WarningCode } from '../../../shared/jobs.ts';
 
 export const ERROR_MESSAGES: Record<ErrorCode, string> = {
   'unsupported-route': 'This conversion is not supported. Choose another target format.',
@@ -163,4 +163,11 @@ export const UI = {
 export function errorMessage(code: string | undefined): string {
   if (code && Object.hasOwn(ERROR_MESSAGES, code)) return ERROR_MESSAGES[code as ErrorCode];
   return ERROR_MESSAGES.internal;
+}
+
+/** The plain message plus the reason the converter gave, unless the two say the same thing. */
+export function failureText(error: Job['error']): string {
+  const plain = errorMessage(error?.code);
+  const detail = error?.message;
+  return detail && detail !== plain ? `${plain} ${detail}` : plain;
 }
