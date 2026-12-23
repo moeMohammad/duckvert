@@ -203,8 +203,8 @@ Updates:
 
 ## 12. Out of scope for v1
 
-Ebooks, archives, saved presets, trim/crop/rotate editing, OCR, password-protected
-PDFs, DRM-protected media, hardware-accelerated encoding, HDR tone mapping, camera RAW, HEIC
+Ebooks, archives, saved presets, trim/crop/rotate editing, OCR, PDFs that need a
+password to open, DRM-protected media, hardware-accelerated encoding, HDR tone mapping, camera RAW, HEIC
 output, raster → SVG tracing, a command-line interface, translations, code signing and
 notarization, macOS Intel, Linux ARM, native Windows ARM.
 

@@ -831,8 +831,15 @@ return `skipped: 'already-optimal'`.
 **PDF helpers — `lib/pdf.ts`.** pdf-lib opens and writes; pdfium (WebAssembly) renders and
 reads text. pdfium's `.wasm` is read from the package with `fs` and passed as `wasmBinary`, so
 the library never reaches for `fetch`. Every PDF route opens its input with pdf-lib first (a
-password gives `encrypted-pdf`; an unreadable or page-less file gives `input-corrupt`) and
-then with pdfium, which is stricter about damaged files. pdfium's own render scaling floors the
+file that needs a password gives `encrypted-pdf`; an unreadable or page-less file gives
+`input-corrupt`) and then with pdfium, which is stricter about damaged files. An `/Encrypt`
+entry alone does not mean a password is needed: many PDFs are encrypted with an empty user
+password only to carry restrictions. `parsePdf` therefore opens an encrypted file with
+`password: ''`, and only an error that names the password or the encryption gives
+`encrypted-pdf`. It also repairs what pdf-lib 2.11.1 gets wrong there: pdf-lib decrypts
+cross-reference streams (never encrypted), fails to parse them, loses Info and ID, and would
+write the stale stream with its `/Encrypt` entry back on save. Load PDFs through `parsePdf`,
+not `PDFDocument.load`. pdfium's own render scaling floors the
 page size before scaling, so PDF → images passes the exact pixel size instead. Page ranges
 (`1-3, 7, 10-`) are parsed by `src/shared/pages.ts`, shared with the PDF tools screen.
 

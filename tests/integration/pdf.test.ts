@@ -270,6 +270,36 @@ test('I-PDF-14 a password-protected PDF fails with encrypted-pdf in every PDF ro
   }
 });
 
+test('I-PDF-21 a PDF with restrictions but no open password works in every PDF route', async (t) => {
+  const bytes = readFileSync(fixture('restricted.pdf'));
+  await assert.rejects(PDFDocument.load(bytes), /encrypted/, 'the fixture is encrypted');
+  const restricted: [string, string] = ['restricted.pdf', 'pdf'];
+  const cases: [JobSpec['op'], [string, string][], string, Record<string, OptionValue>, number][] =
+    [
+      ['merge', [['mixed.pdf', 'pdf'], restricted], 'pdf', {}, 6],
+      ['split', [restricted], 'pdf', { mode: 'single' }, 1],
+      ['compress', [restricted], 'pdf', { mode: 'level', level: 'strong' }, 1],
+    ];
+  for (const [op, inputs, to, options, pages] of cases) {
+    const { job: j, out } = await job(t, op, inputs, to, options);
+    ok(j);
+    // Loading without a password also shows that the result is not encrypted.
+    const doc = await PDFDocument.load(readFileSync(out));
+    assert.equal(doc.getPageCount(), pages, op);
+    if (op === 'compress') assert.equal(doc.getTitle(), 'Restricted fixture');
+    const text = await job(t, 'convert', [[out, 'pdf']], 'txt');
+    ok(text.job);
+    assert.match(readFileSync(text.out, 'utf8'), /Duckvert PDF fixture page 1/, op);
+  }
+  // The page renders the same as the unencrypted original, so streams were decrypted correctly.
+  const png = await job(t, 'convert', [restricted], 'png');
+  ok(png.job);
+  const plain = await job(t, 'convert', [['photo-page.pdf', 'pdf']], 'png');
+  ok(plain.job);
+  const pixels = (p: string) => sharp(p).raw().toBuffer();
+  assert.ok((await pixels(png.out)).equals(await pixels(plain.out)));
+});
+
 test('I-PDF-15 a truncated PDF fails with input-corrupt', async (t) => {
   for (const [op, to, options] of [
     ['split', 'pdf', { mode: 'single' }],

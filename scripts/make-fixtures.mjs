@@ -790,6 +790,18 @@ async function pdf() {
     doc.encrypt({ userPassword: 'secret', ownerPassword: 'owner' });
     writeFileSync(p, await doc.save());
   });
+  // Encrypted with an empty user password: opens without asking, but copying and changes are
+  // restricted. photo-page.pdf gives it an image for Compress to work on.
+  await task(g, 'restricted.pdf', async (p) => {
+    const doc = await PDFDocument.load(readFileSync(path('photo-page.pdf')));
+    doc.setTitle('Restricted fixture');
+    doc.encrypt({
+      userPassword: '',
+      ownerPassword: 'owner',
+      permissions: { printing: 'highResolution', copying: false, modifying: false },
+    });
+    writeFileSync(p, await doc.save());
+  });
   await task(g, 'truncated.pdf', (p) => {
     const full = readFileSync(path('mixed.pdf'));
     writeFileSync(p, full.subarray(0, Math.floor(full.length / 2)));

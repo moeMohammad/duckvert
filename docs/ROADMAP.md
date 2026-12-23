@@ -65,7 +65,7 @@ works while the user's own LibreOffice is open.
 - PDF tools screen with reorderable lists and page-range input
 
 Done when: every route in section 6 passes; a 300-page PDF renders to images without
-exhausting memory (pages are processed one at a time); an encrypted PDF fails with `encrypted-pdf`.
+exhausting memory (pages are processed one at a time); a PDF that needs a password fails with `encrypted-pdf`.
 
 ## M5 — Markup and data
 

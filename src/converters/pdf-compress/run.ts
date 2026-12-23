@@ -8,7 +8,7 @@ import {
   PDFArray,
   PDFBool,
   type PDFDict,
-  PDFDocument,
+  type PDFDocument,
   PDFName,
   PDFNumber,
   PDFRawStream,
@@ -18,7 +18,7 @@ import sharp, { type Sharp } from 'sharp';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { PDF_LEVELS, type Level as PdfLevel } from '../lib/compress-levels.ts';
 import { missedWarning, num, str } from '../lib/media-run.ts';
-import { loadPdf, readPdfBytes, savePdf } from '../lib/pdf.ts';
+import { loadPdf, parsePdf, readPdfBytes, savePdf } from '../lib/pdf.ts';
 import { percentTarget } from '../lib/size-target.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
 
@@ -156,7 +156,7 @@ export async function compressPdf(
   level: PdfLevel,
   ctx: Pick<RunContext, 'signal' | 'progress'>,
 ): Promise<Uint8Array> {
-  const doc = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false });
+  const doc = await parsePdf(bytes);
   const { dpi, quality } = PDF_LEVELS[level];
   const cap = Math.max(1, Math.round(dpi * longestPageInches(doc)));
   const images = recompressible(doc);

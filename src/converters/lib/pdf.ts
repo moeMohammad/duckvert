@@ -1,7 +1,7 @@
 // Shared PDF plumbing: pdf-lib for structure, pdfium (WebAssembly) for rendering and text.
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { PDFDocument } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFInvalidObject } from '@cantoo/pdf-lib';
 import type { PDFiumDocument, PDFiumLibrary } from '@hyzyla/pdfium';
 import { ConvertError } from '../../shared/jobs.ts';
 
@@ -20,11 +20,38 @@ export function pdfium(): Promise<PDFiumLibrary> {
 
 const ENCRYPTED = 'This PDF is protected by a password. Remove the password and try again.';
 
-function looksEncrypted(bytes: Uint8Array): boolean {
-  // The trailer of an encrypted file names an /Encrypt dictionary.
-  const tail = Buffer.from(bytes.subarray(Math.max(0, bytes.length - 4096))).toString('latin1');
-  const head = Buffer.from(bytes.subarray(0, Math.min(bytes.length, 4096))).toString('latin1');
-  return /\/Encrypt\s/.test(tail) || /\/Encrypt\s/.test(head);
+/** pdf-lib and pdfium both name the password (or the encryption scheme) when they are locked out. */
+function lockedOut(err: unknown): boolean {
+  return /password|encrypt/i.test(err instanceof Error ? err.message : String(err));
+}
+
+/**
+ * Parse with pdf-lib; an encrypted file is opened with the empty password. Many PDFs are
+ * encrypted only to carry restrictions (no copying, no changes) and open in any viewer without
+ * asking for a password; those are not password-protected. The document comes back decrypted.
+ */
+export async function parsePdf(bytes: Uint8Array): Promise<PDFDocument> {
+  const options = { updateMetadata: false, throwOnInvalidObject: false };
+  const asStored = await PDFDocument.load(bytes, { ...options, ignoreEncryption: true });
+  if (!asStored.isEncrypted) return asStored;
+  const doc = await PDFDocument.load(bytes, { ...options, password: '' });
+  // pdf-lib also "decrypts" cross-reference streams, which are never encrypted, and then cannot
+  // parse them. That loses the Info and ID entries, and saving would write the old stream back
+  // with its /Encrypt entry, so the result would look encrypted to the next reader.
+  const { trailerInfo } = doc.context;
+  trailerInfo.Info ??= asStored.context.trailerInfo.Info;
+  trailerInfo.ID ??= asStored.context.trailerInfo.ID;
+  for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
+    if (object instanceof PDFInvalidObject && isXrefStream(object)) doc.context.delete(ref);
+  }
+  return doc;
+}
+
+function isXrefStream(object: PDFInvalidObject): boolean {
+  const raw = new Uint8Array(object.sizeInBytes());
+  object.copyBytesInto(raw, 0);
+  const text = Buffer.from(raw).toString('latin1');
+  return /\/Type\s*\/XRef\b/.test(text.split('stream', 1)[0] ?? '');
 }
 
 export async function readPdfBytes(path: string): Promise<Uint8Array> {
@@ -40,16 +67,14 @@ export async function readPdfBytes(path: string): Promise<Uint8Array> {
   return bytes;
 }
 
-/** Open with pdf-lib; a password-protected file fails with encrypted-pdf. */
+/** Open with pdf-lib; a file that needs a password to open fails with encrypted-pdf. */
 export async function loadPdf(path: string): Promise<PDFDocument> {
   const bytes = await readPdfBytes(path);
   let doc: PDFDocument;
   try {
-    doc = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false });
+    doc = await parsePdf(bytes);
   } catch (err) {
-    const name = err instanceof Error ? err.constructor.name : '';
-    if (/Encrypt/i.test(name) || looksEncrypted(bytes))
-      throw new ConvertError('encrypted-pdf', ENCRYPTED);
+    if (lockedOut(err)) throw new ConvertError('encrypted-pdf', ENCRYPTED);
     throw new ConvertError('input-corrupt', `The PDF could not be read: ${(err as Error).message}`);
   }
   if (doc.isEncrypted) throw new ConvertError('encrypted-pdf', ENCRYPTED);
@@ -80,9 +105,8 @@ async function openPdfiumBytes(bytes: Uint8Array): Promise<PDFiumDocument> {
   try {
     return await lib.loadDocument(bytes);
   } catch (err) {
+    if (lockedOut(err)) throw new ConvertError('encrypted-pdf', ENCRYPTED);
     const message = err instanceof Error ? err.message : String(err);
-    if (/password/i.test(message) || looksEncrypted(bytes))
-      throw new ConvertError('encrypted-pdf', ENCRYPTED);
     throw new ConvertError('input-corrupt', `The PDF could not be opened: ${message}`);
   }
 }

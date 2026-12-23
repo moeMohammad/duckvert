@@ -130,7 +130,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | Images | 64×48 photo-like gradient in png, jpg, webp, avif, tiff, gif, bmp, ico; png with transparency; 16-bit png; greyscale jpg; CMYK jpg; jpg with EXIF orientation 6 and GPS tags; jpg with embedded Display P3 profile; animated gif (5 frames); animated webp; multi-page tiff; svg with and without `width`/`height`; heic from a phone (committed); 1×1 png; 8000×8000 solid png |
 | Video | 2 s 320×240 clips: mp4 (H.264 + AAC), mkv (H.264 + AAC), mkv (VP9 + Opus), webm, mov, avi, flv, wmv, mpeg, 3gp, ts; mp4 with no audio; mp4 with two audio tracks; mkv with a text subtitle track; mkv with chapters and title metadata; 10-bit HEVC clip tagged HDR; variable-frame-rate clip; portrait clip with rotation metadata; odd dimensions (321×241) |
 | Audio | 2 s tone in mp3, wav, flac, m4a, aac, ogg, opus, aiff, wma; mp3 with ID3 tags and cover art; mono 8 kHz wav; 24-bit 96 kHz flac; 5.1 flac |
-| PDF | 1 page text; 5 pages mixed sizes (A4 and Letter, portrait and landscape); 300 blank numbered pages; image-heavy (4 JPEGs at 300 DPI); scanned (image only, no text); with a CMYK image; with form fields; password-protected; truncated file; PDF 2.0 file |
+| PDF | 1 page text; 5 pages mixed sizes (A4 and Letter, portrait and landscape); 300 blank numbered pages; image-heavy (4 JPEGs at 300 DPI); scanned (image only, no text); with a CMYK image; with form fields; password-protected; restricted (encrypted with an empty open password); truncated file; PDF 2.0 file |
 | Office (committed) | docx, doc, odt, rtf, txt with headings, a table and an image; xlsx, xls, ods with two sheets; pptx, ppt, odp with three slides; docx using a font that is not installed; docx with tracked changes; an empty docx |
 | Markup | md with every supported element (headings, table, task list, code block, relative image, raw HTML); html with inline CSS; html with `<script>`, remote image, remote stylesheet, `<iframe>`, `<meta refresh>` and a `file:` link outside its folder |
 | Data | csv with quoted fields, embedded commas, quotes and newlines; csv with `;` delimiter; csv with byte-order mark; csv with CRLF; csv with ragged rows; csv with leading-zero and 20-digit values; tsv; json array of flat objects; json with nested objects and arrays; json scalar; json object with one array property; yaml with anchors, multi-document, and Norway-style values (`no`, `on`); xml with attributes, namespaces, CDATA, mixed content; xml with a DOCTYPE entity bomb; Latin-1 encoded csv |
@@ -751,6 +751,7 @@ absent, except in CI, where it is installed (section 15).
 | I-PDF-18 | Compress leaves the CMYK image untouched and still produces a valid file |
 | I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
+| I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 
 ### 7.6 Office (LibreOffice)
 

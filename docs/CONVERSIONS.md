@@ -257,7 +257,10 @@ Behaviour:
 
 Limits:
 
-- Password-protected PDFs fail with a clear message.
+- PDFs that need a password to open fail with a clear message.
+- PDFs that are encrypted only to carry restrictions (no copying, no changes) open without a
+  password in any viewer, and are accepted here too. The PDFs written from them are not
+  encrypted, so they do not carry the restrictions.
 - PDF → DOCX is a best-effort reconstruction. Complex layouts will not match the original.
   The UI says so next to the target.
 - PDF → TXT returns the text layer. Scanned PDFs produce an empty file and a warning (no OCR).
