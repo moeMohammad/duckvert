@@ -2,7 +2,7 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** version 0.1.0, the first release. Every automated test suite passes on Linux,
+**Status:** version 0.1.1. Every automated test suite passes on Linux,
 Windows and macOS (Apple Silicon) in CI; the manual checks on each OS are still to do.
 See [unfinished.md](unfinished.md) for what is not verified.
 

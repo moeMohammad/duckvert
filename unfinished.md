@@ -13,8 +13,8 @@ verified:
 
 - **In-app updates have not replaced a real installed copy yet.** The pieces are tested (U-UPD,
   I-UPD with a local server and the real downloader, E-UPD in the app), and the real signing key
-  signs and verifies, but an actual update can first happen from `v0.1.0` to a later release.
-  Then check on each OS: the NSIS installer with `/S --updated --force-run` closes and restarts
+  signs and verifies, but the first actual update is from `v0.1.0` to `v0.1.1`.
+  Check on each OS: the NSIS installer with `/S --updated --force-run` closes and restarts
   Duckvert; the macOS bundle swap and relaunch work from `~/Applications` and `/Applications`
   (and macOS does not block the replaced unsigned bundle); the AppImage swap and relaunch work.
 - **After a hard kill of only Duckvert's main process on Windows, a new start can close at once.**
