@@ -7,6 +7,7 @@ import sharp, { type Metadata } from 'sharp';
 import { ConvertError } from '../../shared/jobs.ts';
 import { mapSharpError, PIXEL_LIMIT, readInput } from '../image/run.ts';
 import { decodeToPng } from '../lib/bridge.ts';
+import { forInput } from '../lib/for-input.ts';
 import { largestEntry, readIcoDirectory } from '../lib/ico.ts';
 import { MM_TO_PT, PAGE_SIZES, savePdf } from '../lib/pdf.ts';
 import type { ConverterRunner, RunContext, RunRequest } from '../types.ts';
@@ -94,7 +95,7 @@ export const pdfFromImagesRunner: ConverterRunner = {
     for (let i = 0; i < req.inputs.length; i++) {
       if (ctx.signal.aborted) throw new ConvertError('cancelled');
       const input = req.inputs[i] as { path: string; format: string };
-      const placed = await embed(doc, input, req, ctx, quality);
+      const placed = await forInput(input.path, () => embed(doc, input, req, ctx, quality));
       let pageW: number;
       let pageH: number;
       let drawW = placed.widthPt;

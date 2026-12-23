@@ -165,9 +165,14 @@ export function errorMessage(code: string | undefined): string {
   return ERROR_MESSAGES.internal;
 }
 
-/** The plain message plus the reason the converter gave, unless the two say the same thing. */
+/**
+ * The plain message plus the reason the converter gave, unless the two say the same thing. It
+ * starts with the file's name when the job knows which of its files failed.
+ */
 export function failureText(error: Job['error']): string {
   const plain = errorMessage(error?.code);
   const detail = error?.message;
-  return detail && detail !== plain ? `${plain} ${detail}` : plain;
+  const text = detail && detail !== plain ? `${plain} ${detail}` : plain;
+  const name = error?.file?.split(/[\\/]/).pop();
+  return name ? `${name}: ${text}` : text;
 }

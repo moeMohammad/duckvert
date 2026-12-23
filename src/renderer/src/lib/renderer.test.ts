@@ -207,6 +207,11 @@ test('U-RND-17 a failure shows its message once, with the reason only when it ad
     `${ERROR_MESSAGES['shape-mismatch']} Page 9 does not exist.`,
   );
   assert.equal(failureText(undefined), ERROR_MESSAGES.internal);
+  for (const file of ['/home/a/gre.pdf', 'C:\\Users\\a\\gre.pdf'])
+    assert.equal(
+      failureText({ code: 'encrypted-pdf', message: plain, file, log: [] }),
+      `gre.pdf: ${plain}`,
+    );
 });
 
 test('U-RND-14 virtual list visible range', () => {

@@ -270,6 +270,41 @@ test('I-PDF-14 a password-protected PDF fails with encrypted-pdf in every PDF ro
   }
 });
 
+test('I-PDF-22 merge and images to PDF say which of their files failed', async (t) => {
+  const cases: [JobSpec['op'], [string, string][], string][] = [
+    [
+      'merge',
+      [
+        ['text.pdf', 'pdf'],
+        ['encrypted.pdf', 'pdf'],
+      ],
+      'encrypted-pdf',
+    ],
+    [
+      'merge',
+      [
+        ['text.pdf', 'pdf'],
+        ['truncated.pdf', 'pdf'],
+      ],
+      'input-corrupt',
+    ],
+    // A PDF named as an image: the image library cannot read it.
+    [
+      'merge',
+      [
+        ['gradient.png', 'png'],
+        ['text.pdf', 'png'],
+      ],
+      'input-corrupt',
+    ],
+  ];
+  for (const [op, inputs, code] of cases) {
+    const { job: j } = await job(t, op, inputs, 'pdf');
+    assert.equal(j.error?.code, code, j.error?.message);
+    assert.equal(j.error?.file, j.spec.inputs[1]?.path);
+  }
+});
+
 test('I-PDF-21 a PDF with restrictions but no open password works in every PDF route', async (t) => {
   const bytes = readFileSync(fixture('restricted.pdf'));
   await assert.rejects(PDFDocument.load(bytes), /encrypted/, 'the fixture is encrypted');

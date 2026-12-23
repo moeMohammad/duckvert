@@ -195,12 +195,21 @@ export function createQueue(deps: QueueDeps): Queue {
     for (const w of waiters) w();
   };
 
-  const fail = (it: Internal, code: ErrorCode, message: string) => {
+  const fail = (it: Internal, code: ErrorCode, message: string, file?: string) => {
     const status: JobStatus = code === 'cancelled' ? 'cancelled' : 'failed';
     transition(
       it,
       status,
-      status === 'failed' ? { error: { code, message, log: it.log.slice(-LOG_LINES) } } : {},
+      status === 'failed'
+        ? {
+            error: {
+              code,
+              message,
+              ...(file === undefined ? {} : { file }),
+              log: it.log.slice(-LOG_LINES),
+            },
+          }
+        : {},
     );
   };
 
@@ -214,8 +223,8 @@ export function createQueue(deps: QueueDeps): Queue {
         outcome = () => transition(it, 'cancelled');
       } else if (!result.ok) {
         const code = isErrorCode(result.error.code) ? result.error.code : 'internal';
-        const message = result.error.message;
-        outcome = () => fail(it, code, message);
+        const { message, file } = result.error;
+        outcome = () => fail(it, code, message, file);
       } else if (result.skipped) {
         const { warnings, skipped } = result;
         outcome = () => transition(it, 'done', { progress: 1, outputs: [], warnings, skipped });

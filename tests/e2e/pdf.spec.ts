@@ -104,3 +104,12 @@ test('E-PDF-05 the PDF tools lists and the Compress settings survive a visit to 
   await run.page.getByRole('button', { name: 'Compress' }).click();
   await expect(run.page.getByLabel('Compress by')).toHaveValue('percent');
 });
+
+test('E-PDF-06 a failed merge names the file that caused it, once', async () => {
+  await add([copy('text.pdf', 'fine.pdf'), copy('encrypted.pdf', 'locked.pdf')]);
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(results().locator('.status-failed')).toHaveText(
+    'locked.pdf: This PDF is protected by a password. Remove the password and try again.',
+    { timeout: 20_000 },
+  );
+});

@@ -248,6 +248,7 @@ Behaviour:
   transparency keep it (PNG with a soft mask); other images are embedded as JPEG at the
   quality option.
 - **Merge** names the result after the first file with `-merged`.
+- When one file makes **Merge** or **Images to PDF** fail, the message names that file.
 - **Split** writes one file per group into a folder named after the source
   (`<name>-001.pdf`, …). Ranges may overlap and may be open (`10-`); a range past the last page
   fails before anything is written.

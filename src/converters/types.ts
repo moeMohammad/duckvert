@@ -165,7 +165,7 @@ export type WorkerResult =
       skipped?: 'already-optimal';
       keepNames?: boolean;
     }
-  | { ok: false; error: { code: string; message: string } };
+  | { ok: false; error: { code: string; message: string; file?: string } };
 
 export type WorkerToMain =
   | { type: 'ready' }

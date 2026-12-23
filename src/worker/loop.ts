@@ -72,15 +72,23 @@ export async function checkInputs(inputs: { path: string }[]): Promise<void> {
       throw new ConvertError(
         'input-unreadable',
         'The file could not be read. It may have been moved or deleted.',
+        input.path,
       );
     }
-    if (size === 0) throw new ConvertError('input-corrupt', 'The file is empty.');
+    if (size === 0) throw new ConvertError('input-corrupt', 'The file is empty.', input.path);
   }
 }
 
 function toFailure(err: unknown): WorkerResult {
   if (err instanceof ConvertError)
-    return { ok: false, error: { code: err.code, message: err.message } };
+    return {
+      ok: false,
+      error: {
+        code: err.code,
+        message: err.message,
+        ...(err.file === undefined ? {} : { file: err.file }),
+      },
+    };
   const message = err instanceof Error ? err.message : String(err);
   return { ok: false, error: { code: 'internal', message } };
 }

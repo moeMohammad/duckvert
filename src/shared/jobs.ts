@@ -55,10 +55,13 @@ export function isErrorCode(value: unknown): value is ErrorCode {
 /** Expected failure of a conversion. Anything else thrown by a runner becomes `internal`. */
 export class ConvertError extends Error {
   readonly code: ErrorCode;
-  constructor(code: ErrorCode, message?: string) {
+  /** Path of the input that caused it, when the job has several. */
+  readonly file: string | undefined;
+  constructor(code: ErrorCode, message?: string, file?: string) {
     super(message ?? code);
     this.name = 'ConvertError';
     this.code = code;
+    this.file = file;
   }
 }
 
@@ -88,6 +91,8 @@ export interface JobOutput {
 export interface JobError {
   code: ErrorCode;
   message: string;
+  /** Path of the input that caused the failure, when the converter knows which one it was. */
+  file?: string;
   log: string[];
 }
 

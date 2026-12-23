@@ -597,7 +597,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-14 | Virtual list: visible range for scroll positions at the top, middle and end; for an empty list; for a list shorter than the viewport |
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
 | U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, 100 ms later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
-| U-RND-17 | A failure's text shows the plain message once; the converter's reason is added only when it differs |
+| U-RND-17 | A failure's text shows the plain message once; the converter's reason is added only when it differs, and the name of the failed file comes first when it is known |
 
 ### 6.25 Updates — `src/shared/update.ts`, `src/main/update/`
 
@@ -753,6 +753,7 @@ absent, except in CI, where it is installed (section 15).
 | I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
+| I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
 
 ### 7.6 Office (LibreOffice)
 
@@ -895,6 +896,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-PDF-03 | Images to PDF with reordering and page size |
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
+| E-PDF-06 | A merge with a password-protected pdf fails with a message that names that file and appears once |
 | E-ENG-01 | With `DUCKVERT_TEST_LO=missing`, starting a docx → pdf shows the dialog with size and source; the row shows "waiting" |
 | E-ENG-02 | "Not now" fails the office row with the "LibreOffice is required" message; an image row in the same batch finishes |
 | E-ENG-03 | "Choose existing install…" with a valid path runs the job; with an invalid path shows an error and keeps the dialog |

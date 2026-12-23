@@ -391,7 +391,7 @@ export interface Job {
   outputs: { path: string; bytes: number }[];
   warnings: Warning[];
   skipped?: 'already-optimal';
-  error?: { code: ErrorCode; message: string; log: string[] };
+  error?: { code: ErrorCode; message: string; file?: string; log: string[] };
   createdAt: number; startedAt?: number; finishedAt?: number;
 }
 
@@ -407,7 +407,10 @@ export type JobEvent =
 ```
 
 The renderer maps `ErrorCode` to user-facing text in one place (`renderer/src/lib/messages.ts`).
-`error.log` holds the last 200 lines the runner logged.
+`error.log` holds the last 200 lines the runner logged. `error.file` is the path of the input that
+caused the failure. A runner that takes several inputs (merge, images → PDF) wraps the work on each
+one in `forInput` (`src/converters/lib/for-input.ts`), which sets it; the PDF tools screen puts the
+file's name in front of the message.
 
 ### Queue — `src/main/queue/queue.ts`
 
@@ -436,7 +439,7 @@ Workers are created with `utilityProcess.fork()` from a second entry of the main
 | worker → main | `{ type: 'host-call', callId, method: 'printToPdf', args }` |
 | main → worker | `{ type: 'host-result', callId, ok, error? }` |
 | worker → main | `{ type: 'result', jobId, ok: true, outputs, warnings, skipped? }` |
-| worker → main | `{ type: 'result', jobId, ok: false, error: { code, message } }` |
+| worker → main | `{ type: 'result', jobId, ok: false, error: { code, message, file? } }` |
 | main → worker | `{ type: 'cancel', jobId }` |
 
 Cancel sequence:
