@@ -481,6 +481,7 @@ test('U-LO-16 extraction command lists; the dmg is always detached', async (t) =
     '-nobrowse',
     '-readonly',
     '-noautoopen',
+    '-noverify',
     '-mountpoint',
     '/m',
     '/d/LO.dmg',

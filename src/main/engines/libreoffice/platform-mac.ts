@@ -1,11 +1,22 @@
 // macOS: mount the dmg read-only, copy the app bundle out with ditto, always detach. Used for
 // the LibreOffice download and for Duckvert's own updates.
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { run } from '../../../converters/lib/spawn.ts';
 
 export function attachArgs(dmg: string, mountPoint: string): string[] {
-  return ['attach', '-nobrowse', '-readonly', '-noautoopen', '-mountpoint', mountPoint, dmg];
+  // The dmg was already verified by SHA-256 before extraction; -noverify avoids slow HFS CRC
+  // checks that also flake under load on macOS VMs.
+  return [
+    'attach',
+    '-nobrowse',
+    '-readonly',
+    '-noautoopen',
+    '-noverify',
+    '-mountpoint',
+    mountPoint,
+    dmg,
+  ];
 }
 
 /** macOS paths, built with path.posix so the argument list is the same on every OS. */
@@ -30,7 +41,8 @@ async function attachWithRetry(
   runFn: RunFn,
 ): Promise<void> {
   // macOS diskarbitrationd can reject a DMG attach transiently right after another image op.
-  for (let attempt = 1; ; attempt++) {
+  const delaysMs = [1000, 2000, 3000, 5000];
+  for (let attempt = 0; ; attempt++) {
     try {
       await runFn('/usr/bin/hdiutil', attachArgs(dmg, mountPoint), {
         signal,
@@ -39,14 +51,15 @@ async function attachWithRetry(
       return;
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      const delay = delaysMs[attempt];
       if (
-        attempt >= 3 ||
+        delay === undefined ||
         signal.aborted ||
-        !/no mountable file systems|resource temporarily unavailable/i.test(msg)
+        !/no mountable file systems|resource temporarily unavailable|resource busy/i.test(msg)
       ) {
         throw err;
       }
-      await new Promise((r) => setTimeout(r, 1000));
+      await new Promise((r) => setTimeout(r, delay));
     }
   }
 }
@@ -61,7 +74,8 @@ export async function extractMac(
   app = 'LibreOffice.app',
 ): Promise<void> {
   await mkdir(work, { recursive: true });
-  const mountPoint = await mkdtemp(join(work, 'mnt-'));
+  const rawMount = await mkdtemp(join(work, 'mnt-'));
+  const mountPoint = await realpath(rawMount).catch(() => rawMount);
   await attachWithRetry(dmg, mountPoint, signal, runFn);
   try {
     await runFn('/usr/bin/ditto', dittoArgs(mountPoint, target, app), {

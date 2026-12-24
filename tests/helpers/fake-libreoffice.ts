@@ -57,7 +57,8 @@ function Call($obj, $name, $comArgs) {
   $obj.GetType().InvokeMember($name, [Reflection.BindingFlags]::InvokeMethod, $null, $obj, $comArgs)
 }
 $installer = New-Object -ComObject WindowsInstaller.Installer
-$db = Call $installer 'OpenDatabase' @($msiPath, 2)
+# 3 = msiOpenDatabaseModeCreate (new database; committed with $db.Commit())
+$db = Call $installer 'OpenDatabase' @($msiPath, 3)
 function Exec($sql) {
   $v = Call $db 'OpenView' @($sql)
   Call $v 'Execute' $null | Out-Null

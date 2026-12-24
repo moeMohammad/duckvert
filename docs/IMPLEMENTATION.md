@@ -691,7 +691,7 @@ install(onProgress, signal): Promise<{ path: string; version: string }>
 | OS | Method |
 |---|---|
 | Windows | `msiexec /a <msi> /qn TARGETDIR=<dir>` (administrative install: unpacks only, no elevation, no registry entries). Binary: `<dir>\program\soffice.com` |
-| macOS | `hdiutil attach -nobrowse -readonly -mountpoint <tmp> <dmg>`; `ditto <tmp>/LibreOffice.app <dir>/LibreOffice.app`; `hdiutil detach <tmp>`. Binary: `<dir>/LibreOffice.app/Contents/MacOS/soffice` |
+| macOS | `hdiutil attach -nobrowse -readonly -noautoopen -noverify -mountpoint <tmp> <dmg>` (already verified by SHA-256); `ditto <tmp>/LibreOffice.app <dir>/LibreOffice.app`; `hdiutil detach <tmp>`. Binary: `<dir>/LibreOffice.app/Contents/MacOS/soffice` |
 | Linux | Untar the archive; for each `DEBS/*.deb` read the `ar` container with a small built-in reader, extract its `data.tar.*` member, and unpack that with the system `tar`. Binary: `<dir>/opt/libreoffice<maj.min>/program/soffice` |
 
 4. Self-test: `--version`, then convert a one-line text file to PDF.
@@ -703,8 +703,9 @@ install(onProgress, signal): Promise<{ path: string; version: string }>
    connection keeps the `.part` file for resume. Two install requests at once share one
    install.
 
-Windows: the admin-install layout is accepted as either `<dir>\program\soffice.com` or
-`<dir>\LibreOffice\program\soffice.com` (unverified which one 26.8 produces).
+Windows: the admin-install layout is `<dir>\program\soffice.com` (confirmed for 26.8.3.1 in
+CI; `<dir>\LibreOffice\program\soffice.com` and `<dir>\PFiles64\LibreOffice\program\soffice.com`
+are also accepted in case a future release changes layout).
 
 ### Run
 

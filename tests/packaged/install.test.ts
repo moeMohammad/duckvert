@@ -189,12 +189,15 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
     });
     const log1 = join(ud1, 'logs', 'main.log');
     try {
+      // Wait for window creation so updateService.start() has already run its startup
+      // readdirSync scan of appsDir before applyUpdate creates .duckvert-update-*.
       const up1 = await waitFor(
-        () => existsSync(log1) && readFileSync(log1, 'utf8').includes('starting'),
+        () => existsSync(log1) && readFileSync(log1, 'utf8').includes('window created'),
         30_000,
         200,
       );
       assert.ok(up1, 'initial Duckvert.app did not start');
+      await new Promise((r) => setTimeout(r, 200));
       let relaunched = false;
       let quitCalled = false;
       await applyUpdate('mac-bundle', join(DIST, dmg ?? ''), {
