@@ -502,7 +502,7 @@ With a fake encoder whose output size is a known function of its settings.
 | ID | Test |
 |---|---|
 | U-SIZ-01 | Image quality search returns the highest quality whose size is ≤ target |
-| U-SIZ-02 | The search uses at most 8 encodes (one at the top quality, then 7 binary-search probes) |
+| U-SIZ-02 | The search uses at most 8 encodes (one at the top quality, then at most 7 probes) |
 | U-SIZ-03 | Target larger than the best-quality result → best quality, one encode |
 | U-SIZ-04 | Target below the lowest quality → dimensions are scaled and the search repeats, at most 4 rounds |
 | U-SIZ-05 | Unreachable target → smallest result returned with `target-size-missed` and the size reached |
@@ -517,6 +517,8 @@ With a fake encoder whose output size is a known function of its settings.
 | U-SIZ-14 | Zero or missing duration → the size option is refused with a clear error instead of dividing by zero |
 | U-SIZ-15 | A result not smaller than the input in Compress → `already-optimal` |
 | U-SIZ-16 | Compress levels map to the settings in CONVERSIONS.md section 4 for every format |
+| U-SIZ-17 | The search picks the same quality as trying every one, in at most 5.5 encodes on average for size curves shaped like real encoders' |
+| U-SIZ-18 | A limit that even the lowest quality misses is recognised in at most 4 encodes, not 8 |
 
 ### 6.20 Print-to-PDF host — `src/main/host/print-to-pdf.ts`
 

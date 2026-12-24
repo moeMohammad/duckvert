@@ -53,6 +53,38 @@ test('U-SIZ-02 the search uses at most 8 encodes (95 first, then 7 probes)', asy
   }
 });
 
+/** An encoder with a real one's shape: sizes climb slowly, then steeply near quality 100. */
+const curved = (exponent: number) => async (q: number) =>
+  Buffer.alloc(Math.round(200_000 * (101 - q) ** -exponent));
+
+test('U-SIZ-17 the search picks the quality an exhaustive search would, in fewer tries than bisection', async () => {
+  let total = 0;
+  let cases = 0;
+  for (const exponent of [0.4, 0.6, 0.9]) {
+    const encode = curved(exponent);
+    const top = (await encode(95)).length;
+    for (let percent = 2; percent < 100; percent += 7) {
+      const target = Math.round((top * percent) / 100);
+      let expected: number | undefined;
+      for (let q = 20; q <= 95; q++) if ((await encode(q)).length <= target) expected = q;
+      const r = await searchQuality(encode, target);
+      assert.equal(r.best?.quality, expected, `exponent ${exponent}, ${percent}%`);
+      assert.ok(r.encodes <= 8);
+      total += r.encodes;
+      cases++;
+    }
+  }
+  // Bisection needs 7 to 8 for each of these.
+  assert.ok(total / cases <= 5.5, `${(total / cases).toFixed(2)} encodes on average`);
+});
+
+test('U-SIZ-18 a limit even the lowest quality misses is recognised in at most 4 encodes', async () => {
+  const r = await searchQuality(curved(0.6), 100);
+  assert.equal(r.best, null);
+  assert.equal(r.smallest.quality, 20);
+  assert.ok(r.encodes <= 4, `${r.encodes} encodes`);
+});
+
 test('U-SIZ-03 a target above the best-quality result costs one encode and keeps quality 95', async () => {
   const log: number[] = [];
   const r = await searchQuality((q) => fake(log)(q), 1_000_000);

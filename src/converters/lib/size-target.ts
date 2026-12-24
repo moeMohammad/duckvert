@@ -21,11 +21,36 @@ export interface SearchResult {
   encodes: number;
 }
 
+interface SizePoint {
+  x: number;
+  /** Natural log of size / limit: zero is exactly at the limit. */
+  y: number;
+}
+
+// The log of an encoder's output size is close to a straight line over this axis: sizes climb
+// slowly in the middle of the quality scale and steeply near 100.
+const qualityAxis = (q: number) => -Math.log(101 - q);
+const qualityAt = (x: number) => 101 - Math.exp(-x);
+/** Slope assumed until one result under and one over the limit give the real one. */
+const TYPICAL_SLOPE = 0.6;
+
+/** The quality at which the size is expected to cross the limit. */
+function crossing(under: SizePoint | null, over: SizePoint | null): number {
+  if (!over) return QUALITY_MAX;
+  const slope =
+    under && over.y > under.y && over.x > under.x
+      ? (over.y - under.y) / (over.x - under.x)
+      : TYPICAL_SLOPE;
+  return Math.floor(qualityAt(over.x - over.y / slope));
+}
+
 /**
  * Highest quality in [min, max] whose output is ≤ maxBytes. The best quality is tried first,
- * so a generous target costs one encode; otherwise a binary search over the rest. With the
- * defaults this is at most 8 encodes. Results over the limit are never returned as `best`,
- * even when the encoder is not monotonic.
+ * so a generous target costs one encode. After that each try goes where the sizes seen so far
+ * say the limit is crossed, but never so far off centre that a plain binary search could not
+ * finish the rest in the tries it would have left: with the defaults still at most 8 encodes,
+ * usually 5, and 3 when nothing fits. Results over the limit are never returned as `best`, even
+ * when the encoder is not monotonic.
  */
 export async function searchQuality(
   encode: QualityEncoder,
@@ -38,24 +63,34 @@ export async function searchQuality(
   let encodes = 0;
   let best: Attempt | null = null;
   let smallest: Attempt | null = null;
+  let under: SizePoint | null = null;
+  let over: SizePoint | null = null;
   const tryQ = async (q: number): Promise<boolean> => {
     const buffer = await encode(q);
     encodes++;
     const attempt = { buffer, quality: q, scale };
     if (!smallest || buffer.length < smallest.buffer.length) smallest = attempt;
+    const point = { x: qualityAxis(q), y: Math.log(Math.max(1, buffer.length) / maxBytes) };
     if (buffer.length <= maxBytes) {
       if (!best || q > best.quality) best = attempt;
+      under = point;
       return true;
     }
+    over = point;
     return false;
   };
   if (!(await tryQ(max))) {
     let lo = min;
     let hi = max - 1;
+    // Tries a binary search needs for [lo, hi]; each one left halves what may remain.
+    let tries = Math.ceil(Math.log2(hi - lo + 2));
     while (lo <= hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (await tryQ(mid)) lo = mid + 1;
-      else hi = mid - 1;
+      tries--;
+      const reach = 2 ** tries - 1;
+      const guess = Math.max(lo, Math.min(hi, crossing(under, over)));
+      const q = Math.min(lo + reach, Math.max(hi - reach, guess));
+      if (await tryQ(q)) lo = q + 1;
+      else hi = q - 1;
     }
   }
   if (!smallest) throw new Error('unreachable');
