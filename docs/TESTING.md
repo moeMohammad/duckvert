@@ -1006,7 +1006,7 @@ app's log instead.
 | K-04 | Only the current platform's ffmpeg binaries are bundled, and they are executable |
 | K-05 | Fuses have the documented values (read back from the binary) |
 | K-06 | File associations are present in the package metadata for every readable extension, as an alternate handler (Linux `.desktop` MIME types and macOS `Info.plist` `CFBundleDocumentTypes`) |
-| K-07 | Installer size is under 200 MB |
+| K-07 | Installer size is under 200 MB (the rpm and deb are built, and so checked, only by the `release` workflow and a local `npm run dist`) |
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine (sharp's WebAssembly build and its dependencies count as shipped only on Linux) |

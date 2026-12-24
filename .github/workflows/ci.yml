@@ -107,7 +107,13 @@ jobs:
         if: runner.os != 'Linux'
         run: npm run test:e2e:packaged
 
+      # Linux publishes only the AppImage. The rpm and deb take three minutes to compress, no CI
+      # test opens them, and the release workflow still builds them and checks their size (K-07).
+      - name: Package installers (Linux, AppImage only)
+        if: runner.os == 'Linux'
+        run: npm run build && npx electron-builder --linux AppImage --publish never
       - name: Package installers
+        if: runner.os != 'Linux'
         run: npm run dist
 
       - name: Packaged-app tests (Linux)
