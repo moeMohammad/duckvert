@@ -137,6 +137,13 @@ test('U-SHL-05 Linux: service menu, Nautilus script and Nemo action contents', a
   assert.ok(dolphin.includes(`MimeType=${readableMimeTypes().join(';')};`));
   assert.ok(dolphin.includes(`Name=${ENTRY_LABEL}`));
   assert.ok(dolphin.includes('Exec="/opt/Duckvert/duckvert" %F'));
+  const dolphinKf5 = readFileSync(p.dolphinKf5, 'utf8');
+  assert.match(
+    dolphinKf5,
+    /^\[Desktop Entry\]\nType=Service\nX-KDE-ServiceTypes=KonqPopupMenu\/Plugin\n/,
+  );
+  assert.ok(dolphinKf5.includes('Exec="/opt/Duckvert/duckvert" %F'));
+  assert.equal((await li.status()).detail, 'Installed for 3 file managers.');
   const nautilus = readFileSync(p.nautilus, 'utf8');
   assert.match(nautilus, /^#!\/bin\/sh\n/);
   assert.ok(
@@ -149,6 +156,7 @@ test('U-SHL-05 Linux: service menu, Nautilus script and Nemo action contents', a
   // Dolphin and Nautilus run these only when they are executable. Windows has no execute bit.
   if (process.platform !== 'win32') {
     assert.equal(statSync(p.dolphin).mode & 0o111, 0o111);
+    assert.equal(statSync(p.dolphinKf5).mode & 0o111, 0o111);
     assert.equal(statSync(p.nautilus).mode & 0o111, 0o111);
   }
 });
@@ -160,6 +168,9 @@ test('U-SHL-06 Linux: each file is written only if that file manager folder exis
   assert.deepEqual(names([]), []);
   assert.deepEqual(names(['nautilus']), [linuxPaths('/d').nautilus]);
   assert.deepEqual(names(['kio', 'nemo']), [linuxPaths('/d').dolphin, linuxPaths('/d').nemo]);
+  assert.deepEqual(names(['kservices5']), [linuxPaths('/d').dolphinKf5]);
+  assert.deepEqual(names(['dolphin', 'kio']), [linuxPaths('/d').dolphin]);
+  assert.deepEqual(names(['dolphin']), [linuxPaths('/d').dolphin, linuxPaths('/d').dolphinKf5]);
 });
 
 test('U-SHL-07 Linux AppImage: the executable path comes from APPIMAGE', () => {
