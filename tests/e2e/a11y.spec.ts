@@ -317,3 +317,21 @@ test('E-UI-02 each screen looks as recorded, light and dark, empty and with file
     }
   }
 });
+
+test('E-A11Y-08 a file that finishes before the screen saw it running is still announced', async () => {
+  // Job updates are applied together every 100 ms. Stretch that wait so that all updates of a
+  // quick conversion arrive at once, as they do when it takes less than 100 ms.
+  await run.page.evaluate(() => {
+    const real = window.setTimeout.bind(window);
+    window.setTimeout = ((fn: () => void, ms?: number) =>
+      real(fn, ms === 100 ? 3000 : ms)) as typeof window.setTimeout;
+  });
+  const live = run.page.locator('[aria-live="polite"]');
+  await addFiles(run, [copy('gradient.png', 'quick.png')]);
+  await run.page.getByLabel('Target format for quick.png').selectOption('webp');
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(run.page.getByRole('button', { name: 'Show in folder' })).toBeVisible({
+    timeout: 20_000,
+  });
+  await expect(live).toContainText(/1 (file )?(finished|done)/i);
+});

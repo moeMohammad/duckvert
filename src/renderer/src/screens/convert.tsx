@@ -66,17 +66,23 @@ export function ConvertScreen() {
   );
   const canStart = !starting && pending.length > 0 && pending.every((r) => r.target !== null);
 
-  // Announce when a batch finishes.
-  const wasActive = useRef(false);
+  // Announce when a batch finishes. Jobs are noted when they are enqueued, not when they are seen
+  // running: updates arrive in batches, so a quick job can go straight from unknown to done.
+  const unannounced = useRef(new Set<string>());
   useEffect(() => {
-    if (active.length > 0) wasActive.current = true;
-    else if (wasActive.current) {
-      wasActive.current = false;
-      const done = finished.filter((j) => j.status === 'done').length;
-      const failed = finished.filter((j) => j.status === 'failed').length;
-      announce(UI.announceDone(done, failed));
-    }
-  }, [active.length, finished]);
+    for (const j of active) unannounced.current.add(j.id);
+    if (unannounced.current.size === 0) return;
+    const waiting = state.rows.some((r) => {
+      if (!r.jobId || !unannounced.current.has(r.jobId)) return false;
+      const job = jobMap.get(r.jobId);
+      return job === undefined || !FINISHED_STATUSES.includes(job.status);
+    });
+    if (waiting) return;
+    unannounced.current.clear();
+    const done = finished.filter((j) => j.status === 'done').length;
+    const failed = finished.filter((j) => j.status === 'failed').length;
+    announce(UI.announceDone(done, failed));
+  }, [active, finished, state.rows, jobMap]);
 
   const actions: RowActions = useMemo(
     () => ({
@@ -88,7 +94,9 @@ export function ConvertScreen() {
       retry: (row, job) => {
         void api.jobsRetry({ ids: [job.id] }).then((r) => {
           const id = r.ids[0];
-          if (id) files.update(row.id, { jobId: id });
+          if (!id) return;
+          unannounced.current.add(id);
+          files.update(row.id, { jobId: id });
         });
       },
       showInFolder: (path) => void api.shellShowInFolder({ path }),
@@ -125,7 +133,10 @@ export function ConvertScreen() {
         if (message !== undefined) errors[r.id] = message;
         else {
           const id = res.ids[k++];
-          if (id) patches.set(r.id, { jobId: id });
+          if (id) {
+            unannounced.current.add(id);
+            patches.set(r.id, { jobId: id });
+          }
         }
       });
       files.updateMany(patches);
