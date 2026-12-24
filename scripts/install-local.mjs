@@ -28,7 +28,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { readableMimeTypes } from '../src/main/shell-integration/catalogue.ts';
@@ -50,17 +50,22 @@ function electronBuilder(args) {
   if (r.status !== 0) throw new Error(`electron-builder failed (exit ${r.status}).`);
 }
 
-/** Replace `target` with a copy of `source`: copy beside it, then swap by renaming. */
+/**
+ * Replace `target` with a copy of `source`: stage inside a hidden sibling folder, then swap by
+ * renaming. Keeping the bundle's real name inside a dot-folder stops macOS Spotlight from caching
+ * a `.new` folder name before the rename completes.
+ */
 function swapIn(source, target) {
-  const fresh = `${target}.new`;
-  const old = `${target}.old`;
-  rmSync(fresh, { recursive: true, force: true });
-  rmSync(old, { recursive: true, force: true });
-  mkdirSync(dirname(target), { recursive: true });
+  const name = basename(target);
+  const staging = join(dirname(target), `.${name}.staging`);
+  const fresh = join(staging, name);
+  const old = join(staging, 'old');
+  rmSync(staging, { recursive: true, force: true });
+  mkdirSync(staging, { recursive: true });
   cpSync(source, fresh, { recursive: true, verbatimSymlinks: true });
   if (existsSync(target)) renameSync(target, old);
   renameSync(fresh, target);
-  rmSync(old, { recursive: true, force: true });
+  rmSync(staging, { recursive: true, force: true });
 }
 
 /** Run a desktop cache tool if it is installed; failures only cost a menu refresh. */
@@ -184,6 +189,11 @@ function mac() {
   if (!built)
     throw new Error('No Duckvert.app in dist/; run "npm run app:install", which builds it first.');
   swapIn(built, target);
+  refresh('/usr/bin/mdimport', [target]);
+  refresh(
+    '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister',
+    ['-f', target],
+  );
   console.log(`Duckvert is installed in ${target}. Open it from Launchpad or Spotlight.`);
 }
 

@@ -55,6 +55,7 @@ test('K-11 app:install adds the app to the menu for this user, and app:uninstall
     run(home);
     assert.ok(existsSync(exe));
     assert.ok(!existsSync(`${appDir}.new`) && !existsSync(`${appDir}.old`));
+    assert.ok(!existsSync(join(home, 'Applications', '.Duckvert.app.staging')));
 
     // A Quick Action pointing at this copy is removed on uninstall.
     const action = workflowPath(home);
@@ -103,6 +104,7 @@ test('K-11 app:install adds the app to the menu for this user, and app:uninstall
   run(home);
   assert.ok(existsSync(exe));
   assert.ok(!existsSync(`${exe}.new`) && !existsSync(join(home, '.local', 'opt', 'duckvert.old')));
+  assert.ok(!existsSync(join(home, '.local', 'opt', '.duckvert.staging')));
 
   // The installed app writes its right-click entry on first start; a package's entry for
   // another copy of Duckvert stays.
