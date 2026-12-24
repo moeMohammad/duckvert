@@ -60,6 +60,8 @@ test('U-REG-01 no duplicate (op, from, to) across all descriptors', () => {
 test('U-REG-02 every descriptor has a runner with the same id, and the reverse', async () => {
   const { RUNNERS } = await import('../converters/runners.ts');
   assert.deepEqual(RUNNERS.map((r) => r.id).sort(), DESCRIPTORS.map((d) => d.id).sort());
+  // Runners load on first use, so check that each entry loads the runner it is named after.
+  for (const r of RUNNERS) assert.equal((await r.load()).id, r.id);
 });
 
 for (const [op, from, to, converter, milestone] of SAMPLES) {

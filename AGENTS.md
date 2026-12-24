@@ -151,7 +151,8 @@ The user wants as few third-party packages as possible. Treat every dependency a
 
 1. Add the format to `src/shared/formats.ts` if it is new.
 2. Add the route to a descriptor, or create `src/converters/<id>/descriptor.ts` and `run.ts`
-   and register them in `descriptors.ts` and `runners.ts`.
+   and register them in `descriptors.ts` and `runners.ts` (through `lazyRunner`, so its
+   libraries load only when a job needs them).
 3. Declare its options in the descriptor. Use the key `maxBytes` for a size limit.
 4. Add a fixture (under 100 KB) via `scripts/make-fixtures.mjs` and an integration test.
 5. Update `docs/CONVERSIONS.md`.

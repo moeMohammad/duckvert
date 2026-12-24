@@ -193,7 +193,7 @@ The renderer can reload at any time and rebuild from `jobs:list` and `settings:g
 
 | Decision | Reason | Cost accepted |
 |---|---|---|
-| Workers are `utilityProcess` children, one per running job | Hard cancel, crash isolation, responsive UI | About 50 ms start-up per worker, reduced by reuse |
+| Workers are `utilityProcess` children, one per running job | Hard cancel, crash isolation, responsive UI | About 50 ms start-up per worker, reduced by reuse; a converter's libraries load with its first job |
 | Descriptor and runner split | UI and queue know every route without loading native code | Two files per converter |
 | Stage in the destination folder | Atomic rename, no double disk use, no RAM-backed temp | A hidden folder exists in the user's folder while a job runs |
 | LibreOffice not bundled | Keeps installers near 150 MB instead of 500 MB or more | First Office conversion on a clean machine needs a download |

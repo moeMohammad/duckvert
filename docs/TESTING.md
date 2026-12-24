@@ -218,7 +218,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | ID | Test |
 |---|---|
 | U-REG-01 | Expanding every route of every descriptor yields no duplicate `(op, from, to)` |
-| U-REG-02 | Every descriptor in `descriptors.ts` has a runner with the same ID in `runners.ts`, and the reverse |
+| U-REG-02 | Every descriptor in `descriptors.ts` has a runner with the same ID in `runners.ts`, and the reverse; each entry loads the runner it is named after |
 | U-REG-03 | `resolve` returns the right converter for one sample of every row in CONVERSIONS.md |
 | U-REG-04 | Unsupported pair → `unsupported-route` |
 | U-REG-05 | Arity is enforced: two inputs on a one-to-one route, one input on a merge route with a minimum of two, mixed formats on a route that does not list them |
@@ -297,6 +297,8 @@ All with `fakeWorker` and mock timers.
 | U-WRK-11 | Unknown `converterId` → `unsupported-route` |
 | U-WRK-12 | A missing input fails with `input-unreadable` and an empty one with `input-corrupt`, before the runner starts |
 | U-WRK-13 | When main is gone (checked every 2 s by PID) the worker aborts its job, which kills its engine trees, posts nothing and exits |
+| U-WRK-14 | A cancel that arrives while a runner's module is loading ends the job as `cancelled` and the runner never starts |
+| U-WRK-15 | Importing `runners.ts` does not load sharp; loading the image runner does |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
 
