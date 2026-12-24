@@ -219,6 +219,10 @@ The user wants as few third-party packages as possible. Treat every dependency a
   `UPDATE_SIGNING_KEY` secret; without it, or with a key that does not match the one in the
   app, the release fails, because installed copies would refuse the update. Pushing a stable
   tag (no `-`) offers the update to every installed copy within hours.
+- When CI fails on one OS only, do not push guesses to `main` to see what happens: each push costs
+  about an hour of runner time. Push a branch and run the failing files there with
+  `gh workflow run try.yml --ref <branch> -f os=windows-latest -f files=<test file>` (add
+  `-f libreoffice=true` for Office tests), and push to `main` once that passes.
 - GitHub enforces some of this. The "Protect main" ruleset rejects force-pushes to and
   deletion of `main`, with no bypass. Secret scanning push protection rejects a push that
   contains a recognised secret. If a push is blocked, remove the secret from the commits;

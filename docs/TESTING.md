@@ -632,6 +632,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-SEC-07 | Every URL host in `engines.lock.json` is in the allow-list; every entry has a 64-hex-digit hash and a positive size |
 | P-HOOK-01 | Test-only environment variables are ignored when the app is packaged |
 | P-TS-01 | `src/shared` and `src/converters` contain no `enum`, no parameter properties, and only `.ts`-suffixed relative imports |
+| P-TRY-01 | The `try` workflow starts only by hand with a read-only token, passes its inputs through the environment, and `scripts/try-tests.mjs` accepts only test files of this repository |
 | P-DOC-01 | Every converter ID in the descriptors appears in CONVERSIONS.md and IMPLEMENTATION.md section 6 |
 | P-DOC-02 | Every test ID in this file appears in exactly one test name, and every test name with an ID refers to an ID in this file. Reported as a count of missing IDs; from M8 the count must be zero |
 | P-ICO-01 | Every icon referenced by a component exists in `icons.tsx` |
@@ -1057,6 +1058,13 @@ block with `sysctl` first. Tests never pass `--no-sandbox`.
 **LibreOffice in CI.** Installed from the runner's package manager before integration
 tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-06`,
 `I-PDF-20` and `I-DAT-04`; a reporter step fails the run if any of them is skipped.
+
+**One OS, a few files.** The `try` workflow (`.github/workflows/try.yml`, by hand) runs named test
+files on one OS, optionally by name pattern, repeated, and with LibreOffice. Use it to reproduce
+and fix a failure that appears on only one OS, then let `ci` confirm the result.
+
+**Time limits.** Every `ci` step that has hung a runner, or could, has its own `timeout-minutes`:
+the LibreOffice installs, integration, end-to-end and packaged-app tests.
 
 **Slow suite.** `[slow]` tests and the real-download test run nightly and before a release,
 not on every push. They live in `tests/slow/*.test.ts` (R-11, R-12 in `media.slow.test.ts`)
