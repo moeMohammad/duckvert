@@ -176,7 +176,7 @@ Node and loads no conversion library.
 | `npm run lint` / `lint:fix` | Biome check / write |
 | `npm test` | Unit tests (`node --test`) |
 | `npm run test:integration` | Converter tests against real engines |
-| `npm run test:integration:wasm` | The same suite with sharp forced onto its WebAssembly build, as the app runs it on Linux |
+| `npm run test:integration:wasm` | The integration tests that use sharp (images, PDF, Compress, the pipeline, hardening, and the generated routes of the converters in `tests/helpers/sharp-converters.ts`) with sharp forced onto its WebAssembly build, as the app runs it on Linux. Video, audio, Office and data routes do not touch sharp and run only in `test:integration` |
 | `npm run test:e2e` | Build, then Playwright |
 | `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
 | `npm run test:packaged` | Packaged-app tests (K-…) against `dist/<platform>-unpacked`; skipped with a reason when nothing is packaged |
