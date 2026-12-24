@@ -24,7 +24,12 @@ import { createLibreOfficeManager } from './manager.ts';
 import { innerTarArgs, outerTarArgs } from './platform-linux.ts';
 import { attachArgs, detachArgs, dittoArgs, extractMac } from './platform-mac.ts';
 import { msiArgs, parseRegQuery, windowsBinary } from './platform-win.ts';
-import { ensureOfflineProfile, OFFLINE_SETTINGS, offlineRegistry } from './profile.ts';
+import {
+  ensureOfflineProfile,
+  OFFLINE_SETTINGS,
+  offlineRegistry,
+  SECURITY_SETTINGS,
+} from './profile.ts';
 
 const posix = process.platform === 'win32' ? 'POSIX scripts' : false;
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -791,19 +796,25 @@ test('U-AR-03 bad magic, a truncated header and a member past the end are reject
 
 test("U-LO-25 the profile sends LibreOffice's internet access to a closed local port, keeping other settings", async (t) => {
   const fresh = offlineRegistry(null);
-  for (const [name, value] of OFFLINE_SETTINGS)
+  for (const [name, value] of [...OFFLINE_SETTINGS, ...SECURITY_SETTINGS])
     assert.ok(fresh.includes(`oor:name="${name}" oor:op="fuse"><value>${value}</value>`), name);
   assert.match(fresh, /^<\?xml[\s\S]*<oor:items[\s\S]*<\/oor:items>\n$/);
   const userChanged = fresh
     .replace('<value>127.0.0.1</value>', '<value>proxy.example</value>')
+    .replace(
+      'oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>true</value>',
+      'oor:name="BlockUntrustedRefererLinks" oor:op="fuse"><value>false</value>',
+    )
     .replace(
       '</oor:items>',
       '<item oor:path="/org.openoffice.Office.Common/Misc"><prop oor:name="FirstRun" oor:op="fuse"><value>false</value></prop></item>\n</oor:items>',
     );
   const merged = offlineRegistry(userChanged);
   assert.ok(!merged.includes('proxy.example'));
+  assert.ok(!merged.includes('BlockUntrustedRefererLinks" oor:op="fuse"><value>false</value>'));
   assert.ok(merged.includes('oor:name="FirstRun"'));
   assert.equal(merged.match(/ooInetProxyType/g)?.length, 1);
+  assert.equal(merged.match(/BlockUntrustedRefererLinks/g)?.length, 1);
   assert.equal(offlineRegistry(merged), merged);
   const dir = await tempDir(t);
   await ensureOfflineProfile(dir);

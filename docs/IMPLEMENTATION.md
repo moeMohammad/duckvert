@@ -717,12 +717,14 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 - The private profile (`-env:UserInstallation`) is mandatory: without it, a LibreOffice the
   user has open swallows the request and nothing is written.
 - The profile is kept offline by `src/main/engines/libreoffice/profile.ts`. Before every job
-  the manager merges these items into `<profile>/user/registrymodifications.xcu` (path
-  `/org.openoffice.Inet/Settings`, `oor:op="fuse"`): `ooInetProxyType` 1 (manual),
+  the manager merges internet and security items into `<profile>/user/registrymodifications.xcu`
+  (`oor:op="fuse"`): under `/org.openoffice.Inet/Settings`, `ooInetProxyType` 1 (manual),
   `ooInetHTTPProxyName`, `ooInetHTTPSProxyName` and `ooInetFTPProxyName` `127.0.0.1`, their
-  ports 9, `ooInetNoProxy` empty. Without this, LibreOffice 26.8 fetched an HTML file's remote
-  stylesheet and background image during HTML → DOCX (S-16). Paths to other machines inside a
-  document (`\\server\share` on Windows) are not covered by the proxy; see `unfinished.md`.
+  ports 9, `ooInetNoProxy` empty; under `/org.openoffice.Office.Common/Security/Scripting`,
+  `BlockUntrustedRefererLinks` and `DisableMacrosExecution` both `true`.
+  Without this, LibreOffice 26.8 fetched an HTML file's remote stylesheet and background image
+  during HTML → DOCX (S-16); `BlockUntrustedRefererLinks` also blocks external file and Windows
+  `\\server\share` links from documents outside trusted locations.
 - `--convert-to` values: `pdf`, `docx`, `odt`, `rtf`, `txt:Text`, `xlsx`, `ods`, `csv`,
   `pptx`, `odp`. PDF options go in the filter string, for example
   `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.
@@ -997,7 +999,7 @@ the executable path changes, removed when the setting is turned off.
 |---|---|---|
 | Windows | `HKCU\Software\Classes\*\shell\Duckvert`: default value "Convert with Duckvert", `Icon`, `MultiSelectModel=Player`, `AppliesTo` = `System.FileExtension:=.png OR …` for every supported extension; sub-key `command` = `"<exe>" "%1"`. Written with `reg.exe` and argument arrays | Delete the key; the NSIS uninstaller deletes it too |
 | macOS | `~/Library/Services/Convert with Duckvert.workflow` (an Automator Quick Action that receives files in Finder and runs `open -a Duckvert "$@"`), generated from a template in `resources/` | Delete the bundle |
-| Linux | `~/.local/share/kio/servicemenus/duckvert.desktop` (Dolphin, executable bit set); `~/.local/share/nautilus/scripts/Convert with Duckvert` (shell script reading `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS`); `~/.local/share/nemo/actions/duckvert.nemo_action`. Each only if that file manager's folder exists | Delete the files |
+| Linux | `~/.local/share/kio/servicemenus/duckvert.desktop` (Dolphin, KDE 6) and `~/.local/share/kservices5/ServiceMenus/duckvert.desktop` (Dolphin, KDE Frameworks 5), executable bit set; `~/.local/share/nautilus/scripts/Convert with Duckvert` (shell script reading `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS`); `~/.local/share/nemo/actions/duckvert.nemo_action`. Each only if that file manager's folder exists | Delete the files |
 
 "Open With" comes from `fileAssociations` in `electron-builder.yml` on macOS and Linux
 (as an alternate handler, never the default; Windows: see below). For the AppImage, the executable path in the
@@ -1017,8 +1019,9 @@ Settled at M7:
   "not supported" unless `DUCKVERT_TEST_SHELL=1`. Start-up compares what is on disk (or in the
   registry) with what this executable would write, and installs when they differ, so a moved
   app repairs its entry. Failures go into the status `detail`; start-up never fails on them.
-- Linux: a file manager counts as present when `<data>/dolphin` or `<data>/kio` (Dolphin),
-  `<data>/nautilus` or `<data>/nemo` exists. The Nautilus script disables globbing and splits
+- Linux: a file manager counts as present when `<data>/dolphin`, `<data>/kio` or
+  `<data>/kservices5` (Dolphin, writing the KF6 and/or KF5 service menu), `<data>/nautilus` or
+  `<data>/nemo` exists. The Nautilus script disables globbing and splits
   the selection on newlines only. Exec lines follow the desktop-entry quoting rules.
 - macOS: the workflow is generated in code (`shell-integration/macos.ts`) rather than from a
   template file, and runs `open -a '<Duckvert.app>' "$@"`, so a moved app is detected.
