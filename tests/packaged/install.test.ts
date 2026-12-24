@@ -333,8 +333,18 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
   assert.ok(existsSync(app));
   const userData = await tempDir(t);
   const log = join(userData, 'logs', 'main.log');
-  const starts = () =>
-    existsSync(log) ? (readFileSync(log, 'utf8').match(/Duckvert .* starting/g)?.length ?? 0) : 0;
+  // StdUtils.ExecShellAsUser launches the Start menu shortcut via Explorer, so the relaunched
+  // copy uses the default userData folder rather than inheriting DUCKVERT_USER_DATA.
+  const defaultLog = join(
+    process.env.APPDATA ??
+      join(process.env.USERPROFILE ?? 'C:\\Users\\Default', 'AppData', 'Roaming'),
+    'Duckvert',
+    'logs',
+    'main.log',
+  );
+  const countStarts = (p: string) =>
+    existsSync(p) ? (readFileSync(p, 'utf8').match(/Duckvert .* starting/g)?.length ?? 0) : 0;
+  const defaultBefore = countStarts(defaultLog);
   const first = spawn(app, [], {
     env: { ...process.env, DUCKVERT_USER_DATA: userData },
     stdio: 'ignore',
@@ -342,17 +352,29 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
   const firstExited = new Promise<void>((r) => first.once('exit', () => r()));
   try {
     assert.ok(
-      await waitFor(() => starts() >= 1, 30_000, 250),
-      'initial Duckvert.exe did not start',
+      await waitFor(
+        () => existsSync(log) && readFileSync(log, 'utf8').includes('window created'),
+        30_000,
+        250,
+      ),
+      'initial Duckvert.exe did not open its window',
     );
     const updated = spawnSync(installer, nsisArgs(), {
       env: { ...process.env, DUCKVERT_USER_DATA: userData },
       timeout: 300_000,
     });
     assert.equal(updated.status, 0, 'NSIS update failed');
-    await Promise.race([firstExited, new Promise((r) => setTimeout(r, 10_000))]);
+    await Promise.race([firstExited, new Promise((r) => setTimeout(r, 15_000))]);
     assert.ok(
-      await waitFor(() => starts() >= 2, 30_000, 250),
+      first.exitCode !== null || first.signalCode !== null,
+      'initial Duckvert.exe was not closed by /S --updated --force-run',
+    );
+    assert.ok(
+      await waitFor(
+        () => countStarts(log) >= 2 || countStarts(defaultLog) > defaultBefore,
+        30_000,
+        250,
+      ),
       'updated Duckvert.exe did not relaunch after /S --updated --force-run',
     );
   } finally {

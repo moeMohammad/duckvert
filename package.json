@@ -21,7 +21,7 @@
     "test:integration": "node --test --test-concurrency=4 --test-timeout=180000 \"tests/integration/**/*.test.ts\"",
     "test:e2e": "npm run build && playwright test",
     "test:slow": "node --test --test-timeout=7200000 \"tests/slow/**/*.test.ts\"",
-    "test:packaged": "node --test --test-timeout=120000 \"tests/packaged/**/*.test.ts\"",
+    "test:packaged": "node --test --test-concurrency=1 --test-timeout=120000 \"tests/packaged/**/*.test.ts\"",
     "engines:fetch": "node scripts/fetch-engines.mjs",
     "fixtures": "node scripts/make-fixtures.mjs",
     "postinstall": "node node_modules/electron/install.js && node scripts/fetch-engines.mjs",
