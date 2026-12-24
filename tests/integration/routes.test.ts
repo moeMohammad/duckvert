@@ -12,6 +12,7 @@ import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { runJob } from '../helpers/run-job.ts';
+import { SHARP_CONVERTERS, SHARP_ONLY } from '../helpers/sharp-converters.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { fixtureFor } from './fixture-map.ts';
 
@@ -25,7 +26,9 @@ interface RouteCase {
   arity: string;
 }
 
-const ROUTES: RouteCase[] = DESCRIPTORS.flatMap((d) =>
+const ROUTES: RouteCase[] = DESCRIPTORS.filter(
+  (d) => !SHARP_ONLY || SHARP_CONVERTERS.includes(d.id),
+).flatMap((d) =>
   d.routes
     .filter((r) => r.arity === 'one-to-one' || r.arity === 'one-to-many')
     .flatMap((r) => expandRoute(r).map((e) => ({ ...e, converterId: d.id, arity: r.arity }))),

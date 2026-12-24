@@ -3,3 +3,5 @@
 import { installNativeHook } from '../../src/worker/native-hook.ts';
 
 installNativeHook('linux', 'test');
+// The generated route tests keep to the converters that use sharp (sharp-converters.ts).
+process.env.DUCKVERT_TEST_SHARP_ONLY = '1';
