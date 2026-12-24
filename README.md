@@ -90,9 +90,10 @@ the macOS app in Applications (or another folder you can write to) and the Linux
 copy installed another way (rpm, deb, built from source) shows the download page instead.
 Nothing about you or your files is sent.
 
-Maintainers: bump `version` in `package.json`, commit, then push a matching tag
-(`git tag v0.2.0 && git push origin v0.2.0`). The `release` workflow tests and builds on all
-three platforms and publishes the release.
+Maintainers: bump `version` in `package.json`, commit, push, and wait for `ci` to pass. Then push
+a matching tag (`git tag v0.2.0 && git push origin v0.2.0`). The `release` workflow checks that
+`ci` passed for that commit, builds and tests the installers on all three platforms and publishes
+the release.
 
 ## Installing unsigned builds
 

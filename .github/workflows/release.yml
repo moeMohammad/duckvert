@@ -3,6 +3,8 @@ name: release
 # Pushing a tag such as v0.2.0 builds the installers on all three OSes and publishes them as a
 # GitHub Release. Started by hand from the Actions tab, it builds and tests the same way but
 # only keeps the installers as workflow artifacts; nothing is published.
+# Either way the commit must already have passed ci, which runs every check this workflow used to
+# repeat (and more: LibreOffice tests on every OS). So push the commit, wait for ci, then the tag.
 on:
   push:
     tags: ["v*"]
@@ -13,7 +15,24 @@ permissions:
   contents: read
 
 jobs:
+  ci-passed:
+    name: ci passed for this commit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          if [ "$passed" = "0" ]; then
+            echo "::error::ci has not passed for $GITHUB_SHA. Wait for it to pass, then re-run this workflow (gh run rerun $GITHUB_RUN_ID)."
+            exit 1
+          fi
+
   build:
+    needs: ci-passed
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -46,26 +65,12 @@ jobs:
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
-      - name: Install LibreOffice (Linux)
+      - name: Install packaging tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress xvfb rpm fonts-noto-cjk fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends xvfb rpm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run fixtures --if-present
-      # Markup → PDF tests start Electron for the print window, so Linux needs a display.
-      - name: Integration tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:integration
-        # A test file that never exits (a process left running) must not hold the runner for hours.
-        timeout-minutes: 40
-      - name: Integration tests
-        if: runner.os != 'Linux'
-        run: npm run test:integration
-        timeout-minutes: 40
       - name: Installers
         run: npm run dist
       - name: Packaged-app tests (Linux)
