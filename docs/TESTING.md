@@ -923,6 +923,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-A11Y-05 | With reduced motion requested, no animation runs longer than a fade |
 | E-A11Y-06 | Text contrast meets 4.5:1 in light and dark themes (computed from the CSS variables) |
 | E-A11Y-07 | At 200% zoom and at a 800×600 window nothing is clipped or overlapping |
+| E-A11Y-08 | A conversion that finishes before the screen saw it running (all its updates arrive in one batch) is still announced |
 | E-UI-01 | Very long file names are truncated with the full name available on hover and to assistive technology |
 | E-UI-02 | Screenshot comparison of each screen in light and dark themes, empty and populated. Baselines (`tests/e2e/a11y.spec.ts-snapshots/`) are recorded on the development machine with `--update-snapshots`; the test is skipped in CI, where fonts differ |
 
