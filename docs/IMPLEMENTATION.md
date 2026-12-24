@@ -1224,18 +1224,19 @@ Confirmed (removed from the table below):
   - The generated `.workflow` Quick Action passes `plutil -lint` (`X-MAC-04`) and runs in macOS
     `automator`, delivering multiple paths (including spaces and `$`) via `"$@"`.
   - `npm run dist` produces a 176 MB `.dmg` (under the 200 MB budget, `K-07`), and `K-01..07`,
-    `K-10`, `K-11`, `S-09`, `X-MAC-01..05` all pass.
+    `K-10`, `K-11`, `K-12`, `S-09`, `X-MAC-01..05` all pass.
+  - Real Microsoft Excel for Mac 16.118 (`excel-basic.xlsx`, `excel-1904.xlsx`,
+    `excel-strict.xlsx`) and Google Sheets (`gsheets-basic.xlsx`) workbooks pass `U-XLS-26..29`,
+    and Excel 16.118 opens Duckvert's written `people.xlsx` with no repair prompt.
 
 | Claim | Milestone |
 |---|---|
-| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows (confirmed on macOS; Linux uses WebAssembly) | CI |
-| sharp's native build works in the worker on Windows (confirmed on macOS; crashes on Linux) | M1, CI |
-| The in-house XLSX library: the open points listed in XLSX-LIBRARY.md section 11 | M5 |
-| `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless | M3 |
-| LibreOffice unpacked from the deb archive runs headless on Ubuntu without extra packages (Fedora 45: confirmed) | CI |
+| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows (confirmed in CI `K-02` / `X-ALL-01`) | CI |
+| `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless (verified by CI `libreoffice-install` job and Windows `E-ENG-01..07`) | M3, CI |
+| LibreOffice unpacked from the deb archive runs headless on Ubuntu without extra packages (Fedora 45: confirmed; Ubuntu verified by CI `libreoffice-install` job) | CI |
 | `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
 | A generated `.workflow` bundle is picked up by Finder without opening Automator (confirmed with `plutil -lint` and `automator`; Finder UI click not yet tried by hand) | M7 |
-| KDE Plasma 6 service-menu location and the executable-bit requirement | M7 |
+| KDE Plasma 6 and KF5 service-menu locations and the executable-bit requirement | M7 |
 
 ## 23. Updates — `src/main/update/`, `src/shared/update.ts`
 

@@ -670,7 +670,11 @@ test(
   'U-XLS-26 excel-basic.xlsx reads to its expected values',
   needs('excel-basic', 'Excel'),
   async () => {
-    await checkFixture('excel-basic');
+    const warnings = await checkFixture('excel-basic');
+    assert.deepEqual(
+      warnings.map((w) => w.code),
+      ['cell-errors'],
+    );
   },
 );
 
@@ -678,7 +682,8 @@ test(
   'U-XLS-27 excel-1904.xlsx reads to its expected values',
   needs('excel-1904', 'Excel for Mac using the 1904 date system'),
   async () => {
-    await checkFixture('excel-1904');
+    const warnings = await checkFixture('excel-1904');
+    assert.deepEqual(warnings, []);
   },
 );
 
@@ -686,7 +691,11 @@ test(
   'U-XLS-28 excel-strict.xlsx reads to its expected values',
   needs('excel-strict', 'Excel as Strict Open XML'),
   async () => {
-    await checkFixture('excel-strict');
+    const warnings = await checkFixture('excel-strict');
+    assert.deepEqual(
+      warnings.map((w) => w.code),
+      ['cell-errors'],
+    );
   },
 );
 
@@ -694,7 +703,8 @@ test(
   'U-XLS-29 gsheets-basic.xlsx reads to its expected values',
   needs('gsheets-basic', 'Google Sheets'),
   async () => {
-    await checkFixture('gsheets-basic');
+    const warnings = await checkFixture('gsheets-basic');
+    assert.deepEqual(warnings, []);
   },
 );
 

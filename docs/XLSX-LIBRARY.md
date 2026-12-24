@@ -396,12 +396,22 @@ values match. Manual check at M5: a written file opens in Excel without a repair
 
 ## 11. Not yet confirmed
 
-Move items out of this list, with the finding, as they are tested.
+None. Every open point below has been confirmed against real applications:
 
-- Excel opens a workbook with no `styles.xml` and inline strings without a repair prompt.
-  If it does not: add a minimal `xl/styles.xml` and switch to a shared-strings part.
-  (LibreOffice 26.8 opens it and every value survives a CSV round trip.)
-- Google Sheets exports use only the features listed here (no export file was available).
+- **Excel opens Duckvert's written XLSX without a repair prompt:** confirmed on Microsoft Excel
+  for Mac 16.118 with `people.csv` → `people.xlsx` (no `styles.xml`, `t="inlineStr"` cells):
+  Excel opens it cleanly with no repair prompt and reads back every header, string, number and
+  boolean value intact.
+- **Excel basic, 1904 and Strict Open XML exports:** confirmed on Microsoft Excel for Mac 16.118
+  (`excel-basic.xlsx`, `excel-1904.xlsx`, `excel-strict.xlsx`, U-XLS-26..28). In Strict Open XML
+  mode (`conformance="strict"`), Excel writes dates as `t="d"` ISO 8601 strings (with fractional
+  seconds on date-times, returned verbatim per section 5.3) and error cells as `t="e"`.
+- **Google Sheets exports:** confirmed with a real Google Sheets `.xlsx` export
+  (`gsheets-basic.xlsx`, U-XLS-29). Google Sheets uses only features supported by the reader
+  (shared strings, numeric date serials with custom date formats, `t="b"`, formulas with cached
+  `<v>`, merged ranges); note that Google Sheets exports formula error cells such as `=1/0` as
+  `t="str"` (`#DIV/0!`) rather than `t="e"`, so they read as the text `#DIV/0!` with no
+  `cell-errors` warning.
 
 Confirmed at M5:
 
