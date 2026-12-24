@@ -7,7 +7,7 @@ import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
 import { expandRoute } from '../../src/converters/types.ts';
 import { detectFromBytes, readHead } from '../../src/main/inspect.ts';
 import { getFormat } from '../../src/shared/formats.ts';
-import type { JobSpec, Op } from '../../src/shared/jobs.ts';
+import type { Job, JobSpec, Op } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
@@ -62,55 +62,51 @@ for (const route of ROUTES) {
     route.converterId === 'office' || (route.converterId === 'markup' && route.to === 'docx');
   const skip = needsLo && !testSoffice() ? NO_LIBREOFFICE : fx.skip;
 
-  test(`I-ALL-01 ${label}: converts with defaults and the output is the target format`, {
+  // One conversion answers I-ALL-01, -02 and -03, and a second run answers I-ALL-04: a test per
+  // ID ran the same conversion five times for every route, most of the suite's CPU time.
+  test(`I-ALL-01/02/03/04 ${label}: right format, source unchanged, nothing left behind, a second run gives a (1) copy`, {
     skip,
   }, async (t) => {
     assert.ok(name, `no fixture for ${route.from}`);
     const { dir, src } = await prepare(t, route);
+    const before = { bytes: readFileSync(src), mtime: statSync(src).mtimeMs };
+    const sourceUnchanged = () => {
+      assert.deepEqual(readFileSync(src), before.bytes, 'I-ALL-02: the source changed');
+      assert.equal(statSync(src).mtimeMs, before.mtime, 'I-ALL-02: the source was touched');
+    };
+    const onlyOutputs = async (jobs: Job[]) => {
+      const outputs = jobs.flatMap((j) =>
+        j.outputs.map((o) =>
+          o.path
+            .slice(dir.length + 1)
+            .split('\\')
+            .join('/'),
+        ),
+      );
+      const tree = (await listTree(dir)).filter(
+        (p) => !p.endsWith('/') && !p.startsWith('journal-'),
+      );
+      assert.deepEqual(tree.sort(), [basename(src), ...outputs].sort(), 'I-ALL-03: extra files');
+    };
+
     const job = await runJob(specFor(route, src), dir);
-    assert.equal(job.status, 'done', JSON.stringify(job.error));
-    assert.ok(job.outputs.length > 0, 'no outputs');
+    assert.equal(job.status, 'done', `I-ALL-01: ${JSON.stringify(job.error)}`);
+    assert.ok(job.outputs.length > 0, 'I-ALL-01: no outputs');
     for (const out of job.outputs) {
       assert.ok(out.bytes > 0);
-      assert.equal(await detected(out.path), route.to, out.path);
+      assert.equal(await detected(out.path), route.to, `I-ALL-01: ${out.path}`);
     }
-  });
+    sourceUnchanged();
+    await onlyOutputs([job]);
 
-  test(`I-ALL-02 ${label}: the source is unchanged`, { skip }, async (t) => {
-    const { dir, src } = await prepare(t, route);
-    const before = { bytes: readFileSync(src), mtime: statSync(src).mtimeMs };
-    await runJob(specFor(route, src), dir);
-    assert.deepEqual(readFileSync(src), before.bytes);
-    assert.equal(statSync(src).mtimeMs, before.mtime);
+    // Routes that make a folder of files have no "(1)" rule per file.
+    if (route.arity !== 'one-to-one') return;
+    const again = await runJob(specFor(route, src), dir);
+    assert.equal(again.status, 'done', `I-ALL-04: ${JSON.stringify(again.error)}`);
+    assert.match(basename(again.outputs[0]?.path ?? ''), / \(1\)\./, 'I-ALL-04');
+    sourceUnchanged();
+    await onlyOutputs([job, again]);
   });
-
-  test(`I-ALL-03 ${label}: nothing else is left in the destination`, { skip }, async (t) => {
-    const { dir, src } = await prepare(t, route);
-    const job = await runJob(specFor(route, src), dir);
-    const expected = [
-      basename(src),
-      ...job.outputs.map((o) =>
-        o.path
-          .slice(dir.length + 1)
-          .split('\\')
-          .join('/'),
-      ),
-    ];
-    const folders = job.outputs.length > 1 ? [`${basename(job.outputs[0]?.path ?? '', '')}`] : [];
-    const tree = (await listTree(dir)).filter((p) => !p.endsWith('/') && !p.startsWith('journal-'));
-    assert.deepEqual(tree.sort(), expected.sort(), JSON.stringify(folders));
-  });
-
-  if (route.arity === 'one-to-one') {
-    test(`I-ALL-04 ${label}: running twice gives a (1) copy`, { skip }, async (t) => {
-      const { dir, src } = await prepare(t, route);
-      const a = await runJob(specFor(route, src), dir);
-      const b = await runJob(specFor(route, src), dir);
-      assert.equal(a.status, 'done');
-      assert.equal(b.status, 'done');
-      assert.match(basename(b.outputs[0]?.path ?? ''), / \(1\)\./);
-    });
-  }
 
   if (route.from === 'png' && route.op === 'convert') {
     test(`I-ALL-05 ${label}: every name variant converts`, async (t) => {
