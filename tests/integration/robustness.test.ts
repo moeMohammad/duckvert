@@ -124,6 +124,40 @@ test('R-09 with 8 jobs running, progress events stay at or under 10 per second p
   }
 });
 
+test('R-15 main spends under 3 s of CPU on the bookkeeping of a 10,000-job batch', async (t) => {
+  const settings = defaultSettings();
+  let n = 0;
+  const queue = createQueue({
+    registry: createRegistry(LITE),
+    // Every conversion finishes at once, so what is measured is the queue itself.
+    pool: {
+      run: (_lane, _message, callbacks) => {
+        setImmediate(() => callbacks.onResult({ ok: true, outputs: ['/s/x'], warnings: [] }));
+        return { cancel: () => {} };
+      },
+    },
+    staging: { create: async (id) => `/s/${id}`, remove: async () => {} },
+    commit: async () => ({ outputs: [{ path: '/o/x', bytes: 1 }], warnings: [] }),
+    settings: () => settings,
+    engines: () => ({ ffmpeg: '', ffprobe: '' }),
+    emit: () => {},
+    cores: 8,
+    platform: 'linux',
+    statBytes: async () => 1,
+    newId: () => `j${++n}`,
+  });
+  const start = process.cpuUsage();
+  await queue.enqueue(Array.from({ length: 10_000 }, (_, i) => spec(i)));
+  while (queue.activeCount() > 0) await new Promise((r) => setTimeout(r, 5));
+  assert.equal(queue.list().filter((j) => j.status === 'done').length, 10_000);
+  queue.clearFinished();
+  assert.equal(queue.list().length, 0);
+  const used = process.cpuUsage(start);
+  const ms = (used.user + used.system) / 1000;
+  t.diagnostic(`R-15 measured ${ms.toFixed(0)} ms`);
+  assert.ok(ms < 3000, `${ms} ms`);
+});
+
 test('R-14 100 workers started and stopped in sequence leave no zombies', async (t) => {
   const dir = await tempDir(t);
   const src = join(dir, 'a.png');
