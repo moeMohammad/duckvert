@@ -23,6 +23,34 @@ type RunFn = (
   options?: Parameters<typeof run>[2],
 ) => Promise<unknown>;
 
+async function attachWithRetry(
+  dmg: string,
+  mountPoint: string,
+  signal: AbortSignal,
+  runFn: RunFn,
+): Promise<void> {
+  // macOS diskarbitrationd can reject a DMG attach transiently right after another image op.
+  for (let attempt = 1; ; attempt++) {
+    try {
+      await runFn('/usr/bin/hdiutil', attachArgs(dmg, mountPoint), {
+        signal,
+        timeoutMs: 5 * 60_000,
+      });
+      return;
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (
+        attempt >= 3 ||
+        signal.aborted ||
+        !/no mountable file systems|resource temporarily unavailable/i.test(msg)
+      ) {
+        throw err;
+      }
+      await new Promise((r) => setTimeout(r, 1000));
+    }
+  }
+}
+
 export async function extractMac(
   dmg: string,
   target: string,
@@ -34,7 +62,7 @@ export async function extractMac(
 ): Promise<void> {
   await mkdir(work, { recursive: true });
   const mountPoint = await mkdtemp(join(work, 'mnt-'));
-  await runFn('/usr/bin/hdiutil', attachArgs(dmg, mountPoint), { signal, timeoutMs: 5 * 60_000 });
+  await attachWithRetry(dmg, mountPoint, signal, runFn);
   try {
     await runFn('/usr/bin/ditto', dittoArgs(mountPoint, target, app), {
       signal,

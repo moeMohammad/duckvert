@@ -109,8 +109,13 @@ export function createUpdateService(d: UpdateServiceDeps) {
         const parent = posix.dirname(bundle);
         try {
           for (const name of readdirSync(parent)) {
-            if (leftoverPattern(name))
-              void rm(posix.join(parent, name), { recursive: true, force: true }).catch(() => {});
+            if (leftoverPattern(name)) {
+              // Electron's fs treats old.app/Contents/Resources/app.asar as a virtual directory,
+              // so fs.rm fails on a saved macOS app bundle; /bin/rm deletes it without the patch.
+              void run('/bin/rm', ['-rf', posix.join(parent, name)], { timeoutMs: 60_000 }).catch(
+                (err) => d.log.warn('could not remove a previous update', err),
+              );
+            }
           }
         } catch (err) {
           d.log.warn('could not look for a previous update', err);
