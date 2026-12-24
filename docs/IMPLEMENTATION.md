@@ -1167,6 +1167,10 @@ files committed to the repository.
 
 CI (GitHub Actions), matrix `ubuntu-latest`, `windows-latest`, `macos-latest` (arm64):
 
+To chase a failure on one OS, `try` (by hand only, read-only token) runs named test files there:
+`npm ci`, fixtures, LibreOffice if asked, then `scripts/try-tests.mjs`, which uses Playwright for
+`tests/e2e` (after a build) and `node --test` for the rest, as many times as asked.
+
 | Workflow | Trigger | Steps |
 |---|---|---|
 | `ci` | push to `main`, pull requests, or by hand (`workflow_dispatch`); token is read-only (`contents: read`); a newer push cancels the older run | on Linux, lift Ubuntu 24.04's AppArmor block on unprivileged user namespaces (`sysctl kernel.apparmor_restrict_unprivileged_userns=0`) so Electron starts with its normal sandbox, install LibreOffice from the runner's package manager, `npm ci` (fetches ffmpeg; cached by lock-file hash), lint, typecheck, unit, fixtures, integration, build, e2e (under `xvfb-run` on Linux), `npm run dist`, packaged-app tests (`K-01..12`). A parallel `libreoffice-install` job runs `tests/slow/libreoffice.slow.test.ts` on clean `ubuntu-latest` and `windows-latest` runners without system LibreOffice |

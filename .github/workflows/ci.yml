@@ -63,9 +63,12 @@ jobs:
       - name: Install LibreOffice (macOS)
         if: runner.os == 'macOS'
         run: brew install --cask libreoffice
+        # Usually under a minute; a stalled download once held a runner for 31.
+        timeout-minutes: 15
       - name: Install LibreOffice (Windows)
         if: runner.os == 'Windows'
         run: choco install libreoffice-fresh -y --no-progress
+        timeout-minutes: 15
 
       - name: Install (also fetches ffmpeg)
         run: npm ci
@@ -99,16 +102,20 @@ jobs:
       - name: End-to-end tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npx playwright test
+        timeout-minutes: 20
       - name: End-to-end tests
         if: runner.os != 'Linux'
         run: npx playwright test
+        timeout-minutes: 20
 
       - name: Packaged-app end-to-end tests (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run test:e2e:packaged
+        timeout-minutes: 20
       - name: Packaged-app end-to-end tests
         if: runner.os != 'Linux'
         run: npm run test:e2e:packaged
+        timeout-minutes: 20
 
       - name: Package installers
         run: npm run dist
