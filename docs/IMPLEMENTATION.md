@@ -123,7 +123,7 @@ duckvert/
 │  ├─ converters/
 │  │  ├─ types.ts            ConverterDescriptor, ConverterRunner, RunRequest, RunContext
 │  │  ├─ descriptors.ts      all descriptors (imported by main and renderer)
-│  │  ├─ runners.ts          all runners (imported by the worker only)
+│  │  ├─ runners.ts          all runners, each loaded by its first job (imported by the worker only)
 │  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge, zip, text
 │  │  └─ <id>/               descriptor.ts, run.ts, *.test.ts — one folder per converter
 │  ├─ main/
