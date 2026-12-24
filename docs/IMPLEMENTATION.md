@@ -1159,7 +1159,7 @@ files committed to the repository.
   repository `LICENSE` when the platform ffmpeg archive omits a `LICENSE.txt`, as on macOS), and
   notes for Electron/Chromium and LibreOffice to `out/licenses.txt`. Settings → About shows it
   (`app:about`).
-- Linux: `executableName: duckvert`, `AppImage`, `rpm`, `deb`, category `Utility`
+- Linux: `executableName: duckvert`, `AppImage`, `rpm`, `deb`, category `Utility`. `ci` packages only the AppImage, the one Linux file a release publishes; `npm run dist` and the `release` workflow build all three
 - Release file names (`artifactName`): `Duckvert-<version>-x64.exe`, `Duckvert-<version>-x86_64.AppImage` (electron-builder writes `x86_64` for an AppImage's x64), `Duckvert-<version>-arm64.dmg`; the rpm and deb keep electron-builder's defaults. P-PKG-03 checks that the release workflow publishes these names
 - Windows: `nsis` for `x64` only, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
 - macOS: `dmg`, `arm64`, `Duckvert.app` (`Contents/MacOS/Duckvert`), ad-hoc signature (`identity: "-"`), hardened runtime off (176 MB `.dmg`). electron-builder skips signing in pull request builds unless `CSC_FOR_PULL_REQUEST` is set; `ci` sets it, because this signature needs no secret and `K-12` checks it
