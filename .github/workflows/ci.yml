@@ -18,7 +18,51 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # What the change needs: see scripts/ci-scope.mjs. If this job fails, everything runs.
+  scope:
+    name: Scope
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tests: ${{ steps.scope.outputs.tests }}
+      libreoffice: ${{ steps.scope.outputs.libreoffice }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs >> "$GITHUB_OUTPUT"
+
+  # A change to prose only: the policy and unit tests read the docs, nothing else does.
+  docs:
+    name: Docs only
+    needs: scope
+    if: needs.scope.outputs.tests == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Cache engines
+        uses: actions/cache@v4
+        with:
+          path: resources/bin
+          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
   test:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.tests != 'false' }}
     name: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -144,6 +188,8 @@ jobs:
           if-no-files-found: ignore
 
   libreoffice-install:
+    needs: scope
+    if: ${{ !cancelled() && needs.scope.outputs.libreoffice != 'false' }}
     name: LibreOffice download (${{ matrix.os }})
     strategy:
       fail-fast: false
