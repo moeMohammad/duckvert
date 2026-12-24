@@ -214,8 +214,10 @@ The user wants as few third-party packages as possible. Treat every dependency a
   Pushing to `main` starts the `ci` workflow on Linux, Windows and macOS. Pushing a `v*` tag
   starts `release`, which builds on all three and publishes a public GitHub Release; never
   push a tag unless the user asks for a release. To release: bump `version` in `package.json`,
-  commit, then `git tag v<version>` and `git push origin v<version>` (the tag must match the
-  version or the workflow fails). `release` can also be started by hand to build without
+  commit, push `main` and wait for `ci` to pass on that commit, then `git tag v<version>` and
+  `git push origin v<version>` (the tag must match the version or the workflow fails). `release`
+  refuses a commit `ci` has not passed, because it relies on those tests instead of repeating
+  them; if the tag went up too early, re-run the workflow once `ci` is green. `release` can also be started by hand to build without
   publishing (see `.github/workflows`). The publish job signs `SHA256SUMS` with the
   `UPDATE_SIGNING_KEY` secret; without it, or with a key that does not match the one in the
   app, the release fails, because installed copies would refuse the update. Pushing a stable

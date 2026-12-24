@@ -646,7 +646,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-WSM-01 | `SHARP_CONVERTERS` lists exactly the converters whose runner loads sharp, and `test:integration:wasm` runs every test file that uses them |
 | P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
 | P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
-| P-PKG-03 | The release workflow runs on `v*` tags with a read-only token except in the publish job, and publishes exactly the file names `artifactName` gives the Windows x64 installer, the Linux x86_64 AppImage and the macOS arm64 dmg; `install-local.mjs` runs the same Windows installer name |
+| P-PKG-03 | The release workflow builds only a commit that `ci` has passed, runs on `v*` tags with a read-only token except in the publish job, and publishes exactly the file names `artifactName` gives the Windows x64 installer, the Linux x86_64 AppImage and the macOS arm64 dmg; `install-local.mjs` runs the same Windows installer name |
 | P-PKG-05 | The publish job signs `SHA256SUMS` with the `UPDATE_SIGNING_KEY` secret through `scripts/sign-checksums.mjs`, which reads the same public key the app embeds and refuses a private key that does not match it |
 | P-PKG-04 | `scripts/stage-sharp-wasm.mjs` stages `@img/sharp-wasm32` and its dependencies, without nested `node_modules`, whether npm hoisted `@emnapi/runtime` or nested it under `@img/sharp-wasm32` |
 

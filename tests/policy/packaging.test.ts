@@ -70,12 +70,16 @@ test('P-PKG-03 the release workflow publishes the installers electron-builder na
   const parsed = parse(workflow) as {
     on: { push?: { tags?: string[] } };
     permissions: { contents?: string };
-    jobs: Record<string, { permissions?: { contents?: string } }>;
+    jobs: Record<string, { needs?: string; permissions?: { contents?: string } }>;
   };
   assert.deepEqual(parsed.on.push?.tags, ['v*']);
   assert.equal(parsed.permissions.contents, 'read');
   assert.equal(parsed.jobs.build?.permissions, undefined, 'only the publish job may write');
   assert.equal(parsed.jobs.publish?.permissions?.contents, 'write');
+  // Nothing is built, so nothing is published, for a commit ci has not passed.
+  assert.equal(parsed.jobs.build?.needs, 'ci-passed');
+  assert.equal(parsed.jobs.publish?.needs, 'build');
+  assert.match(workflow, /ci\.yml\/runs\?head_sha=\$GITHUB_SHA&status=success/);
 
   // The workflow spells each name with a shell variable, install-local.mjs with a JS template.
   const name = (pattern: string | undefined, arch: string, ext: string, version: string) => {
