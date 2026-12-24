@@ -7,7 +7,7 @@ Current milestone: **M8**. M0–M7 are done. Every automated suite passes in CI 
 and macOS (arm64) (2026-12-24), including installers, in-app updates (`K-12`), Windows
 `E-ENG-01..07`, clean-runner LibreOffice downloads on Ubuntu and Windows, and real Excel /
 Google Sheets XLSX fixtures (`U-XLS-26..29`); `v0.1.0` was the first release on GitHub, with
-in-app updates; `v0.1.1` follows with PDF fixes.
+in-app updates; `v0.1.2` is the latest.
 M8's "done when" (SPEC.md section 14) still needs the manual pass on each OS. The
 HEIC routes pass with a real phone photo on Linux.
 
