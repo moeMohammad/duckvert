@@ -648,6 +648,10 @@ absent, except in CI, where it is installed (section 15).
 
 ### 7.1 Route coverage (generated)
 
+I-ALL-01 to -04 are one test per route: one conversion is checked for its format, the untouched
+source and a clean destination, and a second one for the ` (1)` suffix. As separate tests they ran
+every route's conversion five times instead of twice.
+
 | ID | Test |
 |---|---|
 | I-ALL-01 | For every `(op, from, to)` expanded from the descriptors: convert the fixture for `from` with default options; the job is `done`; each output is non-empty and its **detected** format is `to`. A route with no fixture fails the test |
