@@ -425,6 +425,28 @@ test('U-QUE-20 after install, waiting jobs are queued in their original order', 
   );
 });
 
+test('U-QUE-29 after install, jobs that waited start before later ones; cancelled ones never start', async () => {
+  const h = harness('hang');
+  h.lo.present = false;
+  const waited = (await h.queue.enqueue([spec('d', 'p', '1'), spec('d', 'p', '2')])).ids;
+  h.lo.present = true;
+  const later = (await h.queue.enqueue([spec('d', 'p', '3'), spec('d', 'p', '4')])).ids;
+  h.queue.engineInstalled();
+  await settle();
+  const all = [...waited, ...later] as [string, string, string, string];
+  const statuses = () => all.map((i) => statusOf(h, i));
+  assert.deepEqual(statuses(), ['queued', 'queued', 'running', 'queued']);
+  h.queue.cancel([all[1]]);
+  const finish = async (jobId: string) => {
+    h.workers[0]?.send({ type: 'result', jobId, ok: true, outputs: ['/stage/o.p'], warnings: [] });
+    await settle();
+  };
+  await finish(all[2]);
+  assert.deepEqual(statuses(), ['running', 'cancelled', 'done', 'queued']);
+  await finish(all[0]);
+  assert.deepEqual(statuses(), ['done', 'cancelled', 'done', 'running']);
+});
+
 test('U-QUE-21 declining fails waiting jobs with engine-missing; other lanes are untouched', async () => {
   const h = harness('hang');
   h.lo.present = false;

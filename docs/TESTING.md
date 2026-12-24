@@ -279,6 +279,7 @@ All with `fakeWorker` and mock timers.
 | U-QUE-26 | Taskbar progress is the mean of running jobs' progress and is cleared when the queue is empty |
 | U-QUE-27 | 10,000 jobs queued and cancelled leaves no retained job objects after `clearFinished` |
 | U-QUE-28 | Quitting the app with running jobs cancels them and removes their staging folders before exit |
+| U-QUE-29 | After an install, jobs that waited start before jobs queued later, and jobs cancelled while queued never start |
 
 ### 6.9 Worker pool and protocol — `worker-pool.ts`, `src/worker/index.ts`
 
@@ -963,6 +964,7 @@ change a budget only with a note explaining why.
 | R-12 | 2 GB video encode `[slow]` completes with correct duration | — |
 | R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
 | R-14 | 100 workers started and stopped in sequence leave no zombie processes | — |
+| R-15 | Main-process CPU for the bookkeeping of a 10,000-job batch (conversions that finish at once, then Clear finished) | under 3 s (it was 6 s when every finished job walked the whole list, and is about 0.3 s now) |
 
 ## 12. Platform-specific tests
 

@@ -118,12 +118,21 @@ export function shouldNotify(summary: DrainSummary, focused: boolean, enabled: b
 export function createQueue(deps: QueueDeps): Queue {
   const now = deps.now ?? Date.now;
   const jobs = new Map<string, Internal>();
-  const order: string[] = [];
+  let order: string[] = [];
   const running: Record<Lane, Set<string>> = {
     light: new Set(),
     heavy: new Set(),
     office: new Set(),
   };
+  // Queued job IDs per lane, first in first out, and the number of jobs not yet finished. Both
+  // are kept by `transition`, so finishing a job does not walk the whole batch: with 10,000 files
+  // those walks cost main 6 s of CPU.
+  const queued: Record<Lane, Set<string>> = {
+    light: new Set(),
+    heavy: new Set(),
+    office: new Set(),
+  };
+  let unfinished = 0;
   let summary: DrainSummary = { done: 0, failed: 0, cancelled: 0 };
   let engineAsked = false;
   let drainWaiters: (() => void)[] = [];
@@ -163,6 +172,9 @@ export function createQueue(deps: QueueDeps): Queue {
     else if (pending && !('progress' in extra)) changes.progress = pending.fraction;
     if (FINISHED_STATUSES.includes(status)) changes.finishedAt = now();
     patch(it, changes);
+    if (status === 'queued') queued[it.job.lane].add(it.job.id);
+    else queued[it.job.lane].delete(it.job.id);
+    if (FINISHED_STATUSES.includes(status)) unfinished--;
     if (status === 'done') summary.done++;
     if (status === 'failed') summary.failed++;
     if (status === 'cancelled') summary.cancelled++;
@@ -172,10 +184,8 @@ export function createQueue(deps: QueueDeps): Queue {
   const updateProgressBar = () => {
     const ids = [...running.light, ...running.heavy, ...running.office];
     if (ids.length === 0) {
-      const waiting = [...jobs.values()].some(
-        (j) => j.job.status === 'queued' || j.job.status === 'waiting-engine',
-      );
-      deps.onProgressBar?.(waiting ? 0 : null);
+      // Nothing runs, so every unfinished job is queued or waiting for LibreOffice.
+      deps.onProgressBar?.(unfinished > 0 ? 0 : null);
       return;
     }
     let sum = 0;
@@ -184,8 +194,7 @@ export function createQueue(deps: QueueDeps): Queue {
   };
 
   const checkDrained = () => {
-    const busy = [...jobs.values()].some((j) => !FINISHED_STATUSES.includes(j.job.status));
-    if (busy) return;
+    if (unfinished > 0) return;
     updateProgressBar();
     const s = summary;
     summary = { done: 0, failed: 0, cancelled: 0 };
@@ -337,11 +346,10 @@ export function createQueue(deps: QueueDeps): Queue {
   const schedule = () => {
     for (const lane of ['light', 'heavy', 'office'] as const) {
       const max = limit(lane);
-      for (const id of order) {
+      for (const id of queued[lane]) {
         if (running[lane].size >= max) break;
         const it = jobs.get(id);
-        if (!it || it.job.lane !== lane || it.job.status !== 'queued') continue;
-        void start(it);
+        if (it) void start(it);
       }
     }
     updateProgressBar();
@@ -414,6 +422,8 @@ export function createQueue(deps: QueueDeps): Queue {
     for (const it of created) {
       jobs.set(it.job.id, it);
       order.push(it.job.id);
+      queued[it.job.lane].add(it.job.id);
+      unfinished++;
       ids.push(it.job.id);
       deps.emit({ type: 'added', job: structuredClone(it.job) });
     }
@@ -469,11 +479,16 @@ export function createQueue(deps: QueueDeps): Queue {
       return (await enqueue(specs)).ids;
     },
     clearFinished() {
-      for (const id of [...order]) {
+      const removed: string[] = [];
+      const kept: string[] = [];
+      for (const id of order) {
         const it = jobs.get(id);
-        if (!it || !FINISHED_STATUSES.includes(it.job.status)) continue;
+        if (it && FINISHED_STATUSES.includes(it.job.status)) removed.push(id);
+        else kept.push(id);
+      }
+      order = kept;
+      for (const id of removed) {
         jobs.delete(id);
-        order.splice(order.indexOf(id), 1);
         deps.emit({ type: 'removed', id });
       }
     },
@@ -496,6 +511,12 @@ export function createQueue(deps: QueueDeps): Queue {
         const it = jobs.get(id);
         if (it?.job.status === 'waiting-engine') transition(it, 'queued');
       }
+      // Jobs that waited were added before any that are already queued: restore that order.
+      for (const lane of Object.values(queued)) lane.clear();
+      for (const id of order) {
+        const it = jobs.get(id);
+        if (it?.job.status === 'queued') queued[it.job.lane].add(id);
+      }
       schedule();
     },
     engineDeclined() {
@@ -508,8 +529,7 @@ export function createQueue(deps: QueueDeps): Queue {
       checkDrained();
     },
     shutdown(timeoutMs = 5000) {
-      const busy = [...jobs.values()].some((j) => !FINISHED_STATUSES.includes(j.job.status));
-      if (!busy) return Promise.resolve();
+      if (unfinished === 0) return Promise.resolve();
       return new Promise<void>((resolve) => {
         const timer = setTimeout(resolve, timeoutMs);
         drainWaiters.push(() => {
@@ -523,7 +543,6 @@ export function createQueue(deps: QueueDeps): Queue {
         checkDrained();
       });
     },
-    activeCount: () =>
-      [...jobs.values()].filter((j) => !FINISHED_STATUSES.includes(j.job.status)).length,
+    activeCount: () => unfinished,
   };
 }
