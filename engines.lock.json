@@ -52,7 +52,23 @@
           }
         ]
       }
-    }
+    },
+    "sources": [
+      {
+        "version": "n9.0.2-39-g7adfbe40dc",
+        "fileName": "ffmpeg-n9.0.2-39-g7adfbe40dc-src.tar.gz",
+        "url": "https://github.com/FFmpeg/FFmpeg/archive/7adfbe40dcde598f93a6963d2f7b22cd75202ccc.tar.gz",
+        "sha256": "4babda050dcfccb1194dd2a9e75b5e5ec1aa33b3e99d4f6a7106b6337b6b4a0c",
+        "size": 17331463
+      },
+      {
+        "version": "9.1",
+        "fileName": "ffmpeg-9.1-src.tar.xz",
+        "url": "https://ffmpeg.org/releases/ffmpeg-9.1.tar.xz",
+        "sha256": "1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433",
+        "size": 12557532
+      }
+    ]
   },
   "libreoffice": {
     "version": "26.8.3",

@@ -78,7 +78,8 @@ Installers are on the repository's GitHub Releases page, one per platform:
 | Linux x64 | `Duckvert-<version>-x86_64.AppImage` |
 | macOS 13+ (Apple Silicon) | `Duckvert-<version>-arm64.dmg` |
 
-`SHA256SUMS` lists each file's checksum (`sha256sum -c SHA256SUMS --ignore-missing`).
+`SHA256SUMS` lists each file's checksum (`sha256sum -c SHA256SUMS --ignore-missing`). The
+FFmpeg source tarballs for the bundled GPL builds are attached beside the installers.
 
 ### Updating
 
@@ -102,7 +103,24 @@ The installers are not code-signed.
 - **macOS:** the first launch is blocked. Open System Settings → Privacy & Security and
   choose Open Anyway.
 - **Linux:** make the AppImage executable (`chmod +x`). Without FUSE, run it with
-  `--appimage-extract-and-run`. An rpm or deb built from source (`npm run dist`) also works.
+  `--appimage-extract-and-run`. On Ubuntu 24.04 and later, AppArmor blocks unprivileged user
+  namespaces by default, which prevents an AppImage's Chromium sandbox from starting; install a
+  `.deb` built from source (`npm run dist`), which sets up the `chrome-sandbox` helper, or add
+  an AppArmor profile for the AppImage (Duckvert never disables Chromium's sandbox with
+  `--no-sandbox`):
+
+  ```
+  abi <abi/4.0>,
+  include <tunables/global>
+
+  profile duckvert-appimage /path/to/Duckvert-*.AppImage flags=(unconfined) {
+    userns,
+  }
+  ```
+
+  Save it under `/etc/apparmor.d/duckvert-appimage` and reload AppArmor
+  (`sudo systemctl reload apparmor`). An rpm or deb built from source (`npm run dist`) also
+  works.
 
 The right-click entry ("Convert with Duckvert") is added when the installed app first starts
 and can be turned off in Settings. The Windows uninstaller removes it; on Linux, turn it off in
@@ -117,5 +135,6 @@ separately, MPL).
 ## Licence
 
 Duckvert is licensed under the GNU General Public License, version 3 or later (see `LICENSE`),
-the same licence as the bundled ffmpeg build. Anyone who passes installers on must also offer
-the corresponding ffmpeg source (GPL section 6); `out/licenses.txt` names the exact build.
+the same licence as the bundled ffmpeg build. Each GitHub Release attaches the corresponding
+FFmpeg source tarballs beside the installers (GPL-3.0 section 6); `engines.lock.json` and
+`out/licenses.txt` name the exact builds and source archives.

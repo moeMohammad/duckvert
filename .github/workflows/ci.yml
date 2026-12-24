@@ -56,7 +56,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress xvfb fonts-noto-cjk fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress xvfb rpm fonts-noto-cjk fonts-noto-color-emoji
       - name: Install LibreOffice (macOS)
         if: runner.os == 'macOS'
         run: brew install --cask libreoffice
@@ -107,8 +107,8 @@ jobs:
         if: runner.os != 'Linux'
         run: npm run test:e2e:packaged
 
-      - name: Package (unpacked)
-        run: npx electron-builder --dir --publish never
+      - name: Package installers
+        run: npm run dist
 
       - name: Packaged-app tests (Linux)
         if: runner.os == 'Linux'
@@ -126,3 +126,26 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: test-results/
           if-no-files-found: ignore
+
+  libreoffice-install:
+    name: LibreOffice download (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Cache engines
+        uses: actions/cache@v4
+        with:
+          path: resources/bin
+          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - run: npm ci
+      - name: Real LibreOffice download, verify, unpack and self-test
+        run: node --test tests/slow/libreoffice.slow.test.ts

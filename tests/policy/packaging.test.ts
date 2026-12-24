@@ -98,6 +98,7 @@ test('P-PKG-03 the release workflow publishes the installers electron-builder na
   assert.ok(
     installer.includes(`\`${name(config.nsis.artifactName, 'x64', 'exe', `\${version}`)}\``),
   );
+  assert.match(workflow, /node scripts\/fetch-ffmpeg-sources\.mjs release/);
 });
 
 test('P-PKG-04 sharp-wasm staging finds its dependencies wherever npm put them', async () => {

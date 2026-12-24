@@ -104,7 +104,8 @@ jobs:
           pattern: installers-*
           path: downloaded
           merge-multiple: true
-      # Exactly one installer per platform: Windows x64, Linux x64 AppImage, macOS arm64.
+      # Exactly one installer per platform: Windows x64, Linux x64 AppImage, macOS arm64,
+      # plus the pinned FFmpeg Corresponding Source tarballs (GPL-3.0 section 6).
       - name: Collect release files
         run: |
           mkdir release
@@ -117,6 +118,7 @@ jobs:
             fi
             cp "downloaded/$f" release/
           done
+          node scripts/fetch-ffmpeg-sources.mjs release
           (cd release && sha256sum -- * > SHA256SUMS)
           cat release/SHA256SUMS
       # The app installs an update only if this signature, made with the key only this workflow
@@ -141,6 +143,6 @@ jobs:
               --verify-tag \
               --title "Duckvert ${tag#v}" \
               --generate-notes \
-              --notes "The installers are not code-signed. See \"Installing unsigned builds\" in the README for the first-launch steps on Windows and macOS. SHA256SUMS lists the checksum of each file; SHA256SUMS.sig is its signature, which Duckvert checks before installing an update." \
+              --notes "The installers are not code-signed. See \"Installing unsigned builds\" in the README for the first-launch steps on Windows and macOS. SHA256SUMS lists the checksum of each file; SHA256SUMS.sig is its signature, which Duckvert checks before installing an update. The FFmpeg source tarballs for the bundled GPL builds are attached beside the installers (GPL-3.0 section 6)." \
               "${prerelease[@]}"
           fi

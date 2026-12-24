@@ -102,20 +102,21 @@ test('P-SEC-07 every download in engines.lock.json is allow-listed, hashed and s
     {
       platforms: Record<
         string,
-        { files?: unknown[]; url?: string; sha256?: string; size?: number }
+        { version?: string; files?: unknown[]; url?: string; sha256?: string; size?: number }
       >;
+      sources?: { version: string; fileName: string; url: string; sha256: string; size: number }[];
     }
   >;
-  const buildHosts = new Set(['github.com', 'ffmpeg.martin-riedl.de']);
+  const buildHosts = new Set(['github.com', 'ffmpeg.martin-riedl.de', 'ffmpeg.org']);
   let count = 0;
   for (const [engine, entry] of Object.entries(lock)) {
+    const hosts = engine === 'libreoffice' ? new Set(ALLOWED_DOWNLOAD_HOSTS) : buildHosts;
     for (const [platform, p] of Object.entries(entry.platforms)) {
       const files = (p.files ?? [p]) as { url: string; sha256: string; size: number }[];
       for (const f of files) {
         count++;
         const url = new URL(f.url);
         assert.equal(url.protocol, 'https:', `${engine}/${platform} is not HTTPS`);
-        const hosts = engine === 'libreoffice' ? new Set(ALLOWED_DOWNLOAD_HOSTS) : buildHosts;
         assert.ok(
           hosts.has(url.hostname),
           `${engine}/${platform} host ${url.hostname} not allowed`,
@@ -124,6 +125,25 @@ test('P-SEC-07 every download in engines.lock.json is allow-listed, hashed and s
         assert.ok(Number.isInteger(f.size) && f.size > 0, `${engine}/${platform} size`);
       }
     }
+    for (const s of entry.sources ?? []) {
+      count++;
+      const url = new URL(s.url);
+      assert.equal(url.protocol, 'https:', `${engine}/source/${s.version} is not HTTPS`);
+      assert.ok(
+        hosts.has(url.hostname),
+        `${engine}/source/${s.version} host ${url.hostname} not allowed`,
+      );
+      assert.match(s.sha256, /^[0-9a-f]{64}$/, `${engine}/source/${s.version} hash`);
+      assert.ok(Number.isInteger(s.size) && s.size > 0, `${engine}/source/${s.version} size`);
+      assert.ok(s.fileName.length > 0, `${engine}/source/${s.version} fileName`);
+    }
+  }
+  const ffSources = new Set((lock.ffmpeg?.sources ?? []).map((s) => s.version));
+  for (const [platform, p] of Object.entries(lock.ffmpeg?.platforms ?? {})) {
+    assert.ok(
+      p.version && ffSources.has(p.version),
+      `ffmpeg/${platform} version ${p.version} has no matching GPL source entry in ffmpeg.sources`,
+    );
   }
   assert.ok(count > 0);
 });

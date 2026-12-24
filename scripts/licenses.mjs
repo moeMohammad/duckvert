@@ -49,6 +49,7 @@ export function shippedPackages(root = ROOT, extra = []) {
 export function engineEntries(root = ROOT, platformKey = `${process.platform}-${process.arch}`) {
   const lock = JSON.parse(readFileSync(join(root, 'engines.lock.json'), 'utf8'));
   const ff = lock.ffmpeg?.platforms?.[platformKey];
+  const ffSource = (lock.ffmpeg?.sources ?? []).find((s) => s.version === ff?.version);
   // BtbN (Linux/Windows) bundles LICENSE.txt; Martin Riedl (macOS) ships only the binaries,
   // under the same GPL-3.0-or-later licence as the repository's LICENSE file.
   const ffLicence = [
@@ -66,9 +67,9 @@ export function engineEntries(root = ROOT, platformKey = `${process.platform}-${
       licence: 'GPL-3.0-or-later (this build includes GPL components such as x264 and x265)',
       text: [
         `Binary from ${ff?.files?.[0]?.url ?? 'unknown'}.`,
-        'The corresponding source code is FFmpeg (https://ffmpeg.org/download.html) at the version',
-        'above, built with the scripts published beside the binary. Duckvert runs ffmpeg and',
-        'ffprobe as separate programs.',
+        `Corresponding source: ${ffSource?.url ?? 'https://ffmpeg.org/download.html'}`,
+        'Also attached beside the installers on each GitHub Release (GPL-3.0 section 6).',
+        'Duckvert runs ffmpeg and ffprobe as separate programs.',
         '',
         ffLicence ? readFileSync(ffLicence, 'utf8').trim() : '(licence file not found)',
       ].join('\n'),
