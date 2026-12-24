@@ -2,9 +2,9 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** version 0.1.1. Every automated test suite passes on Linux,
-Windows and macOS (Apple Silicon) in CI; the manual checks on each OS are still to do.
-See [unfinished.md](unfinished.md) for what is not verified.
+**Status:** version 0.1.1. Every automated test suite — including installers, in-app updates,
+real LibreOffice downloads and Excel/Google Sheets XLSX fixtures — passes on Linux, Windows
+and macOS (Apple Silicon) in CI.
 
 ## What it does
 
@@ -65,8 +65,7 @@ building and installing work offline.
 | Notes | Some desktops need a log out and back in before a new menu entry appears | SmartScreen does not prompt for an installer you built yourself | A copy built on the same Mac has no quarantine flag, so Gatekeeper does not block it |
 
 Commands run in a normal terminal: PowerShell or Command Prompt on Windows, Terminal on macOS.
-On Windows it has been run once (Windows 11); the uninstall side is not yet verified (see
-`unfinished.md`).
+Both `app:install` and `app:uninstall` are verified on all three platforms in CI (`K-11`).
 
 ## Downloading
 

@@ -4,11 +4,12 @@ Milestones in build order. Each ends in something that runs and is tested. Do no
 milestone before the previous one meets its "done when" list.
 
 Current milestone: **M8**. M0–M7 are done. Every automated suite passes in CI on Linux, Windows
-and macOS (arm64) (2026-12-18), and `v0.1.0` was the first release on GitHub, with in-app updates;
-`v0.1.1` follows with PDF fixes.
+and macOS (arm64) (2026-12-24), including installers, in-app updates (`K-12`), Windows
+`E-ENG-01..07`, clean-runner LibreOffice downloads on Ubuntu and Windows, and real Excel /
+Google Sheets XLSX fixtures (`U-XLS-26..29`); `v0.1.0` was the first release on GitHub, with
+in-app updates; `v0.1.1` follows with PDF fixes.
 M8's "done when" (SPEC.md section 14) still needs the manual pass on each OS. The
-HEIC routes pass with a real phone photo on Linux; the Google Sheets and hand-made Excel XLSX
-checks still wait for files (see `unfinished.md`).
+HEIC routes pass with a real phone photo on Linux.
 
 Every milestone also requires the tests listed for it in [TESTING.md](TESTING.md) section 16
 to exist and pass on all three platforms.

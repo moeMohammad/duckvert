@@ -114,7 +114,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     if (process.platform === 'win32') {
       // On Windows the dead app's child processes (workers finishing a large image, the crash
       // handler) can hold its single-instance lock for a while, and a new start would hand over
-      // to them and exit (unfinished.md). "The next start" here is one after they are gone.
+      // to them and exit. "The next start" here is one after they are gone.
       const deadline = Date.now() + 15_000;
       while (countProcessesMentioning(userData) > 0 && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 500));

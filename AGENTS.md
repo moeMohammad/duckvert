@@ -9,13 +9,14 @@ compresses files locally: images, video, audio, Office documents, PDFs, and text
 
 **Status: in development.** M0 (scaffold), M1 (core pipeline with images), M2 (video,
 audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compress and max
-file size) and M7 (right-click integration) are done on Linux and macOS (arm64). M8 (polish and
-release) is built and every automated suite passes in CI on Linux, Windows and macOS (arm64);
-`v0.1.0` was the first release, with in-app updates; `v0.1.1` is the latest. Its "done when" still needs a manual pass on
-each OS. CI (`.github/workflows/ci.yml`) runs on pushes to `main` and on pull requests. See
-"Current milestone" in `docs/ROADMAP.md` and `unfinished.md` for what could not be done or
-verified. When a milestone is finished, update the "Current milestone" line there and this
-paragraph.
+file size) and M7 (right-click integration) are done on Linux, Windows and macOS (arm64). M8
+(polish and release) is built and every automated suite passes in CI on Linux, Windows and
+macOS (arm64), including installers (`K-01..12`), Windows `E-ENG-01..07`, and clean-runner
+LibreOffice downloads; `v0.1.0` was the first release, with in-app updates; `v0.1.1` is the
+latest. Its "done when" still needs a manual pass on each OS. CI (`.github/workflows/ci.yml`)
+runs on pushes to `main` and on pull requests. See "Current milestone" in `docs/ROADMAP.md`
+and `TODO.md` for remaining work. When a milestone is finished, update the "Current milestone"
+line there and this paragraph.
 
 ## Read before changing anything
 
@@ -95,7 +96,7 @@ until all three are done, whether it came from a roadmap item or from a request 
 3. **Report what was done.** Say which docs were updated and that the build and install passed. If a
    step was skipped, say which and why.
 
-Anything that cannot be done or verified goes into `unfinished.md` at the repository root,
+Anything that cannot be done or verified goes into `TODO.md` at the repository root,
 with the reason.
 
 ## Dependencies
