@@ -900,7 +900,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-ENG-01 | With `DUCKVERT_TEST_LO=missing`, starting a docx → pdf shows the dialog with size and source; the row shows "waiting" |
 | E-ENG-02 | "Not now" fails the office row with the "LibreOffice is required" message; an image row in the same batch finishes |
 | E-ENG-03 | "Choose existing install…" with a valid path runs the job; with an invalid path shows an error and keeps the dialog |
-| E-ENG-04 | Download against the local server (Linux, fake package): progress is shown, the job runs afterwards, Settings shows it installed |
+| E-ENG-04 | Download against the local server (all three platforms, fake package): progress is shown, the job runs afterwards, Settings shows it installed |
 | E-ENG-05 | Cancel during download returns to the dialog; nothing is installed |
 | E-ENG-06 | A wrong hash shows a failure message with a manual-install link |
 | E-ENG-07 | Settings → Engines: Remove deletes the private copy; status updates |
@@ -1010,7 +1010,8 @@ app's log instead.
 | K-08 | Linux: the rpm (Fedora) and deb (Debian) install and uninstall cleanly in a container, leaving no `/opt/Duckvert` and no desktop file; the AppImage runs without FUSE via extract-and-run. The container part downloads images and dependencies and runs only with `DUCKVERT_TEST_CONTAINERS=1` and podman or docker |
 | K-09 | Windows: silent install and uninstall as a normal user; the context-menu key is gone after uninstall |
 | K-10 | The licences file lists every shipped package and engine (sharp's WebAssembly build and its dependencies count as shipped only on Linux) |
-| K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: on Linux, the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and `~/.local/bin` link exist; on macOS, `Duckvert.app` lands in `~/Applications`; on both, a second install replaces the copy cleanly and `--uninstall` removes it plus any right-click entry pointing at this copy while leaving other files and another copy's right-click entry alone (Windows installs through NSIS, tested by K-09) |
+| K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: on Linux, the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and `~/.local/bin` link exist; on macOS, `Duckvert.app` lands in `~/Applications`; on both, a second install replaces the copy cleanly and `--uninstall` removes it plus any right-click entry pointing at this copy while leaving other files and another copy's right-click entry alone; on Windows (in CI or with `DUCKVERT_TEST_WIN_INSTALL=1`), installs silently via NSIS, verifies the first-start right-click key and removes both on `--uninstall` |
+| K-12 | In-app update replaces a real running packaged copy and relaunches cleanly on each OS: macOS bundle swap from `.dmg` (`codesign --verify` passes and `.duckvert-update-*` is cleaned on restart), Linux AppImage swap in place, Windows NSIS `/S --updated --force-run` |
 
 ## 14. Manual checks
 

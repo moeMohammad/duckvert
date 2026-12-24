@@ -1,7 +1,7 @@
 // K-11: `npm run app:install` puts the packaged app in the user's app menu, and
 // `app:uninstall` takes out everything it wrote. Run against a throw-away home folder.
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import {
   existsSync,
   lstatSync,
@@ -10,18 +10,24 @@ import {
   readlinkSync,
   writeFileSync,
 } from 'node:fs';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readableMimeTypes } from '../../src/main/shell-integration/catalogue.ts';
 import { documentWflow, workflowPath } from '../../src/main/shell-integration/macos.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
+import { killTreeAndWait, waitFor } from '../helpers/process.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 const SCRIPT = join(REPO_ROOT, 'scripts', 'install-local.mjs');
+const version = (
+  JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string }
+).version;
 const builtLinux = existsSync(join(REPO_ROOT, 'dist', 'linux-unpacked', 'duckvert'));
 const builtMac = ['mac-arm64', 'mac', 'mac-universal'].some((d) =>
   existsSync(join(REPO_ROOT, 'dist', d, 'Duckvert.app')),
 );
+const builtWin = existsSync(join(REPO_ROOT, 'dist', `Duckvert-${version}-x64.exe`));
 
 function run(home: string, ...args: string[]) {
   const r = spawnSync(process.execPath, [SCRIPT, '--no-package', ...args], {
@@ -42,8 +48,42 @@ test('K-11 app:install adds the app to the menu for this user, and app:uninstall
         ? builtMac
           ? false
           : 'no dist/mac-arm64/Duckvert.app; run npm run app:install or electron-builder --dir'
-        : 'Windows installs through NSIS (see K-09)',
+        : process.platform === 'win32'
+          ? !builtWin
+            ? `no dist/Duckvert-${version}-x64.exe; run npm run dist`
+            : process.env.CI !== 'true' && process.env.DUCKVERT_TEST_WIN_INSTALL !== '1'
+              ? 'runs in CI (or with DUCKVERT_TEST_WIN_INSTALL=1) so it does not touch a local install'
+              : false
+          : 'unsupported platform',
 }, async (t) => {
+  if (process.platform === 'win32') {
+    const local = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
+    const appDir = join(local, 'Programs', 'duckvert');
+    const exe = join(appDir, 'Duckvert.exe');
+    const reg = `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\reg.exe`;
+    const key = 'HKCU\\Software\\Classes\\*\\shell\\Duckvert';
+    run(homedir());
+    assert.ok(existsSync(exe), 'Duckvert.exe missing after app:install');
+    const userData = await tempDir(t);
+    const child = spawn(exe, [], {
+      env: { ...process.env, DUCKVERT_USER_DATA: userData },
+      stdio: 'ignore',
+    });
+    try {
+      const added = await waitFor(() => spawnSync(reg, ['query', key]).status === 0, 30_000, 250);
+      assert.ok(added, 'right-click entry was not added on first start');
+    } finally {
+      await killTreeAndWait(child);
+    }
+    run(homedir(), '--uninstall');
+    assert.ok(!existsSync(appDir), 'install folder still exists after app:uninstall');
+    assert.notEqual(
+      spawnSync(reg, ['query', key]).status,
+      0,
+      'right-click key still exists after app:uninstall',
+    );
+    return;
+  }
   const home = await tempDir(t);
   if (process.platform === 'darwin') {
     const appDir = join(home, 'Applications', 'Duckvert.app');

@@ -27,6 +27,7 @@ export function windowsBinary(
   for (const p of [
     join(root, 'program', 'soffice.com'),
     join(root, 'LibreOffice', 'program', 'soffice.com'),
+    join(root, 'PFiles64', 'LibreOffice', 'program', 'soffice.com'),
   ]) {
     if (exists(p)) return p;
   }

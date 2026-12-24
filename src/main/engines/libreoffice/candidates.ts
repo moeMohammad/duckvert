@@ -56,7 +56,17 @@ export function privateBinary(
   platform: NodeJS.Platform,
   listDir: (dir: string) => string[],
 ): string | null {
-  if (platform === 'win32') return win32.join(root, 'program', 'soffice.com');
+  if (platform === 'win32') {
+    for (const dir of [
+      win32.join(root, 'program'),
+      win32.join(root, 'LibreOffice', 'program'),
+      win32.join(root, 'PFiles64', 'LibreOffice', 'program'),
+    ]) {
+      if (listDir(dir).some((n) => n.toLowerCase() === 'soffice.com'))
+        return win32.join(dir, 'soffice.com');
+    }
+    return win32.join(root, 'program', 'soffice.com');
+  }
   if (platform === 'darwin')
     return posix.join(root, 'LibreOffice.app', 'Contents', 'MacOS', 'soffice');
   const opt = posix.join(root, 'opt');
