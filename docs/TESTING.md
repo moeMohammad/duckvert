@@ -630,6 +630,8 @@ With a fake encoder whose output size is a known function of its settings.
 | P-SEC-05 | `electron-builder.yml` sets every fuse to its documented value |
 | P-SEC-06 | No `fetch(`, `http.request`, `https.request` or `net.request`, and no `node:http`/`https`/`net`/`tls` import, outside the downloader (`engines/libreoffice/download.ts`) and the update check (`update/release.ts`) |
 | P-SEC-07 | Every URL host in `engines.lock.json` is in the allow-list; every entry has a 64-hex-digit hash and a positive size |
+| P-CI-01 | `scripts/ci-scope.mjs`: only a change to prose (`docs/`, Markdown in the root) skips the test matrix; the LibreOffice download runs when its code, the lock file, `package.json` or the workflow changes; an unknown or very long file list runs everything |
+| P-CI-02 | In `ci.yml` the test matrix and the LibreOffice download still run when the scope job fails |
 | P-HOOK-01 | Test-only environment variables are ignored when the app is packaged |
 | P-TS-01 | `src/shared` and `src/converters` contain no `enum`, no parameter properties, and only `.ts`-suffixed relative imports |
 | P-DOC-01 | Every converter ID in the descriptors appears in CONVERSIONS.md and IMPLEMENTATION.md section 6 |
@@ -1042,6 +1044,13 @@ integration → build → end-to-end → packaged-app tests. It runs on pushes t
 requests and by hand (`workflow_dispatch`). It has not run yet, so until it does every result in
 this plan comes from the development machines. Tests that need `tests/fixtures/local/` skip in
 CI, because those files are never committed.
+
+**What runs for a change.** The `scope` job (`scripts/ci-scope.mjs`) lists the changed files: for
+a pull request against its base, for a push against the last commit on `main` whose `ci` run
+passed. A change to prose only runs lint and the unit and policy tests on Linux (some of them read
+the docs) instead of the three-OS matrix. The real LibreOffice download runs only when something
+it depends on changed; that includes `package.json`, so it runs before every release. A run
+started by hand, and any doubt about the file list, runs everything.
 
 **Local fixtures.** `tests/fixtures/local/` (git-ignored) holds real files that carry personal
 data and so are never committed: `phone.heic` (a phone photo; it has GPS coordinates) and
