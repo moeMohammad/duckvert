@@ -6,33 +6,19 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": [
-      "**",
-      "!**/node_modules",
-      "!**/out",
-      "!**/dist",
-      "!**/resources/bin",
-      "!**/tests/fixtures",
-      "!**/*.md"
-    ]
+    "includes": ["**", "!**/tests/fixtures", "!**/*.md"]
   },
   "formatter": {
-    "enabled": true,
     "indentStyle": "space",
-    "indentWidth": 2,
     "lineWidth": 100
   },
   "javascript": {
     "formatter": {
-      "quoteStyle": "single",
-      "semicolons": "always",
-      "trailingCommas": "all"
+      "quoteStyle": "single"
     }
   },
   "linter": {
-    "enabled": true,
     "rules": {
-      "preset": "recommended",
       "suspicious": {
         "noExplicitAny": "error"
       },
@@ -80,10 +66,5 @@
         }
       }
     }
-  ],
-  "css": {
-    "linter": {
-      "enabled": true
-    }
-  }
+  ]
 }
