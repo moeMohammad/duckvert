@@ -159,19 +159,13 @@ test('S-15 ffmpeg comes from the app, never from PATH', async (t) => {
         platform: process.platform,
         arch: process.arch,
       });
-      assert.ok(!loc.ffmpeg.startsWith(dir));
       assert.ok(
         loc.ffmpeg.startsWith(isPackaged ? resourcesPath : join(REPO_ROOT, 'resources')),
         loc.ffmpeg,
       );
     }
-  } finally {
-    process.env.PATH = saved;
-  }
-  // The runners spawn whatever path the engines object carries, which main fills from
-  // ffmpegLocation; a job therefore cannot reach the fake one even with it first on PATH.
-  process.env.PATH = `${dir}${process.platform === 'win32' ? ';' : ':'}${saved ?? ''}`;
-  try {
+    // The runners spawn whatever path the engines object carries, which main fills from
+    // ffmpegLocation; a job therefore cannot reach the fake one even with it first on PATH.
     const src = join(dir, 'clip.mp4');
     copyFileSync(fixture('clip.mp4'), src);
     const job = await runJob(spec(src, 'mp4', 'webm'), await tempDir(t));
