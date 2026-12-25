@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs';
 // path.posix for the paths written: they are Linux paths on every OS the unit tests run on.
 import { isAbsolute, posix } from 'node:path';
 import { ENTRY_LABEL, readableExtensions, readableMimeTypes } from './catalogue.ts';
-import { artefactsCurrent, removeArtefacts, writeArtefacts } from './files.ts';
+import { artefactsCurrent, removeArtefacts, shellQuote, writeArtefacts } from './files.ts';
 import type { Artefact, ShellIntegration } from './types.ts';
 
 export interface LinuxEnv {
@@ -33,11 +33,6 @@ export function linuxExecutable(env: Record<string, string | undefined>, execPat
 export function desktopExecArg(arg: string): string {
   const quoted = `"${arg.replace(/(["`$\\])/g, '\\$1')}"`;
   return quoted.replace(/\\/g, '\\\\').replace(/%/g, '%%');
-}
-
-/** POSIX shell single quotes: the only character needing care is the quote itself. */
-export function shellQuote(arg: string): string {
-  return `'${arg.replace(/'/g, `'\\''`)}'`;
 }
 
 export function linuxPaths(data: string) {

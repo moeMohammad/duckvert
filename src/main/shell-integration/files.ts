@@ -1,7 +1,12 @@
-// Writing, checking and removing generated files, shared by the Linux and macOS integrations.
+// Writing, checking and removing generated files, and quoting paths in them, shared by the Linux and macOS integrations.
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Artefact } from './types.ts';
+
+/** POSIX shell single quotes: the only character needing care is the quote itself. */
+export function shellQuote(arg: string): string {
+  return `'${arg.replace(/'/g, `'\\''`)}'`;
+}
 
 export async function writeArtefacts(artefacts: readonly Artefact[]): Promise<void> {
   for (const a of artefacts) {

@@ -4,7 +4,7 @@
 // tests run on Windows too.
 import { posix } from 'node:path';
 import { ENTRY_LABEL } from './catalogue.ts';
-import { artefactsCurrent, removeArtefacts, writeArtefacts } from './files.ts';
+import { artefactsCurrent, removeArtefacts, shellQuote, writeArtefacts } from './files.ts';
 import type { Artefact, ShellIntegration } from './types.ts';
 
 export function xmlEscape(s: string): string {
@@ -23,8 +23,6 @@ export function appBundle(execPath: string): string {
 export function workflowPath(home: string): string {
   return posix.join(home, 'Library', 'Services', `${ENTRY_LABEL}.workflow`);
 }
-
-const shellQuote = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`;
 
 const PLIST_HEAD =
   '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n';
