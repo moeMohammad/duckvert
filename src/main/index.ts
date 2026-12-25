@@ -97,6 +97,12 @@ app.on('will-finish-launching', () => {
     intake.add([path]);
   });
 });
+// Registered before the lock is taken: Explorer starts one process per selected file, and the
+// others hand over while this one is still starting. Electron does not repeat the event.
+app.on('second-instance', (_event, argv, workingDirectory) => {
+  intake.add(pathsFromArgv(argv, { cwd: workingDirectory, defaultApp }));
+  focusWindow();
+});
 
 function isTrustedSender(event: IpcMainInvokeEvent): boolean {
   return mainWindow !== null && event.senderFrame === mainWindow.webContents.mainFrame;
@@ -416,10 +422,6 @@ async function start(): Promise<void> {
     log.info('window created');
   };
 
-  app.on('second-instance', (_event, argv, workingDirectory) => {
-    intake.add(pathsFromArgv(argv, { cwd: workingDirectory, defaultApp }));
-    focusWindow();
-  });
   app.on('before-quit', (event) => {
     if (quitting || queue.activeCount() === 0) return;
     event.preventDefault();

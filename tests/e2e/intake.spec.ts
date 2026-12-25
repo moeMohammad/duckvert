@@ -1,7 +1,7 @@
 // Files from outside the window: a second launch (what the right-click entry does), and the
 // Settings toggle for the entry itself.
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -96,6 +96,34 @@ test('E-APP-06 twenty launches with one file each (as Explorer does) end up in o
   expect(await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(
     1,
   );
+});
+
+test('E-APP-08 launches that arrive while the first is still starting lose no file', async () => {
+  const xdg = join(dir, 'xdg');
+  const userData = join(dir, 'data');
+  const [first = '', ...rest] = twenty().slice(0, 8);
+  // Folders to clean up keep the first process busy before its window, as a slow disk or the
+  // registry query on Windows does; without them the others arrive too late to prove anything.
+  mkdirSync(userData);
+  const leftovers = Array.from({ length: 20_000 }, (_, i) => join(dir, `.duckvert-partial-${i}`));
+  writeFileSync(join(userData, 'staging-journal.json'), JSON.stringify(leftovers));
+  const starting = launch({ args: [first], userData, env: { XDG_DATA_HOME: xdg } });
+  // The log's first line is written just before the lock is taken, long before there is a window.
+  const logFile = join(userData, 'logs', 'main.log');
+  await expect.poll(() => existsSync(logFile), { intervals: [5] }).toBe(true);
+  const exits = rest.map(
+    (f) =>
+      new Promise<number | null>((resolve) =>
+        spawn(electronPath(), [ROOT, f], {
+          cwd: dir,
+          env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: xdg },
+          stdio: 'ignore',
+        }).on('exit', resolve),
+      ),
+  );
+  run = await starting;
+  expect(await Promise.all(exits)).toEqual(rest.map(() => 0));
+  await expect(run.page.locator('.file-row')).toHaveCount(8);
 });
 
 test('E-APP-07 starting with twenty files (as the Nautilus script and Dolphin do) lists all twenty', async () => {

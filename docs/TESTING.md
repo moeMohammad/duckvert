@@ -890,6 +890,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-APP-06 | Twenty second launches with one file each, started together (what Explorer does for a multi-selection), put all twenty files in the one window |
 | E-APP-07 | Starting the app with twenty files on the command line (what the Nautilus script, Dolphin and Nemo do) lists all twenty in Convert |
 | E-CNV-01 | Launch with a png: a row shows its name, size and "PNG"; choose JPEG; Start; the row reaches "done"; the file exists |
+| E-APP-08 | Launches that arrive while the first process is still starting (a multi-selection in Explorer with Duckvert closed) lose no file |
 | E-CNV-02 | The target list for a png contains every image target and PDF, and nothing else |
 | E-CNV-03 | An unsupported file appears in the excluded list with a reason and is not part of the batch |
 | E-CNV-04 | A png named `.jpg` shows the mismatch note |

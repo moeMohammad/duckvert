@@ -975,14 +975,15 @@ broadcasts `settings:changed`. At `will-quit`, a save that has not finished is w
   with the window, and a hidden app with running jobs would be confusing.
 - The default session denies every permission request except `clipboard-sanitized-write`,
   which the Details dialog's Copy button needs.
-- A second launch focuses the existing window (intake of its arguments arrives with M7).
+- A second launch focuses the existing window and hands over its files (section 16).
 
 ## 16. Intake and shell integration
 
 ### Intake — `src/main/intake.ts`
 
 - `app.requestSingleInstanceLock()`; if it fails, quit (the first instance receives the arguments).
-- Collect paths from `process.argv` (skip flags and the app path), from `second-instance`,
+- Collect paths from `process.argv` (skip flags and the app path), from `second-instance` (registered
+  before the lock is requested, because other launches hand over while the first is starting),
   and from macOS `open-file` (register in `will-finish-launching`).
 - Buffer for 300 ms, then inspect and send `intake:files`. If the window is not ready,
   hold the batch until the renderer signals it is. Focus the window.
