@@ -18,9 +18,6 @@ export interface RunOptions {
   signal?: AbortSignal;
   /** Expiry kills the whole process tree and rejects with `timeout`. */
   timeoutMs?: number;
-  cwd?: string;
-  /** Merged over `cleanEnv(process.env)`; `undefined` deletes a variable. */
-  env?: Record<string, string | undefined>;
   /** Called synchronously right after spawn, before any output is read. */
   onSpawn?(pid: number): void;
   /** Decoded UTF-8 chunks; callers split lines themselves. */
@@ -57,18 +54,16 @@ export type SpawnFn = (
  */
 export function spawnOptionsFor(
   platform: NodeJS.Platform,
-  extra: { cwd?: string; env?: Record<string, string> } = {},
+  env: Record<string, string>,
 ): SpawnOptions {
-  const options: SpawnOptions = {
+  return {
     shell: false,
     // stdin is closed so an engine that prompts reads EOF instead of hanging.
     stdio: ['ignore', 'pipe', 'pipe'],
     detached: platform !== 'win32',
     windowsHide: true,
+    env,
   };
-  if (extra.cwd !== undefined) options.cwd = extra.cwd;
-  if (extra.env !== undefined) options.env = extra.env;
-  return options;
 }
 
 /**
@@ -84,28 +79,6 @@ export function cleanEnv(env: NodeJS.ProcessEnv): Record<string, string> {
     const upper = key.toUpperCase();
     if (upper.startsWith('ELECTRON_') || upper.startsWith('NODE_')) continue;
     out[key] = value;
-  }
-  return out;
-}
-
-export function mergeEnv(
-  base: Record<string, string>,
-  overrides: Record<string, string | undefined> | undefined,
-  platform: NodeJS.Platform,
-): Record<string, string> {
-  const out = { ...base };
-  if (overrides === undefined) return out;
-  for (const [key, value] of Object.entries(overrides)) {
-    if (platform === 'win32') {
-      // Avoid passing both `Path` and `PATH`; which one wins would be undefined.
-      const upper = key.toUpperCase();
-      for (const existing of Object.keys(out)) {
-        if (existing.toUpperCase() === upper) delete out[existing];
-      }
-    } else {
-      delete out[key];
-    }
-    if (value !== undefined) out[key] = value;
   }
   return out;
 }
@@ -232,10 +205,9 @@ export function runWith(
     }
 
     const platform = process.platform;
-    const env = mergeEnv(cleanEnv(process.env), options.env, platform);
     let child: ChildProcess;
     try {
-      child = spawnFn(command, [...args], spawnOptionsFor(platform, { cwd: options.cwd, env }));
+      child = spawnFn(command, [...args], spawnOptionsFor(platform, cleanEnv(process.env)));
     } catch (err) {
       reject(spawnError(name, err));
       return;

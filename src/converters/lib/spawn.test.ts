@@ -11,7 +11,6 @@ import {
   cleanEnv,
   killTreeArgs,
   mapEngineError,
-  mergeEnv,
   type RunOptions,
   run,
   runWith,
@@ -78,7 +77,7 @@ test('U-SPN-01 arguments with shell metacharacters arrive unchanged', async () =
 
 test('U-SPN-02 spawn options never enable a shell', async () => {
   for (const platform of ['linux', 'darwin', 'win32'] as const) {
-    const o = spawnOptionsFor(platform);
+    const o = spawnOptionsFor(platform, {});
     assert.ok(o.shell === false || o.shell === undefined, `${platform}: shell`);
     assert.deepEqual(o.stdio, ['ignore', 'pipe', 'pipe'], `${platform}: stdio`);
     assert.equal(o.windowsHide, true, `${platform}: windowsHide`);
@@ -263,31 +262,11 @@ test('U-SPN-10 cleanEnv drops Electron and Node variables', () => {
   assert.deepEqual(env, { PATH: '/usr/bin', HOME: '/home/u' });
 });
 
-test('U-SPN-10 mergeEnv overrides and deletes, case-insensitively on Windows', () => {
-  assert.deepEqual(mergeEnv({ A: '1', B: '2' }, { A: 'x', B: undefined, C: '3' }, 'linux'), {
-    A: 'x',
-    C: '3',
-  });
-  assert.deepEqual(mergeEnv({ Path: 'old', a: '1' }, { PATH: 'new', A: '2' }, 'linux'), {
-    Path: 'old',
-    PATH: 'new',
-    a: '1',
-    A: '2',
-  });
-  assert.deepEqual(
-    mergeEnv({ Path: 'old', Temp: 't' }, { PATH: 'new', TEMP: undefined }, 'win32'),
-    {
-      PATH: 'new',
-    },
-  );
-});
-
 test('U-SPN-10 the child does not see ELECTRON_RUN_AS_NODE or NODE_OPTIONS', async (t) => {
   const saved = {
     ELECTRON_RUN_AS_NODE: process.env.ELECTRON_RUN_AS_NODE,
     NODE_OPTIONS: process.env.NODE_OPTIONS,
     DUCKVERT_SPN_KEEP: process.env.DUCKVERT_SPN_KEEP,
-    DUCKVERT_SPN_DROP: process.env.DUCKVERT_SPN_DROP,
   };
   t.after(() => {
     for (const [key, value] of Object.entries(saved)) {
@@ -298,21 +277,18 @@ test('U-SPN-10 the child does not see ELECTRON_RUN_AS_NODE or NODE_OPTIONS', asy
   process.env.ELECTRON_RUN_AS_NODE = '1';
   process.env.NODE_OPTIONS = '--no-warnings';
   process.env.DUCKVERT_SPN_KEEP = 'kept';
-  process.env.DUCKVERT_SPN_DROP = 'dropped';
 
   const result = await run(
     process.execPath,
     ['-e', 'process.stdout.write(JSON.stringify(process.env))'],
-    { captureStdout: true, env: { DUCKVERT_SPN_ADDED: 'added', DUCKVERT_SPN_DROP: undefined } },
+    { captureStdout: true },
   );
   const childEnv: unknown = JSON.parse(result.stdout);
   assert.ok(typeof childEnv === 'object' && childEnv !== null);
   const keys = Object.keys(childEnv).map((k) => k.toUpperCase());
   assert.ok(!keys.includes('ELECTRON_RUN_AS_NODE'));
   assert.ok(!keys.includes('NODE_OPTIONS'));
-  assert.ok(!keys.includes('DUCKVERT_SPN_DROP'));
   assert.ok(keys.includes('DUCKVERT_SPN_KEEP'));
-  assert.ok(keys.includes('DUCKVERT_SPN_ADDED'));
 });
 
 test('U-SPN-11 stdin is closed, so a child reading it gets EOF at once', async () => {
