@@ -36,8 +36,6 @@ export interface DownloadOptions {
   sha256: string;
   signal?: AbortSignal;
   onProgress?(fraction: number): void;
-  fetch?: typeof fetch;
-  maxRedirects?: number;
   stallMs?: number;
   /** Automatic resumes after a dropped connection. */
   retries?: number;
@@ -68,13 +66,11 @@ export async function sha256File(path: string, signal?: AbortSignal): Promise<st
 
 /** Follow redirects by hand, so the count is bounded and a loop fails cleanly. */
 async function request(o: DownloadOptions, offset: number, signal: AbortSignal): Promise<Response> {
-  const doFetch = o.fetch ?? fetch;
   let url = o.url;
-  const max = o.maxRedirects ?? 5;
-  for (let hops = 0; hops <= max; hops++) {
+  for (let hops = 0; hops <= 5; hops++) {
     let res: Response;
     try {
-      res = await doFetch(url, {
+      res = await fetch(url, {
         redirect: 'manual',
         signal,
         credentials: 'omit',

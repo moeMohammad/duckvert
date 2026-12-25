@@ -33,12 +33,9 @@ export interface InstallDeps {
   pinned: PinnedDownload;
   userData: string;
   platform: NodeJS.Platform;
-  fetch?: typeof fetch;
   /** Replaced in tests. */
   extract?(archive: string, target: string, work: string, signal: AbortSignal): Promise<void>;
-  binaryIn?(root: string): string | null;
   selfTest?(binary: string, work: string, signal: AbortSignal): Promise<string>;
-  stallMs?: number;
 }
 
 export function paths(userData: string, pinned: PinnedDownload) {
@@ -105,7 +102,7 @@ export function createInstaller(d: InstallDeps) {
       if (d.platform === 'darwin') return extractMac(archive, target, work, signal);
       return extractLinux(archive, target, work, signal);
     });
-  const binaryIn = d.binaryIn ?? defaultBinaryIn(d.platform);
+  const binaryIn = defaultBinaryIn(d.platform);
   const selfTest =
     d.selfTest ??
     ((bin: string, work: string, signal: AbortSignal) =>
@@ -124,8 +121,6 @@ export function createInstaller(d: InstallDeps) {
           sha256: d.pinned.sha256,
           signal,
           onProgress: (f) => onProgress({ phase: 'download', fraction: f }),
-          ...(d.fetch ? { fetch: d.fetch } : {}),
-          ...(d.stallMs ? { stallMs: d.stallMs } : {}),
         });
       }
       onProgress({ phase: 'verify', fraction: null });
