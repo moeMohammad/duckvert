@@ -111,7 +111,6 @@ test('U-OPT-09 a field hidden by showIf is ignored and gets its default', () => 
 
 test('U-OPT-12 input that is not an object is rejected without throwing', () => {
   for (const raw of [null, undefined, [], 'x', 5, true]) {
-    assert.doesNotThrow(() => validateOptions(FIELDS, raw));
     assert.equal(validateOptions(FIELDS, raw).ok, false);
   }
 });

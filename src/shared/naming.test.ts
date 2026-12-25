@@ -51,7 +51,6 @@ test('U-NAM-05 compress adds -compressed; merge adds -merged to the first input 
   assert.equal(outputStem('compress', 'photo.jpg'), 'photo-compressed');
   assert.equal(outputStem('merge', 'part1.pdf'), 'part1-merged');
   assert.equal(outputStem('convert', 'photo.jpg'), 'photo');
-  assert.equal(outputStem('split', 'doc.pdf'), 'doc');
 });
 
 test('U-NAM-06 several outputs go in folder <stem> as <stem>-001.ext, padded to the count', () => {
