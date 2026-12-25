@@ -73,7 +73,7 @@ Notes from scaffolding:
 | Need | Package avoided | What to use |
 |---|---|---|
 | Styling and components | Tailwind, shadcn/ui, Radix | Plain CSS with custom properties and nesting; native `<dialog>`, `<select>`, `<details>`, `<progress>` and the Popover API |
-| Icons | lucide | About 20 inline SVGs in `renderer/src/components/icons.tsx` |
+| Icons | lucide | About 15 inline SVGs in `renderer/src/components/icons.tsx` |
 | UI state | zustand | A small store on React's `useSyncExternalStore` (`renderer/src/lib/store.ts`) |
 | Payload and settings validation | zod | Hand-written guard functions in `src/shared/validate.ts` |
 | Logging | electron-log | A small append-to-file logger with size rotation (`src/main/log.ts`) |
