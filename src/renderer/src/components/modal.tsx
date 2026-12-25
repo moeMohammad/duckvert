@@ -15,23 +15,12 @@ export function Modal({
   footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const opener = useRef<Element | null>(null);
   useEffect(() => {
     const d = ref.current;
-    if (!d || d.open) return;
-    opener.current = document.activeElement;
-    d.showModal();
+    if (d && !d.open) d.showModal();
   }, []);
   return (
-    <dialog
-      ref={ref}
-      className="modal"
-      aria-labelledby="modal-title"
-      onClose={() => {
-        onClose();
-        if (opener.current instanceof HTMLElement) opener.current.focus();
-      }}
-    >
+    <dialog ref={ref} className="modal" aria-labelledby="modal-title" onClose={onClose}>
       <header>
         <h2 id="modal-title">{title}</h2>
       </header>
