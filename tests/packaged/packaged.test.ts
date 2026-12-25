@@ -61,19 +61,15 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
   if (!app) return;
   const { createConnection } = await import('node:net');
   const userData = await tempDir(t);
-  // As plain Node, this would print the marker and exit at once.
-  const asNode = spawn(app.executable, ['-e', 'process.stdout.write("RAN-AS-NODE")'], {
+  // As plain Node, this would run the script and exit at once, without writing a log.
+  const asNode = spawn(app.executable, ['-e', '0'], {
     env: {
       ...process.env,
       ELECTRON_RUN_AS_NODE: '1',
       DUCKVERT_USER_DATA: userData,
       XDG_DATA_HOME: join(userData, 'xdg'),
     },
-    stdio: ['ignore', 'pipe', 'ignore'],
-  });
-  let out = '';
-  asNode.stdout?.on('data', (b: Buffer) => {
-    out += b.toString();
+    stdio: 'ignore',
   });
   try {
     const log = join(userData, 'logs', 'main.log');
@@ -82,12 +78,9 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
       30_000,
       200,
     );
-    t.diagnostic(`S-09 with ELECTRON_RUN_AS_NODE: started as the app = ${started}`);
     assert.ok(started, 'the app started as the app');
-    assert.ok(!out.includes('RAN-AS-NODE'), 'ran as Node');
   } finally {
-    // The whole tree, awaited: on Windows ChildProcess.kill leaves Electron running, and its
-    // open pipe kept this test file alive for an hour on windows-latest.
+    // The whole tree, awaited: on Windows ChildProcess.kill leaves Electron running.
     await killTreeAndWait(asNode);
   }
 
@@ -104,7 +97,6 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
       30_000,
       200,
     );
-    t.diagnostic(`S-09 with --inspect: started = ${started}`);
     assert.ok(started);
     const listening = await new Promise<boolean>((resolve) => {
       const socket = createConnection({ host: '127.0.0.1', port });
@@ -122,7 +114,6 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
         resolve(false);
       });
     });
-    t.diagnostic(`S-09 inspector port open = ${listening}`);
     assert.equal(listening, false, 'an inspector port is open');
   } finally {
     await killTreeAndWait(inspect);
