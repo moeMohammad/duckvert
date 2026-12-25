@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { probePdf } from '../helpers/probes.ts';
-import { addFiles, type Launched, launch, stubOpenDialog } from './app.ts';
+import { addFiles, type Launched, launch } from './app.ts';
 
 let run: Launched;
 let dir: string;
@@ -26,10 +26,7 @@ function copy(name: string, as: string): string {
   return p;
 }
 
-async function add(paths: string[]) {
-  await stubOpenDialog(run.app, paths);
-  await run.page.getByRole('button', { name: 'Add files…' }).click();
-}
+const add = (paths: string[]) => addFiles(run, paths);
 
 const results = () => run.page.getByRole('list', { name: 'Results' });
 
