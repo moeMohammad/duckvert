@@ -1,5 +1,6 @@
 // In-house XLSX reader and writer for cell values (docs/XLSX-LIBRARY.md sections 5 and 6).
 import { open } from 'node:fs/promises';
+import { posix } from 'node:path';
 import { XMLParser } from 'fast-xml-parser';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { openZip, writeZip, type ZipArchive } from '../lib/zip.ts';
@@ -300,24 +301,7 @@ function resolveTarget(baseDir: string, target: string): string {
   } catch {
     // A malformed escape is left as written; the lookup will then simply miss.
   }
-  const joined = decoded.startsWith('/') ? decoded.slice(1) : `${baseDir}${decoded}`;
-  const out: string[] = [];
-  for (const seg of joined.split('/')) {
-    if (seg === '' || seg === '.') continue;
-    if (seg === '..') out.pop();
-    else out.push(seg);
-  }
-  return out.join('/');
-}
-
-function dirOf(part: string): string {
-  const i = part.lastIndexOf('/');
-  return i < 0 ? '' : part.slice(0, i + 1);
-}
-
-function relsPathFor(part: string): string {
-  const i = part.lastIndexOf('/');
-  return `${part.slice(0, i + 1)}_rels/${part.slice(i + 1)}.rels`;
+  return posix.resolve('/', baseDir, decoded).slice(1);
 }
 
 interface Relationship {
@@ -327,8 +311,11 @@ interface Relationship {
 
 async function readRels(ctx: ReadContext, part: string): Promise<Map<string, Relationship>> {
   const map = new Map<string, Relationship>();
-  const xml = await readPart(ctx, relsPathFor(part));
-  const base = dirOf(part);
+  const xml = await readPart(
+    ctx,
+    posix.join(posix.dirname(part), '_rels', `${posix.basename(part)}.rels`),
+  );
+  const base = posix.dirname(part);
   for (const rel of children(child(xml ?? undefined, 'Relationships'), 'Relationship')) {
     const id = attr(rel, 'Id');
     const target = attr(rel, 'Target');
