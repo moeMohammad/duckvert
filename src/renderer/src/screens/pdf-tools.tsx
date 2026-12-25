@@ -198,18 +198,13 @@ export function PdfToolsScreen() {
   const key = `${tool}:${route.to}`;
   const current = values[key] ?? initialOptions(fields, undefined);
 
-  const rangeError =
-    tool === 'split' && current.mode === 'ranges'
-      ? (() => {
-          const r = parseRanges(typeof current.ranges === 'string' ? current.ranges : '');
-          return r.ok ? null : r.error;
-        })()
-      : tool === 'pdf-images' && typeof current.pages === 'string' && current.pages.trim() !== ''
-        ? (() => {
-            const r = parseRanges(current.pages as string);
-            return r.ok ? null : r.error;
-          })()
-        : null;
+  const textOf = (v: unknown) => (typeof v === 'string' ? v : '');
+  // Split needs ranges; for PDF to images an empty field means every page.
+  let rangeText: string | null = null;
+  if (tool === 'split' && current.mode === 'ranges') rangeText = textOf(current.ranges);
+  else if (tool === 'pdf-images') rangeText = textOf(current.pages).trim() || null;
+  const parsed = rangeText === null ? null : parseRanges(rangeText);
+  const rangeError = parsed === null || parsed.ok ? null : parsed.error;
 
   const wrongKind = files.filter((f) => f.category !== meta.category);
   const enough = tool === 'merge' ? files.length >= 2 : files.length >= 1;
