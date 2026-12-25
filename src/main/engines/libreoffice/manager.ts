@@ -138,5 +138,3 @@ export function createLibreOfficeManager(d: ManagerDeps) {
     },
   };
 }
-
-export type LibreOfficeManager = ReturnType<typeof createLibreOfficeManager>;

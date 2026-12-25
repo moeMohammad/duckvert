@@ -64,5 +64,3 @@ export function createJobsStore(
     flush,
   };
 }
-
-export type JobsStore = ReturnType<typeof createJobsStore>;

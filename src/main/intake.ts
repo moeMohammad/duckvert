@@ -103,8 +103,6 @@ export function createIntake(deps: IntakeDeps) {
   };
 }
 
-export type Intake = ReturnType<typeof createIntake>;
-
 /**
  * Single-instance start: the first process starts the app; any later one hands its arguments
  * to the first (Electron's "second-instance" event) and quits before making a window.

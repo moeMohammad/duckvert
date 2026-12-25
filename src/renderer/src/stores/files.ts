@@ -92,5 +92,3 @@ export function createFilesStore() {
     },
   };
 }
-
-export type FilesStore = ReturnType<typeof createFilesStore>;

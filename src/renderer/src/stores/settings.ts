@@ -9,5 +9,3 @@ export function createSettingsStore() {
 export function defaultOutputDir(s: Settings): string | null {
   return s.output.mode === 'folder' ? s.output.folder : null;
 }
-
-export type SettingsStore = ReturnType<typeof createSettingsStore>;
