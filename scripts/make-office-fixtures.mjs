@@ -64,12 +64,6 @@ const MISSING_FONT = fodt(
   '<office:automatic-styles><style:style style:name="P1" style:family="paragraph"><style:text-properties style:font-name="DuckvertMissingFont" fo:font-size="14pt"/></style:style></office:automatic-styles>',
 );
 
-const TRACKED = fodt(`
-<text:tracked-changes text:track-changes="true">
-<text:changed-region text:id="ct1"><text:insertion><office:change-info><dc:creator>Duckvert</dc:creator><dc:date>2026-11-27T10:00:00</dc:date></office:change-info></text:insertion></text:changed-region>
-</text:tracked-changes>
-<text:p>Duckvert tracked change: <text:change-start text:change-id="ct1"/>inserted words<text:change-end text:change-id="ct1"/>.</text:p>`);
-
 const SHEETS = `<?xml version="1.0" encoding="UTF-8"?>
 <office:document ${NS} office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.spreadsheet">
 <office:body><office:spreadsheet>
@@ -98,7 +92,6 @@ ${[1, 2, 3]
 const sources = {
   'text.fodt': fodt(TEXT_BODY),
   'missing-font.fodt': MISSING_FONT,
-  'tracked.fodt': TRACKED,
   'empty.fodt': fodt('<text:p/>'),
   'sheets.fods': SHEETS,
   'slides.fodp': SLIDES,
@@ -138,7 +131,6 @@ convert('text.fodt', 'odt:writer8', 'text.odt');
 convert('text.fodt', 'rtf:Rich Text Format', 'text.rtf');
 convert('text.fodt', 'txt:Text (encoded):UTF8', 'text.txt');
 convert('missing-font.fodt', 'docx:MS Word 2007 XML', 'missing-font.docx');
-convert('tracked.fodt', 'docx:MS Word 2007 XML', 'tracked.docx');
 convert('empty.fodt', 'docx:MS Word 2007 XML', 'empty.docx');
 convert('sheets.fods', 'xlsx:Calc MS Excel 2007 XML', 'sheets.xlsx');
 convert('sheets.fods', 'xls:MS Excel 97', 'sheets.xls');
