@@ -2,7 +2,6 @@
 // under 100 KB except the ones that test size handling on purpose, which are made sparse or
 // solid so they compress. Run with `npm run fixtures`; existing files are kept unless --force.
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -42,7 +41,6 @@ async function task(group, name, fn) {
   made.push(name);
 }
 
-// ---------- images ----------
 const W = 64;
 const H = 48;
 
@@ -199,7 +197,6 @@ async function images() {
   );
 }
 
-// ---------- hostile ----------
 async function hostile() {
   const g = 'hostile';
   await task(g, 'empty.png', (p) => writeFileSync(p, ''));
@@ -238,7 +235,6 @@ async function hostile() {
   );
 }
 
-// ---------- names ----------
 export const NAME_VARIANTS = [
   'with spaces.png',
   `quote's "name".png`,
@@ -260,7 +256,6 @@ async function names() {
   }
 }
 
-// ---------- video ----------
 const V = ['-f', 'lavfi', '-i', 'testsrc2=s=320x240:r=15:d=2'];
 const A = ['-f', 'lavfi', '-i', 'sine=frequency=440:sample_rate=48000:duration=2'];
 const A2 = ['-f', 'lavfi', '-i', 'sine=frequency=660:sample_rate=48000:duration=2'];
@@ -590,7 +585,6 @@ async function video() {
   );
 }
 
-// ---------- audio ----------
 async function audio() {
   const g = 'audio';
   await task(g, 'tone.mp3', (p) => ffmpeg([...A, '-c:a', 'libmp3lame', '-b:a', '96k', p]));
@@ -690,7 +684,6 @@ async function audio() {
   );
 }
 
-// ---------- pdf ----------
 async function pdf() {
   const g = 'pdf';
   const { PDFDocument, StandardFonts, rgb } = await import('@cantoo/pdf-lib');
@@ -719,14 +712,13 @@ async function pdf() {
   await task(g, 'long.pdf', async (p) =>
     save(await textDoc(Array.from({ length: 300 }, () => A4)), p),
   );
-  const jpeg = (w, h, q = 90) => photo(w, h).jpeg({ quality: q }).toBuffer();
   await task(g, 'images.pdf', async (p) => {
     const doc = await PDFDocument.create();
     const font = await doc.embedFont(StandardFonts.Helvetica);
     const page = doc.addPage(LETTER);
     page.drawText('Duckvert image-heavy fixture', { x: 40, y: 750, size: 14, font });
     for (let i = 0; i < 4; i++) {
-      const img = await doc.embedJpg(await jpeg(360, 270, 92));
+      const img = await doc.embedJpg(await photo(360, 270).jpeg({ quality: 92 }).toBuffer());
       // 360 px drawn 1.2 in wide: 300 DPI.
       page.drawImage(img, {
         x: 40 + (i % 2) * 260,
@@ -812,7 +804,6 @@ async function pdf() {
   });
 }
 
-// ---------- data ----------
 async function data() {
   const g = 'data';
   const w = (name, text) => task(g, name, (p) => writeFileSync(p, text));
@@ -847,8 +838,6 @@ async function data() {
   );
 }
 
-// ---------- office (only what cannot be committed) ----------
-// ---------- markup ----------
 async function markup() {
   const g = 'markup';
   mkdirSync(path('markup'), { recursive: true });
@@ -928,10 +917,4 @@ for (const [name, fn] of Object.entries(groups)) {
   if (!only || only === name) await fn();
 }
 
-const manifest = {};
-for (const f of made)
-  manifest[f] = createHash('sha256')
-    .update(readFileSync(path(f)))
-    .digest('hex')
-    .slice(0, 16);
 console.log(`fixtures: ${made.length} written to ${OUT}`);

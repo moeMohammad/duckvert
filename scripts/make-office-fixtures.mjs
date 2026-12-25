@@ -54,10 +54,7 @@ const TEXT_BODY = `
 <text:p>The end of the fixture.</text:p>`;
 
 const MISSING_FONT = fodt(
-  '<text:p text:style-name="Missing">Duckvert uses a font that is not installed.</text:p>'.replace(
-    'text:style-name="Missing"',
-    'text:style-name="P1"',
-  ),
+  '<text:p text:style-name="P1">Duckvert uses a font that is not installed.</text:p>',
   '<style:font-face style:name="DuckvertMissingFont" svg:font-family="DuckvertMissingFont"/>',
 ).replace(
   '<office:automatic-styles/>',
