@@ -46,5 +46,3 @@ export function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
     </svg>
   );
 }
-
-export const ICON_NAMES = Object.keys(PATHS) as IconName[];

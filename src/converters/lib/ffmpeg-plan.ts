@@ -71,14 +71,6 @@ export const CONTAINERS: Record<string, Container> = {
   },
 };
 
-export const CODEC_LABELS: Record<VideoCodec, string> = {
-  h264: 'H.264',
-  hevc: 'H.265 (HEVC)',
-  vp9: 'VP9',
-  av1: 'AV1',
-  mpeg4: 'MPEG-4 Part 2',
-};
-
 export const CRF: Record<VideoCodec, Record<Exclude<Quality, 'custom'>, number>> = {
   h264: { high: 19, balanced: 23, small: 28 },
   hevc: { high: 22, balanced: 26, small: 31 },
@@ -95,8 +87,6 @@ export const CRF_RANGE: Record<VideoCodec, [number, number]> = {
   av1: [0, 63],
   mpeg4: [2, 31],
 };
-
-export const RESOLUTIONS = [2160, 1440, 1080, 720, 480, 360] as const;
 
 export interface VideoOptions {
   codec: VideoCodec;
