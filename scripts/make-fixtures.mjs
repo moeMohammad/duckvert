@@ -316,25 +316,7 @@ async function video() {
     ]),
   );
   await task(g, 'clip.3gp', (p) =>
-    ffmpeg([
-      ...V,
-      ...A,
-      '-map',
-      '0:v',
-      '-map',
-      '1:a',
-      '-shortest',
-      ...H264,
-      '-c:a',
-      'aac',
-      '-b:a',
-      '32k',
-      '-ac',
-      '1',
-      '-ar',
-      '16000',
-      p,
-    ]),
+    ffmpeg([...both, ...H264, '-c:a', 'aac', '-b:a', '32k', '-ac', '1', '-ar', '16000', p]),
   );
   await task(g, 'clip.ts', (p) => ffmpeg([...both, ...H264, ...AAC, '-f', 'mpegts', p]));
   await task(g, 'silent.mp4', (p) => ffmpeg([...V, ...H264, p]));
