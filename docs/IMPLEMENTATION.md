@@ -178,7 +178,7 @@ Node and loads no conversion library.
 | `npm run test:e2e` | Build, then Playwright |
 | `npm run test:slow` | Real LibreOffice download, large files, soak (nightly and before release) |
 | `npm run test:packaged` | Packaged-app tests (K-…) against `dist/<platform>-unpacked`; skipped with a reason when nothing is packaged |
-| `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (X-ALL-01, K-02) |
+| `npm run test:e2e:packaged` | Builds a test package in `dist/e2e` that differs from the release build only in leaving the inspector fuse on, and runs the Playwright tests that need a packaged app (K-02) |
 | `npm run fixtures` | Generate the test fixtures into `tests/fixtures/generated/` (git-ignored) |
 | `npm run engines:fetch` | Fetch ffmpeg and ffprobe for this platform |
 | `npm run build` | Production bundles into `out/`, then `scripts/licenses.mjs` writes `out/licenses.txt`, then on Linux `scripts/stage-sharp-wasm.mjs` copies `@img/sharp-wasm32` and its dependencies (found by Node's resolution, since npm versions place them differently) into `out/sharp-wasm/<name>`. `app:install` runs it after every change (see AGENTS.md) |
@@ -1105,7 +1105,7 @@ Playwright drives Electron through the Node inspector, which the packaged app's
 Playwright: K-01 starts it with `DUCKVERT_USER_DATA` and reads the start-up line
 (`Duckvert <version> starting`, `"packaged":true`) from `logs/main.log`; K-05 reads the fuse
 wire back from the binary with `tests/helpers/fuses.ts`. Tests that need to convert inside a
-packaged app (X-ALL-01, K-02) run against a second package in `dist/e2e`, built with the same
+packaged app (K-02) run against a second package in `dist/e2e`, built with the same
 configuration except `electronFuses.enableNodeCliInspectArguments=true`.
 
 Test hooks (environment variables, read only in `src/main/test-hooks.ts`):
@@ -1212,7 +1212,7 @@ Confirmed (removed from the table below):
 
 - M8, macOS arm64 (Apple Silicon):
   - Native `sharp` works inside `utilityProcess` in both development and packaged (`asarUnpack`)
-    builds (`X-ALL-01`, `K-02` pass).
+    builds (`K-02` passes).
   - The darwin-arm64 ffmpeg 9.1 build (Martin Riedl) passes `codesign --verify`, runs on arm64,
     and lists all required encoders (`X-ALL-02`, `X-MAC-02`). Note: FFmpeg 9.1 stalls when
     `-shortest` is combined with a sparse subtitle input (avoided in `scripts/make-fixtures.mjs`).

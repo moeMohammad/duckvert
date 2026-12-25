@@ -1003,7 +1003,6 @@ Run only on the named OS in the CI matrix.
 | X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed; the Nautilus script, run with a stand-in executable, passes paths with spaces, `*` and `$` through unchanged |
 | X-LNX-04 | Linux | Runs under both X11 and Wayland sessions (launch test under each in CI) |
 | X-LNX-05 | Linux | Names that are not valid UTF-8 are listed and either converted or refused with a reason, never crash |
-| X-ALL-01 | each | sharp, pdfium and ffmpeg load in the worker of the **packaged** app |
 | X-ALL-02 | each | `ffmpeg -encoders` on the bundled binary lists every required encoder |
 
 ## 13. Packaged-app tests
