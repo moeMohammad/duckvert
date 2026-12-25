@@ -8,7 +8,6 @@ reader's output.
 
 | Fixture | How it was made |
 |---|---|
-| `inline-strings.xlsx` | `node tests/fixtures/xlsx/make-inline-strings.ts` (hand-written XML packed with `src/converters/lib/zip.ts`). The script also writes the expected JSON. |
 | `libreoffice-basic.xlsx` | LibreOffice 26.8.3 from `libreoffice-basic.fods` (hand-written flat ODF): `soffice --headless -env:UserInstallation=file:///tmp/<dir>/profile --convert-to "xlsx:Calc MS Excel 2007 XML" --outdir <dir> libreoffice-basic.fods` |
 | `excel-basic.xlsx` | Microsoft Excel for Mac 16.118, "Excel Workbook" (`.xlsx`): text, numbers, booleans, date, date-time, formula with cached result, merged range `A4:B4`, error cell `=1/0`, and a second sheet |
 | `excel-1904.xlsx` | Microsoft Excel for Mac 16.118 with "Use 1904 date system" enabled (`date1904="1"`): epoch and modern dates and date-times |

@@ -380,7 +380,6 @@ without the applications):
 | `excel-strict.xlsx` | Excel, "Strict Open XML" | Same as basic |
 | `libreoffice-basic.xlsx` | LibreOffice | Same as basic, plus two sheets |
 | `gsheets-basic.xlsx` | Google Sheets export | Same as basic |
-| `inline-strings.xlsx` | A script | Inline strings, rows and cells without `r` |
 
 A real workbook from the user, saved by **Excel for iOS** (`AppVersion` 16.0300), is kept in
 `tests/fixtures/local/excel-ios.xlsx`, git-ignored because it lists people's names. It has

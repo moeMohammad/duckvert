@@ -326,6 +326,10 @@ test('U-XLS-09 a formula without a cached value is null with one warning', async
     warnings.map((w) => w.code),
     ['formulas-not-calculated'],
   );
+  for (const rest of ['', '<v></v>']) {
+    const one = await rowsOf(t, `<row r="1"><c r="A1"><f>B1</f>${rest}</c></row>`);
+    assert.equal(one.warnings[0]?.code, 'formulas-not-calculated', rest);
+  }
 });
 
 test('U-XLS-10 rows and cells without r follow the previous ones', async (t) => {
@@ -356,7 +360,8 @@ test('U-XLS-12 rich text, phonetic hints and _xHHHH_ escapes are decoded', async
   const { rows } = await rowsOf(
     t,
     '<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1" t="s"><v>1</v></c><c r="C1" t="s"><v>2</v></c>' +
-      '<c r="D1" t="inlineStr"><is><r><t>in</t></r><r><rPr><i/></rPr><t xml:space="preserve"> line </t></r></is></c></row>',
+      '<c r="D1" t="inlineStr"><is><r><t>in</t></r><r><rPr><i/></rPr><t xml:space="preserve"> line </t></r></is></c>\n  ' +
+      '<c t="inlineStr"><is><t/></is></c>\n  <c t="inlineStr"><is><t>&#x1F986;</t></is></c></row>',
     {
       sharedStrings:
         '<si><r><t>bold</t></r><r><rPr><b/></rPr><t xml:space="preserve"> and plain</t></r></si>' +
@@ -365,7 +370,7 @@ test('U-XLS-12 rich text, phonetic hints and _xHHHH_ escapes are decoded', async
     },
   );
   assert.deepEqual(rows, [
-    ['bold and plain', '東京', 'a\r\nb _x0041_ A _xZZZZ_ &#10;', 'in line '],
+    ['bold and plain', '東京', 'a\r\nb _x0041_ A _xZZZZ_ &#10;', 'in line ', '', '🦆'],
   ]);
   assert.equal(decodeXEscapes('_x0009_tab'), '\ttab');
   assert.equal(
@@ -641,14 +646,6 @@ function needs(name: string, app: string) {
     ? {}
     : { skip: `needs a workbook saved by ${app} (see tests/fixtures/xlsx/README.md)` };
 }
-
-test('U-XLS-24 inline-strings.xlsx reads to its expected values', async () => {
-  const warnings = await checkFixture('inline-strings');
-  assert.deepEqual(
-    warnings.map((w) => w.code),
-    ['formulas-not-calculated'],
-  );
-});
 
 test('U-XLS-25 libreoffice-basic.xlsx reads to its expected values', async () => {
   const warnings = await checkFixture('libreoffice-basic');
