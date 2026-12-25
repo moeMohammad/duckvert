@@ -1,19 +1,10 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { processAlive } from '../helpers/process.ts';
-import { addFiles, launch } from './app.ts';
-
-function bigFiles(dir: string, n: number): string[] {
-  return Array.from({ length: n }, (_, i) => {
-    const p = join(dir, `big${i}.png`);
-    copyFileSync(join(GENERATED_FIXTURES_DIR, 'huge-8000.png'), p);
-    return p;
-  });
-}
+import { addFiles, copies, launch } from './app.ts';
 
 /**
  * Windows: stop processes whose command line names the folder at `path`. A killed Electron leaves
@@ -103,7 +94,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
   const userData = mkdtempSync(join(tmpdir(), 'duckvert-e2e-ud-'));
   try {
     const run = await launch({ userData });
-    await addFiles(run, bigFiles(dir, 8));
+    await addFiles(run, copies(dir, 'huge-8000.png', 8));
     await run.page.getByLabel('Convert all to').selectOption('bmp');
     await run.page.getByRole('button', { name: 'Start' }).click();
     await expect.poll(() => partials(dir).length, { timeout: 20_000 }).toBeGreaterThan(0);
@@ -132,7 +123,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     await expect(second.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
     await expect.poll(() => partials(dir), { timeout: 10_000 }).toEqual([]);
     for (const f of readdirSync(dir).filter((n) => n.endsWith('.bmp'))) {
-      expect(f).toMatch(/^big\d+\.bmp$/);
+      expect(f).toMatch(/^f\d+\.bmp$/);
     }
     await second.close();
   } finally {
@@ -158,7 +149,7 @@ test('E-APP-05 closing the window during a batch asks first; confirming cancels 
   const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-close-'));
   try {
     const run = await launch();
-    await addFiles(run, bigFiles(dir, 6));
+    await addFiles(run, copies(dir, 'huge-8000.png', 6));
     await run.page.getByLabel('Convert all to').selectOption('bmp');
     await run.page.getByRole('button', { name: 'Start' }).click();
     await expect.poll(() => partials(dir).length, { timeout: 20_000 }).toBeGreaterThan(0);

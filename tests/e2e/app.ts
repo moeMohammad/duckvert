@@ -1,9 +1,10 @@
 // Launches the built app (out/) with a fresh user-data folder. End-to-end tests run against the
 // unpackaged build: the packaged app has the inspector fuse off, which Playwright needs.
-import { mkdtempSync, rmSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { type ElectronApplication, _electron as electron, type Page } from '@playwright/test';
+import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 
 export const ROOT = resolve(import.meta.dirname, '..', '..');
 
@@ -131,4 +132,13 @@ export async function shellCalls(app: ElectronApplication): Promise<string[][]> 
 export async function addFiles(run: Launched, paths: string[]): Promise<void> {
   await stubOpenDialog(run.app, paths);
   await run.page.getByRole('button', { name: 'Add files…' }).click();
+}
+
+/** `n` copies of a PNG fixture in `dir`: f00000.png, f00001.png, … */
+export function copies(dir: string, name: string, n: number): string[] {
+  return Array.from({ length: n }, (_, i) => {
+    const p = join(dir, `f${String(i).padStart(5, '0')}.png`);
+    copyFileSync(join(GENERATED_FIXTURES_DIR, name), p);
+    return p;
+  });
 }

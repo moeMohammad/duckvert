@@ -3,15 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
-import { addFiles, launch } from './app.ts';
-
-function copies(dir: string, name: string, n: number): string[] {
-  return Array.from({ length: n }, (_, i) => {
-    const p = join(dir, `f${String(i).padStart(5, '0')}.png`);
-    copyFileSync(join(GENERATED_FIXTURES_DIR, name), p);
-    return p;
-  });
-}
+import { addFiles, copies, launch } from './app.ts';
 
 test('R-01 cold start to an interactive window takes under 3 s', async () => {
   const started = Date.now();

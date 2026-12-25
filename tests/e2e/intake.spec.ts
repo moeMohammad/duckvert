@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 import { linuxPaths } from '../../src/main/shell-integration/linux.ts';
 import { workflowPath } from '../../src/main/shell-integration/macos.ts';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
-import { type Launched, launch, ROOT } from './app.ts';
+import { copies, type Launched, launch, ROOT } from './app.ts';
 
 let run: Launched | undefined;
 let dir: string;
@@ -67,20 +67,12 @@ test('E-APP-03 a second launch with files adds them to the first window and exit
   );
 });
 
-function twenty(): string[] {
-  return Array.from({ length: 20 }, (_, i) => {
-    const p = join(dir, `pic-${String(i).padStart(2, '0')}.png`);
-    copyFileSync(join(GENERATED_FIXTURES_DIR, 'gradient.png'), p);
-    return p;
-  });
-}
-
 const electronPath = () => createRequire(import.meta.url)('electron') as unknown as string;
 
 test('E-APP-06 twenty launches with one file each (as Explorer does) end up in one window', async () => {
   const xdg = join(dir, 'xdg');
   run = await launch({ env: { XDG_DATA_HOME: xdg } });
-  const files = twenty();
+  const files = copies(dir, 'gradient.png', 20);
   const exits = files.map(
     (f) =>
       new Promise<number | null>((resolve) =>
@@ -101,7 +93,7 @@ test('E-APP-06 twenty launches with one file each (as Explorer does) end up in o
 test('E-APP-08 launches that arrive while the first is still starting lose no file', async () => {
   const xdg = join(dir, 'xdg');
   const userData = join(dir, 'data');
-  const [first = '', ...rest] = twenty().slice(0, 8);
+  const [first = '', ...rest] = copies(dir, 'gradient.png', 8);
   // Folders to clean up keep the first process busy before its window, as a slow disk or the
   // registry query on Windows does; without them the others arrive too late to prove anything.
   mkdirSync(userData);
@@ -127,10 +119,10 @@ test('E-APP-08 launches that arrive while the first is still starting lose no fi
 });
 
 test('E-APP-07 starting with twenty files (as the Nautilus script and Dolphin do) lists all twenty', async () => {
-  const files = twenty();
+  const files = copies(dir, 'gradient.png', 20);
   run = await launch({ args: files, env: { XDG_DATA_HOME: join(dir, 'xdg') } });
   await expect(run.page.locator('.file-row')).toHaveCount(20);
-  await expect(run.page.locator('.file-row').first()).toContainText('pic-00.png');
+  await expect(run.page.locator('.file-row').first()).toContainText('f00000.png');
 });
 
 test('E-SET-05 the right-click toggle installs and removes the entry and shows the status', async () => {
