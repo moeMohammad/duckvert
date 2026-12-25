@@ -5,12 +5,12 @@ import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
-import type { Job, JobSpec } from '../../src/shared/jobs.ts';
+import type { JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { probeImage, probePdf } from '../helpers/probes.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { ok, runJob } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 type Ctx = Parameters<typeof tempDir>[0];
@@ -32,7 +32,6 @@ async function job(
   return { job: j, out: j.outputs[0]?.path ?? '', dir };
 }
 
-const ok = (j: Job) => assert.equal(j.status, 'done', JSON.stringify(j.error));
 const near = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
 
 const IMAGES: [string, string][] = [

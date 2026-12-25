@@ -1,9 +1,11 @@
 // Runs jobs through the real registry, queue, runners, staging and commit code, without
 // Electron: runners execute in this process through the same worker loop the app uses.
 
+import assert from 'node:assert/strict';
+import { copyFileSync } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { cpus, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
 import { RUNNERS } from '../../src/converters/runners.ts';
 import type { EnginePaths, RunMessage, WorkerResult } from '../../src/converters/types.ts';
@@ -14,11 +16,14 @@ import { createQueue, type LibreOfficeGate, type PoolLike } from '../../src/main
 import { createStaging } from '../../src/main/queue/staging.ts';
 import { createRegistry } from '../../src/main/registry.ts';
 import type { Job, JobEvent, JobSpec } from '../../src/shared/jobs.ts';
+import type { OptionValue } from '../../src/shared/options.ts';
 import { defaultSettings, type Settings } from '../../src/shared/settings.ts';
 import { createWorkerLoop } from '../../src/worker/loop.ts';
 import { FFMPEG } from './engines.ts';
+import { fixture } from './fixtures.ts';
 import { testSoffice } from './libreoffice.ts';
 import { testPrintHost } from './print-host.ts';
+import { tempDir } from './temp.ts';
 
 /** A pool that runs each job in this process, one worker loop per job. */
 export function inProcessPool(): PoolLike & { pids: number[] } {
@@ -167,4 +172,24 @@ export async function runJob(
   }
   const [job] = await h.waitFor(r.ids);
   return job as Job;
+}
+
+/** Copies a fixture (or the file at an absolute path) into a fresh folder and converts it there. */
+export async function convert(
+  t: Parameters<typeof tempDir>[0],
+  name: string,
+  from: string,
+  to: string,
+  options: Record<string, OptionValue> = {},
+  op: JobSpec['op'] = 'convert',
+) {
+  const dir = await tempDir(t);
+  const src = join(dir, basename(name));
+  copyFileSync(isAbsolute(name) ? name : fixture(name), src);
+  const job = await runJob(spec(src, from, to, { op, options }), dir);
+  return { job, out: job.outputs[0]?.path ?? '', dir, src };
+}
+
+export function ok(job: Job): void {
+  assert.equal(job.status, 'done', JSON.stringify(job.error));
 }

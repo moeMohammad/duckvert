@@ -11,43 +11,20 @@ import {
   symlinkSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, isAbsolute, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
 import type { Job } from '../../src/shared/jobs.ts';
-import type { OptionValue } from '../../src/shared/options.ts';
 import { fileUrl } from '../../src/shared/soffice.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probePdf } from '../helpers/probes.ts';
 import { killTreeAndWait, processAlive, waitFor } from '../helpers/process.ts';
-import { jobHarness, runJob, spec } from '../helpers/run-job.ts';
+import { convert, jobHarness, ok, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
-type Ctx = Parameters<typeof tempDir>[0];
 const soffice = testSoffice();
 const skip = soffice ? false : NO_LIBREOFFICE;
-
-async function convert(
-  t: Ctx,
-  name: string,
-  from: string,
-  to: string,
-  options: Record<string, OptionValue> = {},
-) {
-  const dir = await tempDir(t);
-  const src = join(dir, basename(name));
-  copyFileSync(isAbsolute(name) ? name : fixture(name), src);
-  const job = await runJob(
-    { op: 'convert', inputs: [{ path: src, format: from }], to, options, outputDir: null },
-    dir,
-  );
-  return { job, out: job.outputs[0]?.path ?? '', dir, src };
-}
-
-function ok(job: Job) {
-  assert.equal(job.status, 'done', JSON.stringify(job.error));
-}
 
 const TEXTS: [string, string][] = [
   ['office/text.docx', 'docx'],

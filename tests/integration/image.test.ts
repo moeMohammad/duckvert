@@ -1,40 +1,18 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
 import { decodeToPng } from '../../src/converters/lib/bridge.ts';
 import { parseIcoSizes, readIcoDirectory, writeIco } from '../../src/converters/lib/ico.ts';
 import type { RunContext } from '../../src/converters/types.ts';
-import type { Job, JobSpec } from '../../src/shared/jobs.ts';
-import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { pixelDiff, probeImage } from '../helpers/probes.ts';
-import { runJob, spec } from '../helpers/run-job.ts';
+import { convert, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
-
-type Ctx = Parameters<typeof tempDir>[0];
-
-async function convert(
-  t: Ctx,
-  fixtureName: string,
-  from: string,
-  to: string,
-  options: Record<string, OptionValue> = {},
-  op: JobSpec['op'] = 'convert',
-): Promise<{ job: Job; out: string; dir: string; src: string }> {
-  const dir = await tempDir(t);
-  const src = join(dir, basename(fixtureName));
-  copyFileSync(fixture(fixtureName), src);
-  const job = await runJob(
-    { op, inputs: [{ path: src, format: from }], to, options, outputDir: null },
-    dir,
-  );
-  return { job, out: job.outputs[0]?.path ?? '', dir, src };
-}
 
 const WRITABLE = ['png', 'jpg', 'webp', 'avif', 'gif', 'tiff', 'bmp', 'ico'];
 

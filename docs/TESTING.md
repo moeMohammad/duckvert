@@ -110,6 +110,7 @@ All in `tests/helpers/`, written in-house.
 | `fakeWorker()` | An in-process stand-in for a worker process that speaks the worker protocol, with scripted behaviour (succeed, fail, hang, never reply) |
 | `runJob(spec)` | Integration helper: runs one job through the real registry, runner and commit code without Electron, returning the finished `Job` |
 | `spec(path, from, to, extra)` | A convert `JobSpec` with default options, writing next to the source; `extra` overrides any field |
+| `convert(t, fixture, from, to, options)`, `ok(job)` | Copies a fixture into a fresh folder and runs one job on it with `runJob`; `ok` asserts that a job is `done` and shows its error if not |
 | `listAsar(file)`, `readAsarFile(file, path)` | Packaging helper (`tests/helpers/asar.ts`): reads the file list and packed files of `app.asar` without a package |
 | `testPrintHost()` | Integration helper (`tests/helpers/print-host.ts`): starts Electron once per test process on `print-host-main.mjs`, which runs the app's real print host and window. `runJob` sends print calls there after the same checks main makes, so markup → PDF integration tests print for real. Requests travel over a local socket (a named pipe on Windows) named in `DUCKVERT_PRINT_SOCKET`, because Electron's main process cannot read stdin on Windows. It needs a display (`xvfb-run` on Linux CI), and on Linux CI the Noto CJK and colour-emoji fonts for I-MRK-09 |
 | `listTree(dir)` | Recursive file listing, used to assert "nothing left behind" |

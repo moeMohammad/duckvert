@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { basename, isAbsolute, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Job } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
@@ -12,32 +12,9 @@ import { fixture } from '../helpers/fixtures.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probeMedia } from '../helpers/probes.ts';
 import { processAlive } from '../helpers/process.ts';
-import { jobHarness, runJob, spec } from '../helpers/run-job.ts';
+import { convert, jobHarness, ok, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { EXPECTED_CODECS } from './fixture-map.ts';
-
-type Ctx = Parameters<typeof tempDir>[0];
-
-async function convert(
-  t: Ctx,
-  name: string,
-  from: string,
-  to: string,
-  options: Record<string, OptionValue> = {},
-) {
-  const dir = await tempDir(t);
-  const src = join(dir, basename(name));
-  copyFileSync(isAbsolute(name) ? name : fixture(name), src);
-  const job = await runJob(
-    { op: 'convert', inputs: [{ path: src, format: from }], to, options, outputDir: null },
-    dir,
-  );
-  return { job, out: job.outputs[0]?.path ?? '', dir, src };
-}
-
-function ok(job: Job) {
-  assert.equal(job.status, 'done', JSON.stringify(job.error));
-}
 
 function ff(args: string[]) {
   const r = spawnSync(FFMPEG.ffmpeg, ['-v', 'error', '-y', ...args], { encoding: 'utf8' });
