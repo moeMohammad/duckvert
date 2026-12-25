@@ -12,10 +12,8 @@ import {
   writeCsv,
 } from './csv.ts';
 
-const raw = { header: false, detectTypes: false } as const;
-
-function rowsOf(text: string, options = {}): CsvCell[][] {
-  return parseCsv(text, { ...raw, ...options }).table.rows;
+function rowsOf(text: string): CsvCell[][] {
+  return parseCsv(text, { header: false, detectTypes: false }).table.rows;
 }
 
 test('U-CSV-01 plain rows, quoted fields, and delimiter, quote and newline inside quotes', () => {
