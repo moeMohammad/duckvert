@@ -3,10 +3,6 @@ import { existsSync } from 'node:fs';
 import { join, win32 } from 'node:path';
 import { run } from '../../../converters/lib/spawn.ts';
 
-export function msiexecPath(env: Record<string, string | undefined>): string {
-  return win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'msiexec.exe');
-}
-
 export function msiArgs(msi: string, target: string): string[] {
   return ['/a', msi, '/qn', `TARGETDIR=${target}`];
 }
@@ -16,7 +12,8 @@ export async function extractWindows(
   target: string,
   signal: AbortSignal,
 ): Promise<void> {
-  await run(msiexecPath(process.env), msiArgs(msi, target), { signal, timeoutMs: 15 * 60_000 });
+  const msiexec = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'msiexec.exe');
+  await run(msiexec, msiArgs(msi, target), { signal, timeoutMs: 15 * 60_000 });
 }
 
 /** The admin-install layout has varied between releases; accept either. */
