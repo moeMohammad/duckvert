@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import type { OptionValue } from '../../shared/options.ts';
 import type { RunContext, RunRequest, RunResult } from '../types.ts';
-import { AUDIO_KBPS, FLAC_LEVEL } from './compress-levels.ts';
+import { AUDIO_KBPS, FLAC_LEVEL, levelOf } from './compress-levels.ts';
 import { runEngine } from './engine.ts';
 import { ffmpegInputFor, nullDevice } from './ffmpeg-args.ts';
 import { AUDIO_TARGETS, type AudioOptions, buildAudioArgs } from './ffmpeg-plan.ts';
@@ -86,8 +86,6 @@ export function missedWarning(maxBytes: number, actual: number): Warning {
   };
 }
 
-const COMPRESS_KBPS: Record<string, number> = AUDIO_KBPS;
-
 /** Audio and video → audio. */
 export async function runAudioJob(
   req: RunRequest,
@@ -103,9 +101,8 @@ export async function runAudioJob(
   const target = AUDIO_TARGETS[to];
   if (!target) throw new ConvertError('unsupported-route', `Cannot write ${to}.`);
   const o = req.options;
-  const level = str(o.level, 'balanced');
   const opts: AudioOptions = {
-    kbps: compress ? (COMPRESS_KBPS[level] ?? 128) : num(o.bitrate, target.defaultKbps),
+    kbps: compress ? AUDIO_KBPS[levelOf(o.level)] : num(o.bitrate, target.defaultKbps),
     sampleRate: str(o.sampleRate, 'keep') as AudioOptions['sampleRate'],
     channels: str(o.channels, 'keep') as AudioOptions['channels'],
     ...(compress

@@ -16,12 +16,11 @@ import {
 } from '@cantoo/pdf-lib';
 import sharp, { type Sharp } from 'sharp';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
-import { PDF_LEVELS, type Level as PdfLevel } from '../lib/compress-levels.ts';
+import { LEVEL_IDS, levelOf, PDF_LEVELS, type Level as PdfLevel } from '../lib/compress-levels.ts';
 import { missedWarning, targetBytes } from '../lib/media-run.ts';
 import { loadPdf, parsePdf, readPdfBytes, savePdf } from '../lib/pdf.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
 
-const LEVEL_ORDER: PdfLevel[] = ['light', 'balanced', 'strong'];
 /** Images this small are left alone: recompressing them saves nothing worth the risk. */
 const MIN_IMAGE_BYTES = 2048;
 
@@ -185,22 +184,20 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
   await loadPdf(first.path);
   const bytes = await readPdfBytes(first.path);
   const inputBytes = (await stat(first.path)).size;
-  const o = req.options;
   const warnings: Warning[] = [];
   let result: Uint8Array;
   const maxBytes = targetBytes(req, inputBytes);
   if (maxBytes === null) {
-    const level = LEVEL_ORDER.find((l) => l === o.level) ?? 'balanced';
-    result = await compressPdf(bytes, level, ctx);
+    result = await compressPdf(bytes, levelOf(req.options.level), ctx);
   } else {
     let smallest: Uint8Array | null = null;
-    for (const level of LEVEL_ORDER) {
+    for (const level of LEVEL_IDS) {
       const r = await compressPdf(bytes, level, {
         signal: ctx.signal,
         progress: () => {},
       });
       if (!smallest || r.length < smallest.length) smallest = r;
-      ctx.progress((LEVEL_ORDER.indexOf(level) + 1) / LEVEL_ORDER.length);
+      ctx.progress((LEVEL_IDS.indexOf(level) + 1) / LEVEL_IDS.length);
       if (r.length <= maxBytes) break;
     }
     result = smallest as Uint8Array;

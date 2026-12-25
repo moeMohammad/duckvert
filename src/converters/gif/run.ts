@@ -1,7 +1,7 @@
 // Video → GIF (palette in one filter graph), GIF → video, and compressing GIFs.
 import { rename, rm } from 'node:fs/promises';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
-import { GIF_LEVELS } from '../lib/compress-levels.ts';
+import { GIF_LEVELS, levelOf } from '../lib/compress-levels.ts';
 import {
   buildGifArgs,
   buildVideoArgs,
@@ -21,8 +21,6 @@ import {
 } from '../lib/media-run.ts';
 import { type MediaInfo, probe } from '../lib/probe.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
-
-const COMPRESS: Record<string, (typeof GIF_LEVELS)['light']> = GIF_LEVELS;
 
 /** Size ladder for GIFs: frame rate to 15, then 10, then width down 20% at a time. */
 export function gifLadder(start: GifOptions): GifOptions[] {
@@ -85,11 +83,11 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
   const inputBytes = await sizeOf(first.path);
 
   if (req.op === 'compress') {
-    const level = COMPRESS[str(o.level, 'balanced')] ?? COMPRESS.balanced;
+    const level = GIF_LEVELS[levelOf(o.level)];
     const srcFps = info.video.fps ?? 10;
     const mode = str(o.mode, 'level');
     const start: GifOptions =
-      mode === 'level' && level
+      mode === 'level'
         ? {
             fps: level.fps === null ? srcFps : Math.min(srcFps, level.fps),
             width: Math.round(info.video.displayWidth * level.scale),
