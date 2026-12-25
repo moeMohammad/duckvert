@@ -269,46 +269,28 @@ async function video() {
     ffmpeg([...both, ...H264, ...AAC, '-movflags', '+faststart', p]),
   );
   await task(g, 'clip-h264.mkv', (p) => ffmpeg([...both, ...H264, ...AAC, p]));
-  await task(g, 'clip-vp9.mkv', (p) =>
-    ffmpeg([
-      ...both,
-      '-c:v',
-      'libvpx-vp9',
-      '-crf',
-      '50',
-      '-b:v',
-      '0',
-      '-deadline',
-      'realtime',
-      '-cpu-used',
-      '8',
-      '-c:a',
-      'libopus',
-      '-b:a',
-      '32k',
-      p,
-    ]),
-  );
-  await task(g, 'clip.webm', (p) =>
-    ffmpeg([
-      ...both,
-      '-c:v',
-      'libvpx-vp9',
-      '-crf',
-      '50',
-      '-b:v',
-      '0',
-      '-deadline',
-      'realtime',
-      '-cpu-used',
-      '8',
-      '-c:a',
-      'libopus',
-      '-b:a',
-      '32k',
-      p,
-    ]),
-  );
+  for (const name of ['clip-vp9.mkv', 'clip.webm']) {
+    await task(g, name, (p) =>
+      ffmpeg([
+        ...both,
+        '-c:v',
+        'libvpx-vp9',
+        '-crf',
+        '50',
+        '-b:v',
+        '0',
+        '-deadline',
+        'realtime',
+        '-cpu-used',
+        '8',
+        '-c:a',
+        'libopus',
+        '-b:a',
+        '32k',
+        p,
+      ]),
+    );
+  }
   await task(g, 'clip.mov', (p) => ffmpeg([...both, ...H264, ...AAC, p]));
   await task(g, 'clip.avi', (p) =>
     ffmpeg([...both, '-c:v', 'mpeg4', '-q:v', '12', '-c:a', 'libmp3lame', '-b:a', '48k', p]),
