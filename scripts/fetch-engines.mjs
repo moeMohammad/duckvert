@@ -4,7 +4,7 @@
 // engines.lock.json by size and SHA-256 before anything is extracted.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createWriteStream, existsSync } from 'node:fs';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import {
   chmod,
   cp,
@@ -110,7 +110,6 @@ async function download(url, dest) {
 
 async function sha256(file) {
   const hash = createHash('sha256');
-  const { createReadStream } = await import('node:fs');
   await pipeline(createReadStream(file), hash);
   return hash.digest('hex');
 }
