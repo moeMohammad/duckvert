@@ -67,7 +67,9 @@ const DECKS: [string, string][] = [
   ['office/slides.odp', 'odp'],
 ];
 
-test('I-OFF-01 every Office format → PDF has pages and the known text', { skip }, async (t) => {
+test('I-OFF-01/03 every Office format → PDF has its pages and the known text', {
+  skip,
+}, async (t) => {
   for (const [list, needle] of [
     [TEXTS, 'Duckvert office fixture'],
     [SHEETS, 'Mallard'],
@@ -77,7 +79,7 @@ test('I-OFF-01 every Office format → PDF has pages and the known text', { skip
       const { job, out } = await convert(t, name, from, 'pdf');
       ok(job);
       const pdf = await probePdf(out);
-      assert.ok(pdf.pages >= 1, name);
+      assert.ok(list === DECKS ? pdf.pages === 3 : pdf.pages >= 1, `${name}: ${pdf.pages} pages`);
       assert.ok(pdf.allText().includes(needle), `${name}: ${pdf.allText().slice(0, 80)}`);
     }
   }
@@ -103,11 +105,6 @@ test('I-OFF-02 each within-family pair converts and the result opens again', {
       }
     }
   }
-});
-
-test('I-OFF-03 a three-slide pptx becomes a three-page PDF', { skip }, async (t) => {
-  const { out } = await convert(t, 'office/slides.pptx', 'pptx', 'pdf');
-  assert.equal((await probePdf(out)).pages, 3);
 });
 
 test('I-OFF-04 xls and ods → csv give the expected values', { skip }, async (t) => {
@@ -422,9 +419,4 @@ test('I-PIP-14 with LibreOffice missing, office jobs wait while image jobs finis
   const [office] = await h.waitFor([ids[0] as string]);
   ok(office as Job);
   assert.ok(existsSync(join(dir, 'w.pdf')));
-});
-
-test('office fixtures exist', () => {
-  mkdirSync(join(tmpdir(), 'duckvert-noop'), { recursive: true });
-  assert.ok(existsSync(fixture('office/text.docx')));
 });
