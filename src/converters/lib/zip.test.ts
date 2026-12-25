@@ -478,12 +478,8 @@ test('U-ZIP-23 seed 23: flipping any single byte never throws anything but Conve
   ]);
   const original = await readFile(source);
   const rng = seeded(23);
-  const positions =
-    original.length <= 200
-      ? Array.from({ length: original.length }, (_, i) => i)
-      : Array.from({ length: 200 }, () => rng.int(0, original.length - 1));
   const file = join(dir, 'mutated.zip');
-  for (const pos of positions) {
+  for (let pos = 0; pos < original.length; pos++) {
     const mutated = Buffer.from(original);
     mutated[pos] = (mutated[pos] ?? 0) ^ (1 << rng.int(0, 7)) ^ (rng.bool() ? 0xff : 0);
     await writeFile(file, mutated);

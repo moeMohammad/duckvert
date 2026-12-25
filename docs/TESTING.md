@@ -454,7 +454,7 @@ assigned in that order, plus:
 | U-ZIP-20 | An archive whose entry declares 1 KB but inflates to 1 GB is stopped at 1 KB |
 | U-ZIP-21 | Overlapping entries and a directory offset pointing inside an entry are rejected |
 | U-ZIP-22 | Seeded fuzz, 200 archives: `openZip(writeZip(parts))` returns identical parts |
-| U-ZIP-23 | Flipping any single byte in a small archive never throws anything other than `ConvertError` (200 positions) |
+| U-ZIP-23 | Flipping any single byte in a small archive never throws anything other than `ConvertError` (every position) |
 | U-XLS-15 | Sheet selection: first, all, by name, hidden sheets included, chart sheets skipped with a warning |
 | U-XLS-16 | A compound-document file (old `.xls` or password-protected) is refused with `input-unreadable` |
 | U-XLS-17 | Corrupt input (not a ZIP, missing workbook part) is `input-corrupt` |
