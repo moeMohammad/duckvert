@@ -64,9 +64,6 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
   });
   const fdBefore = openFiles();
   const targetsBefore = fdTargets();
-  // Memory is measured from the end of a warm-up, so one-off caches and JIT code do not count.
-  const warmUpEnd = Date.now() + Math.min(2, MINUTES / 3) * 60_000;
-  let rssBefore: number | null = null;
   const samples: number[] = [];
   const heaps: number[] = [];
   let nextSample = Date.now();
@@ -75,20 +72,12 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
   let cancelled = 0;
   let done = 0;
   while (Date.now() < end) {
-    if (rssBefore === null && Date.now() >= warmUpEnd) {
-      global.gc?.();
-      rssBefore = process.memoryUsage().rss;
-    }
     if (Date.now() >= nextSample) {
       global.gc?.();
       const m = process.memoryUsage();
       samples.push(Math.round(m.rss / 1024 / 1024));
       heaps.push(m.heapUsed / 1024 / 1024);
-      if (process.env.DUCKVERT_SOAK_DEBUG)
-        console.log(
-          `mem rss=${Math.round(m.rss / 1048576)} heap=${Math.round(m.heapUsed / 1048576)} ext=${Math.round(m.external / 1048576)} ab=${Math.round(m.arrayBuffers / 1048576)}`,
-        );
-      nextSample = Date.now() + (process.env.DUCKVERT_SOAK_DEBUG ? 60_000 : 3 * 60_000);
+      nextSample = Date.now() + 3 * 60_000;
     }
     round++;
     const dir = join(root, `round-${round}`);
@@ -142,10 +131,8 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
   const early = Math.min(...heaps.slice(0, third));
   const late = Math.min(...heaps.slice(-third));
   const growth = late - early;
-  const rssChange =
-    (process.memoryUsage().rss - (rssBefore ?? process.memoryUsage().rss)) / 1024 / 1024;
   t.diagnostic(
-    `heap lowest early ${early.toFixed(1)} MB, late ${late.toFixed(1)} MB; rss change ${rssChange.toFixed(1)} MB; rss samples ${samples.join(', ')} MB`,
+    `heap lowest early ${early.toFixed(1)} MB, late ${late.toFixed(1)} MB; rss samples ${samples.join(', ')} MB`,
   );
   assert.ok(growth < 50, `the heap grew by ${growth.toFixed(1)} MB`);
   if (fdBefore >= 0) {
