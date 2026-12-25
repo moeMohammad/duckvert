@@ -184,6 +184,8 @@ test('U-FFM-03 full argument lists for each container default', () => {
       'libopus',
       '-b:a',
       '128k',
+      '-af',
+      'aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono',
       '-f',
       'webm',
       OUT,
@@ -395,6 +397,12 @@ test('U-FFM-14 two-pass: pass 1 writes to the null device with a pass log in sta
     pass: { index: 1, logFile: log },
   }).args;
   assert.equal(after(hevc, '-x265-params'), `pass=1:stats=${log}`);
+  // x265 options are split at colons, and quotes and backslashes are special.
+  const odd = buildVideoArgs(info(), 'mkv', opts('mkv', { codec: 'hevc', copy: false }), OUT, {
+    videoKbps: 800,
+    pass: { index: 1, logFile: "C:\\Bob's\\.pass" },
+  }).args;
+  assert.equal(after(odd, '-x265-params'), "pass=1:stats=C\\:\\\\Bob\\'s\\\\.pass");
 });
 
 test('U-FFM-15 progress: out_time_us maps to fractions; N/A and missing duration are indeterminate; overruns clamp', () => {

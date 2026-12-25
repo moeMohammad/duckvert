@@ -1,7 +1,7 @@
 // I-CMP and I-SIZ: Compress and max file size through the queue with real engines.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
@@ -120,6 +120,41 @@ test('I-CMP-04 already-small inputs report already-optimal and write nothing', a
     assert.deepEqual(job.outputs, []);
     assert.deepEqual(readdirSync(dir), [basename(input)]);
   }
+});
+
+test('I-CMP-07 a 24-bit FLAC stays bit for bit the same', async (t) => {
+  const src = join(await tempDir(t), 'big.flac');
+  const ff = (args: string[]) => {
+    const r = spawnSync(FFMPEG.ffmpeg, ['-v', 'error', ...args], { encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  };
+  const noise = ['-f', 'lavfi', '-i', 'anoisesrc=d=1:a=0.3', '-sample_fmt', 's32'];
+  ff([...noise, '-c:a', 'flac', '-compression_level', '0', src]);
+  const pcm = (path: string) => ff(['-i', path, '-c:a', 'pcm_s24le', '-f', 'md5', '-']);
+  const { job } = await compress(t, 'flac', { level: 'balanced' }, src);
+  assert.equal(pcm(output(job)), pcm(src));
+});
+
+test('I-SIZ-12 H.265 with a size limit works in a folder with an apostrophe and a colon', async (t) => {
+  const dir = join(await tempDir(t), process.platform === 'win32' ? "Bob's" : "Bob's: 1");
+  mkdirSync(dir);
+  const input = join(dir, 'clip.mp4');
+  copyFileSync(fixture('clip.mp4'), input);
+  const maxBytes = 60_000;
+  const job = await runJob(
+    {
+      op: 'convert',
+      inputs: [{ path: input, format: 'mp4' }],
+      to: 'mkv',
+      options: { codec: 'hevc', maxBytes },
+      outputDir: null,
+    },
+    await tempDir(t),
+  );
+  const out = output(job);
+  assert.ok(statSync(out).size <= maxBytes);
+  assert.equal(probeMedia(out).streams.find((s) => s.type === 'video')?.codec, 'hevc');
 });
 
 test('I-CMP-06 wav, aiff, bmp and tiff are not offered in Compress', async (t) => {

@@ -741,6 +741,7 @@ every route's conversion five times instead of twice.
 | I-AUD-07 | An 8 kHz mono source to opus and mp3 works (resampled where the codec requires) |
 | I-AUD-08 | wma input converts |
 
+| I-AUD-09 | 5.1(side) sound (AC-3 films) → opus and webm keeps six channels |
 ### 7.5 PDF tools
 
 | ID | Test |
@@ -826,6 +827,7 @@ every route's conversion five times instead of twice.
 | I-SIZ-01 | Image, target 50% of original, for jpg, webp, avif, png: `bytes ≤ maxBytes`; for jpg, webp and avif at least 70% of the target is used (PNG has no quality to search: its ladder stops at the first step that fits, which for the fixture is a palette at about 60%) |
 | I-SIZ-02 | Image, tiny target forcing a resize: fits, aspect ratio kept |
 | I-SIZ-03 | Image, impossible target (100 bytes, JPEG, whose headers alone are larger): `target-size-missed`, output still opens |
+| I-CMP-07 | Compressing a 24-bit FLAC keeps every sample |
 | I-SIZ-04 | Video, target 50%: `bytes ≤ maxBytes`, duration unchanged, plays |
 | I-SIZ-05 | Video, target forcing a resolution drop (a 640×480 clip made by the test, 60 KB for 2 s): fits, height stepped down |
 | I-SIZ-06 | Video, impossible target: warning, playable file |
@@ -835,6 +837,7 @@ every route's conversion five times instead of twice.
 | I-SIZ-10 | Percentage target in Compress behaves like the equivalent byte target |
 | I-SIZ-11 | GIF, target 50%: fits and is still animated (with I-SIZ-01, -04, -07 and -08, every Compress fixture type is covered) |
 
+| I-SIZ-12 | Two-pass H.265 works in a folder whose name has an apostrophe (and a colon, outside Windows) |
 ## 8. Integration tests: pipeline
 
 Queue, worker pool, staging and commit together, with real worker processes where the

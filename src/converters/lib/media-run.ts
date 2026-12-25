@@ -127,8 +127,9 @@ export async function runAudioJob(
     kbps: compress ? (COMPRESS_KBPS[level] ?? 128) : num(o.bitrate, target.defaultKbps),
     sampleRate: str(o.sampleRate, 'keep') as AudioOptions['sampleRate'],
     channels: str(o.channels, 'keep') as AudioOptions['channels'],
-    bitDepth: str(o.bitDepth, '16') === '24' ? 24 : 16,
-    ...(compress ? { level: FLAC_LEVEL, copy: false } : {}),
+    ...(compress
+      ? { level: FLAC_LEVEL, copy: false }
+      : { bitDepth: str(o.bitDepth, '16') === '24' ? 24 : 16 }),
   };
   const inputBytes = await sizeOf(first.path);
   const maxBytes = target.lossy ? targetBytes(req, inputBytes) : null;

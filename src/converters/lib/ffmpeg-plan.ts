@@ -197,6 +197,11 @@ export function crfFor(codec: VideoCodec, quality: Quality, custom: number): num
   return CRF[codec][quality];
 }
 
+/** A value inside -x265-params, where \\, ' and : have a meaning: every Windows path has two of them. */
+function x265Value(value: string): string {
+  return value.replace(/[\\':]/g, '\\$&');
+}
+
 /** Video encoder arguments: rate control, speed, pixel format. */
 export function videoEncoderArgs(
   codec: VideoCodec,
@@ -211,7 +216,10 @@ export function videoEncoderArgs(
     if (codec !== 'av1') out.push('-maxrate', `${Math.round(k * 1.5)}k`, '-bufsize', `${k * 2}k`);
     if (bitrate.pass) {
       if (codec === 'hevc')
-        out.push('-x265-params', `pass=${bitrate.pass.index}:stats=${bitrate.pass.logFile}`);
+        out.push(
+          '-x265-params',
+          `pass=${bitrate.pass.index}:stats=${x265Value(bitrate.pass.logFile)}`,
+        );
       else if (codec !== 'av1')
         out.push('-pass', String(bitrate.pass.index), '-passlogfile', bitrate.pass.logFile);
     }
@@ -247,6 +255,10 @@ const AUDIO_ENCODER: Record<Container['audioCodec'], string> = {
   opus: 'libopus',
   mp3: 'libmp3lame',
 };
+
+// The layouts libopus accepts. ffmpeg picks the nearest one, so 5.1(side), which AC-3 films use,
+// becomes 5.1 instead of an error.
+const OPUS_LAYOUTS = ['-af', 'aformat=channel_layouts=7.1|6.1|5.1|5.0|quad|3.0|stereo|mono'];
 
 function subtitleArgs(info: MediaInfo, to: string, warnings: Warning[]): string[] {
   if (info.subtitles.length === 0) return [];
@@ -305,7 +317,10 @@ export function buildVideoArgs(
   }
   if (!o.removeAudio && !passOne && info.audio.length > 0) {
     if (copiesAudio) args.push('-c:a', 'copy');
-    else args.push('-c:a', AUDIO_ENCODER[c.audioCodec], '-b:a', `${Math.round(o.audioKbps)}k`);
+    else {
+      args.push('-c:a', AUDIO_ENCODER[c.audioCodec], '-b:a', `${Math.round(o.audioKbps)}k`);
+      if (c.audioCodec === 'opus') args.push(...OPUS_LAYOUTS);
+    }
   }
   if (c.faststart && !passOne) args.push('-movflags', '+faststart');
   if (passOne) args.push('-f', 'null', output);
@@ -414,13 +429,14 @@ export interface AudioOptions {
   kbps: number;
   sampleRate: 'keep' | `${number}`;
   channels: 'keep' | 'stereo' | 'mono';
-  bitDepth: 16 | 24;
+  /** Left out: FLAC keeps the depth of the source (Compress). */
+  bitDepth?: 16 | 24;
   /** flac compression level */
   level?: number;
   copy?: boolean;
 }
 
-function pcmCodec(to: string, depth: 16 | 24): string {
+function pcmCodec(to: string, depth: 16 | 24 = 16): string {
   const endian = to === 'aiff' ? 'be' : 'le';
   return `pcm_s${depth}${endian}`;
 }
@@ -494,7 +510,7 @@ export function buildAudioArgs(
     args.push('-c:a', pcmCodec(to, o.bitDepth));
   } else if (t.encoder === 'flac') {
     args.push('-c:a', 'flac', '-compression_level', String(o.level ?? 5));
-    args.push('-sample_fmt', o.bitDepth === 24 ? 's32' : 's16');
+    if (o.bitDepth) args.push('-sample_fmt', o.bitDepth === 24 ? 's32' : 's16');
     if (o.bitDepth === 24) args.push('-bits_per_raw_sample', '24');
   } else {
     args.push('-c:a', t.encoder, '-b:a', `${vorbisSafeKbps(info, to, o, sizedKbps ?? o.kbps)}k`);
@@ -503,7 +519,8 @@ export function buildAudioArgs(
     const rate = outputSampleRate(info, to, o);
     if (rate !== null) args.push('-ar', String(rate));
     if (o.channels !== 'keep') args.push('-ac', o.channels === 'mono' ? '1' : '2');
-    // MP3 and Opus need a channel layout they can encode; 5.1 is folded down to stereo there.
+    else if (to === 'opus') args.push(...OPUS_LAYOUTS);
+    // Surround is folded down to stereo for the formats people play on stereo devices.
     else if ((to === 'mp3' || to === 'aac' || to === 'm4a') && (info.audio[0]?.channels ?? 2) > 2)
       args.push('-ac', '2');
   }

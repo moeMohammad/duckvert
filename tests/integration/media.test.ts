@@ -576,6 +576,35 @@ test('I-AUD-04 wav ↔ flac ↔ aiff is lossless at equal bit depth', async (t) 
   assert.equal(pcmMd5(wav.out), ref);
 });
 
+test('I-AUD-09 5.1(side) sound, as AC-3 films have it, converts to Opus and WebM', async (t) => {
+  const src = join(await tempDir(t), 'film.mkv');
+  const sound = 'anoisesrc=d=1:a=0.1,aformat=channel_layouts=5.1(side)';
+  ff([
+    '-i',
+    fixture('clip.mp4'),
+    '-f',
+    'lavfi',
+    '-i',
+    sound,
+    '-map',
+    '0:v',
+    '-map',
+    '1:a',
+    '-c:v',
+    'copy',
+    '-c:a',
+    'ac3',
+    '-shortest',
+    src,
+  ]);
+  for (const to of ['opus', 'webm']) {
+    const { job, out } = await convert(t, src, 'mkv', to);
+    ok(job);
+    assert.equal(astreams(out)[0]?.codec, 'opus');
+    assert.equal(astreams(out)[0]?.channels, 6, to);
+  }
+});
+
 test('I-AUD-05 the bit depth option for wav, aiff and flac', async (t) => {
   for (const to of ['wav', 'aiff', 'flac']) {
     const { out } = await convert(t, 'hires.flac', 'flac', to === 'flac' ? 'wav' : to, {
