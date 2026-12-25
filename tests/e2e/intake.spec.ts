@@ -113,40 +113,24 @@ test('E-APP-07 starting with twenty files (as the Nautilus script and Dolphin do
 
 test('E-SET-05 the right-click toggle installs and removes the entry and shows the status', async () => {
   test.skip(process.platform === 'win32', 'Windows uses the real HKCU registry (X-WIN-04)');
-  if (process.platform === 'darwin') {
-    const home = join(dir, 'home');
-    mkdirSync(home, { recursive: true });
-    run = await launch({ env: { HOME: home, DUCKVERT_TEST_SHELL: '1' } });
-    const wf = workflowPath(home);
-    await expect.poll(() => existsSync(wf)).toBe(true);
-    await run.page.getByRole('button', { name: 'Settings' }).click();
-    const toggle = run.page.getByLabel('Show “Convert with Duckvert” when right-clicking files');
-    const status = run.page.getByRole('region', { name: 'File manager' }).getByRole('status');
-    await expect(toggle).toBeChecked();
-    await expect(status).toContainText('In Finder under Quick Actions');
-    await toggle.uncheck();
-    await expect(status).toContainText('Not installed');
-    expect(existsSync(wf)).toBe(false);
-    await toggle.check();
-    await expect(status).toContainText('In Finder under Quick Actions');
-    expect(existsSync(wf)).toBe(true);
-    return;
-  }
-  const xdg = join(dir, 'xdg');
-  mkdirSync(join(xdg, 'nautilus'), { recursive: true });
-  run = await launch({ env: { XDG_DATA_HOME: xdg, DUCKVERT_TEST_SHELL: '1' } });
-  const script = linuxPaths(xdg).nautilus;
+  const home = join(dir, 'home');
+  mkdirSync(join(home, 'nautilus'), { recursive: true });
+  const [env, entry, installed] =
+    process.platform === 'darwin'
+      ? [{ HOME: home }, workflowPath(home), 'In Finder under Quick Actions']
+      : [{ XDG_DATA_HOME: home }, linuxPaths(home).nautilus, 'Installed for one file manager'];
+  run = await launch({ env: { ...env, DUCKVERT_TEST_SHELL: '1' } });
   // On by default: installed at start.
-  await expect.poll(() => existsSync(script)).toBe(true);
+  await expect.poll(() => existsSync(entry)).toBe(true);
   await run.page.getByRole('button', { name: 'Settings' }).click();
   const toggle = run.page.getByLabel('Show “Convert with Duckvert” when right-clicking files');
   const status = run.page.getByRole('region', { name: 'File manager' }).getByRole('status');
   await expect(toggle).toBeChecked();
-  await expect(status).toContainText('Installed for one file manager');
+  await expect(status).toContainText(installed);
   await toggle.uncheck();
   await expect(status).toContainText('Not installed');
-  expect(existsSync(script)).toBe(false);
+  expect(existsSync(entry)).toBe(false);
   await toggle.check();
-  await expect(status).toContainText('Installed for one file manager');
-  expect(existsSync(script)).toBe(true);
+  await expect(status).toContainText(installed);
+  expect(existsSync(entry)).toBe(true);
 });
