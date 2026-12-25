@@ -45,21 +45,18 @@ function crossing(under: SizePoint | null, over: SizePoint | null): number {
 }
 
 /**
- * Highest quality in [min, max] whose output is ≤ maxBytes. The best quality is tried first,
+ * Highest quality whose output is ≤ maxBytes. The best quality is tried first,
  * so a generous target costs one encode. After that each try goes where the sizes seen so far
  * say the limit is crossed, but never so far off centre that a plain binary search could not
- * finish the rest in the tries it would have left: with the defaults still at most 8 encodes,
+ * finish the rest in the tries it would have left: still at most 8 encodes,
  * usually 5, and 3 when nothing fits. Results over the limit are never returned as `best`, even
  * when the encoder is not monotonic.
  */
 export async function searchQuality(
   encode: QualityEncoder,
   maxBytes: number,
-  opts: { min?: number; max?: number; scale?: number } = {},
+  scale = 1,
 ): Promise<SearchResult> {
-  const min = opts.min ?? QUALITY_MIN;
-  const max = opts.max ?? QUALITY_MAX;
-  const scale = opts.scale ?? 1;
   let encodes = 0;
   let best: Attempt | null = null;
   let smallest: Attempt | null = null;
@@ -79,9 +76,9 @@ export async function searchQuality(
     over = point;
     return false;
   };
-  if (!(await tryQ(max))) {
-    let lo = min;
-    let hi = max - 1;
+  if (!(await tryQ(QUALITY_MAX))) {
+    let lo = QUALITY_MIN;
+    let hi = QUALITY_MAX - 1;
     // Tries a binary search needs for [lo, hi]; each one left halves what may remain.
     let tries = Math.ceil(Math.log2(hi - lo + 2));
     while (lo <= hi) {
@@ -105,9 +102,7 @@ export function nextScale(scale: number, maxBytes: number, bytes: number): numbe
 export interface FitResult {
   buffer: Buffer;
   fits: boolean;
-  quality: number | null;
   scale: number;
-  encodes: number;
 }
 
 /**
@@ -117,30 +112,21 @@ export interface FitResult {
 export async function fitLossy(
   encodeAt: (quality: number, scale: number) => Promise<Buffer>,
   maxBytes: number,
-  opts: { min?: number; max?: number; minScaleEdge?: (scale: number) => boolean } = {},
+  opts: { minScaleEdge?: (scale: number) => boolean } = {},
 ): Promise<FitResult> {
   let scale = 1;
-  let encodes = 0;
   let smallest: Attempt | null = null;
   for (let round = 0; round <= MAX_SCALE_ROUNDS; round++) {
     const s = scale;
-    const r = await searchQuality((q) => encodeAt(q, s), maxBytes, { ...opts, scale: s });
-    encodes += r.encodes;
+    const r = await searchQuality((q) => encodeAt(q, s), maxBytes, s);
     if (!smallest || r.smallest.buffer.length < smallest.buffer.length) smallest = r.smallest;
-    if (r.best)
-      return { buffer: r.best.buffer, fits: true, quality: r.best.quality, scale: s, encodes };
+    if (r.best) return { buffer: r.best.buffer, fits: true, scale: s };
     const next = nextScale(scale, maxBytes, r.smallest.buffer.length);
     if (opts.minScaleEdge && !opts.minScaleEdge(next)) break;
     scale = next;
   }
   if (!smallest) throw new Error('unreachable');
-  return {
-    buffer: smallest.buffer,
-    fits: false,
-    quality: smallest.quality,
-    scale: smallest.scale,
-    encodes,
-  };
+  return { buffer: smallest.buffer, fits: false, scale: smallest.scale };
 }
 
 export interface LadderStep {
@@ -155,18 +141,15 @@ export interface LadderStep {
 export async function fitLadder(
   steps: readonly LadderStep[],
   maxBytes: number,
-): Promise<{ buffer: Buffer; fits: boolean; step: string; scale: number; encodes: number }> {
-  let encodes = 0;
-  let smallest: { buffer: Buffer; step: string; scale: number } | null = null;
-  const consider = (buffer: Buffer, step: string, scale: number) => {
-    encodes++;
-    if (!smallest || buffer.length < smallest.buffer.length) smallest = { buffer, step, scale };
+): Promise<{ buffer: Buffer; fits: boolean; step: string }> {
+  let smallest: { buffer: Buffer; step: string } | null = null;
+  const consider = (buffer: Buffer, step: string) => {
+    if (!smallest || buffer.length < smallest.buffer.length) smallest = { buffer, step };
     return buffer.length <= maxBytes;
   };
   for (const step of steps) {
     const buffer = await step.encode(1);
-    if (consider(buffer, step.label, 1))
-      return { buffer, fits: true, step: step.label, scale: 1, encodes };
+    if (consider(buffer, step.label)) return { buffer, fits: true, step: step.label };
   }
   const last = steps.at(-1);
   if (last) {
@@ -176,13 +159,12 @@ export async function fitLadder(
       scale = nextScale(scale, maxBytes, bytes);
       const buffer = await last.encode(scale);
       bytes = buffer.length;
-      if (consider(buffer, last.label, scale))
-        return { buffer, fits: true, step: last.label, scale, encodes };
+      if (consider(buffer, last.label)) return { buffer, fits: true, step: last.label };
     }
   }
   if (!smallest) throw new Error('no ladder steps');
-  const s = smallest as { buffer: Buffer; step: string; scale: number };
-  return { buffer: s.buffer, fits: false, step: s.step, scale: s.scale, encodes };
+  const s = smallest as { buffer: Buffer; step: string };
+  return { buffer: s.buffer, fits: false, step: s.step };
 }
 
 /** maxBytes for a Compress target given as a percentage of the input. */
@@ -269,12 +251,11 @@ export async function encodeToSize(
   encodeAt: (kbps: number) => Promise<number>,
   kbps: number,
   maxBytes: number,
-): Promise<{ bytes: number; kbps: number; passes: 1 | 2; fits: boolean }> {
+): Promise<{ bytes: number; passes: 1 | 2; fits: boolean }> {
   const first = await encodeAt(kbps);
-  if (first <= maxBytes) return { bytes: first, kbps, passes: 1, fits: true };
-  const second = correctedKbps(kbps, maxBytes, first);
-  const bytes = await encodeAt(second);
-  return { bytes, kbps: second, passes: 2, fits: bytes <= maxBytes };
+  if (first <= maxBytes) return { bytes: first, passes: 1, fits: true };
+  const bytes = await encodeAt(correctedKbps(kbps, maxBytes, first));
+  return { bytes, passes: 2, fits: bytes <= maxBytes };
 }
 
 /** Bitrate for an audio-only size limit, snapped down to the codec's ladder, with a floor. */
