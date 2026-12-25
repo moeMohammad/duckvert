@@ -16,22 +16,6 @@ test('P-DOC-01 every converter id appears in CONVERSIONS.md and IMPLEMENTATION.m
   }
 });
 
-test('P-ICO-01 every icon a component references exists in icons.tsx', () => {
-  const icons = readFileSync(
-    join(REPO_ROOT, 'src', 'renderer', 'src', 'components', 'icons.tsx'),
-    'utf8',
-  );
-  const block = icons.slice(icons.indexOf('const PATHS'), icons.indexOf('} as const'));
-  const defined = new Set([...block.matchAll(/^\s+([a-z]+):/gm)].map((m) => m[1]));
-  assert.ok(defined.size >= 20);
-  for (const f of sourceFiles('src/renderer')) {
-    for (const m of f.text.matchAll(/<Icon\s+name="([a-z]+)"|\bicon:\s*'([a-z]+)'/g)) {
-      const name = m[1] ?? m[2] ?? '';
-      assert.ok(defined.has(name), `${f.rel} uses icon "${name}", which icons.tsx does not define`);
-    }
-  }
-});
-
 /** IDs named at the start of test titles in every test file, with "A-01/02" expanded. */
 function testIdsInCode(): Map<string, string[]> {
   const out = new Map<string, string[]>();

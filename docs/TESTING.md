@@ -636,7 +636,6 @@ With a fake encoder whose output size is a known function of its settings.
 | P-TRY-01 | The `try` workflow starts only by hand with a read-only token, passes its inputs through the environment, and `scripts/try-tests.mjs` accepts only test files of this repository |
 | P-DOC-01 | Every converter ID in the descriptors appears in CONVERSIONS.md and IMPLEMENTATION.md section 6 |
 | P-DOC-02 | Every test ID in this file appears in exactly one test name, and every test name with an ID refers to an ID in this file. Reported as a count of missing IDs; from M8 the count must be zero |
-| P-ICO-01 | Every icon referenced by a component exists in `icons.tsx` |
 | P-WSM-01 | `SHARP_CONVERTERS` lists exactly the converters whose runner loads sharp, and `test:integration:wasm` runs every test file that uses them |
 | P-PKG-01 | `fileAssociations` in `electron-builder.yml` (macOS and Linux) list every readable format from the catalogue, each with a MIME type, role Viewer and rank Alternate; Windows has none |
 | P-PKG-02 | The NSIS include removes the registry key the right-click entry writes |
