@@ -70,15 +70,12 @@ test('S-11 a private copy changed after install is detected and a reinstall is o
   skip: process.platform === 'win32' ? 'POSIX script stands in for soffice' : false,
 }, async (t) => {
   const dir = await tempDir(t);
-  const server = createServer((_q, r) => {
-    r.writeHead(200, { 'Content-Length': BODY.length });
-    r.end(BODY);
-  });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const server = await httpFixtureServer();
   t.after(() => server.close());
+  server.file('/lo.tar.gz', BODY);
   const pinned = {
     version: '26.8.3',
-    url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/lo.tar.gz`,
+    url: server.url('/lo.tar.gz'),
     sha256: sha(BODY),
     size: BODY.length,
     fileName: 'lo.tar.gz',

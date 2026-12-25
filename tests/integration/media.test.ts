@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Job } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
+import { httpFixtureServer } from '../helpers/http-server.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probeMedia } from '../helpers/probes.ts';
 import { processAlive } from '../helpers/process.ts';
@@ -270,21 +269,15 @@ test('I-VID-21 cancelling mid-encode stops within 2 s with no ffmpeg and no file
 });
 
 test('I-VID-23 a playlist never makes a network request or reads another file', async (t) => {
-  let requests = 0;
-  const server = createServer((_q, r) => {
-    requests++;
-    r.end();
-  });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const server = await httpFixtureServer();
   t.after(() => server.close());
-  const port = (server.address() as AddressInfo).port;
   const dir = await tempDir(t);
   const secret = join(dir, 'secret.ts');
   copyFileSync(fixture('clip.ts'), secret);
   const playlist = join(dir, 'playlist.ts');
   writeFileSync(
     playlist,
-    `#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\nhttp://127.0.0.1:${port}/evil.ts\n#EXTINF:10,\n${secret}\n#EXT-X-ENDLIST\n`,
+    `#EXTM3U\n#EXT-X-TARGETDURATION:10\n#EXTINF:10,\n${server.url('/evil.ts')}\n#EXTINF:10,\n${secret}\n#EXT-X-ENDLIST\n`,
   );
   for (const [from, to] of [
     ['ts', 'mp4'],
@@ -294,7 +287,7 @@ test('I-VID-23 a playlist never makes a network request or reads another file', 
     const job = await runJob(spec(playlist, from, to), dir);
     assert.equal(job.status, 'failed', `${from}→${to}`);
   }
-  assert.equal(requests, 0);
+  assert.equal(server.requests.length, 0);
   assert.ok(!readdirSync(dir).some((f) => f.startsWith('playlist.') && f !== 'playlist.ts'));
 });
 

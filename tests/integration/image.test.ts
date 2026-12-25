@@ -1,7 +1,5 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { createServer } from 'node:http';
-import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
@@ -10,6 +8,7 @@ import { parseIcoSizes, readIcoDirectory, writeIco } from '../../src/converters/
 import type { RunContext } from '../../src/converters/types.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
+import { httpFixtureServer } from '../helpers/http-server.ts';
 import { pixelDiff, probeImage } from '../helpers/probes.ts';
 import { convert, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
@@ -247,31 +246,31 @@ test('I-IMG-21 an 8000×8000 image converts within the memory budget', async (t)
 });
 
 test('I-IMG-23 svg with an external entity and a remote image fetches neither', async (t) => {
-  const requests: string[] = [];
-  const server = createServer((req, res) => {
-    requests.push(req.url ?? '');
-    res.end();
-  });
-  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  const server = await httpFixtureServer();
   t.after(() => server.close());
-  const port = (server.address() as AddressInfo).port;
   const dir = await tempDir(t);
   const remote = join(dir, 'remote.svg');
   writeFileSync(
     remote,
-    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="48"><rect width="64" height="48" fill="#a33"/><image href="http://127.0.0.1:${port}/img.png" width="10" height="10"/><image xlink:href="http://127.0.0.1:${port}/img2.png" width="10" height="10"/></svg>`,
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="48"><rect width="64" height="48" fill="#a33"/><image href="${server.url('/img.png')}" width="10" height="10"/><image xlink:href="${server.url('/img2.png')}" width="10" height="10"/></svg>`,
   );
   const a = await runJob(spec(remote, 'svg', 'png'), dir);
   assert.equal(a.status, 'done', JSON.stringify(a.error));
   const entity = join(dir, 'entity.svg');
   writeFileSync(
     entity,
-    readFileSync(fixture('hostile.svg'), 'utf8').replace('127.0.0.1:9', `127.0.0.1:${port}`),
+    readFileSync(fixture('hostile.svg'), 'utf8').replace(
+      '127.0.0.1:9',
+      new URL(server.url('/')).host,
+    ),
   );
   const b = await runJob(spec(entity, 'svg', 'png'), dir);
   // The SVG renderer refuses external entities outright.
   assert.equal(b.error?.code, 'input-corrupt');
-  assert.deepEqual(requests, []);
+  assert.deepEqual(
+    server.requests.map((r) => r.url),
+    [],
+  );
 });
 
 test('U-ICO-01 header and directory match the embedded PNGs; 256 is stored as 0', async () => {
