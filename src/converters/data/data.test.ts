@@ -2,10 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { testContext } from '../../../tests/helpers/context.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import type { OptionValue } from '../../shared/options.ts';
-import type { RunContext } from '../types.ts';
 import {
   dataRunner,
   decodeText,
@@ -17,14 +17,7 @@ import {
 import { firstRepeated, tableToTree, treeToTable } from './shapes.ts';
 import { readXml, writeXml } from './xml.ts';
 
-const ctx: RunContext = {
-  signal: new AbortController().signal,
-  progress: () => {},
-  log: () => {},
-  spawned: () => {},
-  engines: { ffmpeg: '', ffprobe: '' },
-  host: { printToPdf: async () => {} },
-};
+const ctx = testContext();
 
 async function convert(
   t: Parameters<typeof tempDir>[0],

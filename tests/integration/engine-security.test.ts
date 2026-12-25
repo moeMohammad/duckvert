@@ -6,12 +6,12 @@ import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { runSoffice } from '../../src/converters/lib/office-run.ts';
-import type { RunContext } from '../../src/converters/types.ts';
 import { DownloadError, download } from '../../src/main/engines/libreoffice/download.ts';
 import { createInstaller } from '../../src/main/engines/libreoffice/install.ts';
 import { createLocator, probeVersion } from '../../src/main/engines/libreoffice/locate.ts';
 import { createLibreOfficeManager } from '../../src/main/engines/libreoffice/manager.ts';
 import { ensureOfflineProfile } from '../../src/main/engines/libreoffice/profile.ts';
+import { testContext } from '../helpers/context.ts';
 import { FAKE_SOFFICE_SCRIPT } from '../helpers/fake-libreoffice.ts';
 import { httpFixtureServer } from '../helpers/http-server.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
@@ -161,15 +161,7 @@ test('S-16 LibreOffice with the app profile makes no network request for a docum
   const convert = async (profileDir: string, name: string) => {
     const staging = join(dir, name);
     mkdirSync(staging);
-    const ctx: RunContext = {
-      signal: new AbortController().signal,
-      progress: () => {},
-      log: () => {},
-      spawned: () => {},
-      engines: { ffmpeg: '', ffprobe: '', soffice, loProfileDir: profileDir },
-      host: { printToPdf: async () => {} },
-    };
-    await runSoffice(ctx, {
+    await runSoffice(testContext({ soffice, loProfileDir: profileDir }), {
       input: html,
       stagingDir: staging,
       filter: 'docx:MS Word 2007 XML',

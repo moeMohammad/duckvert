@@ -10,6 +10,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { testContext } from '../../../../tests/helpers/context.ts';
 import { httpFixtureServer } from '../../../../tests/helpers/http-server.ts';
 import { tempDir } from '../../../../tests/helpers/temp.ts';
 import { convertFilter, inputFilter } from '../../../converters/office/filters.ts';
@@ -654,17 +655,12 @@ test('U-LO-23 exit 0 with no output file gives engine-failed', { skip: posix }, 
   const input = join(dir, 'a.docx');
   writeFileSync(input, 'x');
   await assert.rejects(
-    runSoffice(
-      {
-        signal: new AbortController().signal,
-        progress: () => {},
-        log: () => {},
-        spawned: () => {},
-        engines: { ffmpeg: '', ffprobe: '', soffice: fake, loProfileDir: join(dir, 'p') },
-        host: { printToPdf: async () => {} },
-      },
-      { input, stagingDir: dir, filter: 'pdf', output: join(dir, 'out.pdf') },
-    ),
+    runSoffice(testContext({ soffice: fake, loProfileDir: join(dir, 'p') }), {
+      input,
+      stagingDir: dir,
+      filter: 'pdf',
+      output: join(dir, 'out.pdf'),
+    }),
     (e: { code?: string }) => e.code === 'engine-failed',
   );
   // An abort with a long backtrace (as on macOS) still maps to input-corrupt even when
@@ -676,17 +672,12 @@ test('U-LO-23 exit 0 with no output file gives engine-failed', { skip: posix }, 
   );
   chmodSync(crashing, 0o755);
   await assert.rejects(
-    runSoffice(
-      {
-        signal: new AbortController().signal,
-        progress: () => {},
-        log: () => {},
-        spawned: () => {},
-        engines: { ffmpeg: '', ffprobe: '', soffice: crashing, loProfileDir: join(dir, 'p2') },
-        host: { printToPdf: async () => {} },
-      },
-      { input, stagingDir: dir, filter: 'pdf', output: join(dir, 'out2.pdf') },
-    ),
+    runSoffice(testContext({ soffice: crashing, loProfileDir: join(dir, 'p2') }), {
+      input,
+      stagingDir: dir,
+      filter: 'pdf',
+      output: join(dir, 'out2.pdf'),
+    }),
     (e: { code?: string }) => e.code === 'input-corrupt',
   );
 });

@@ -102,6 +102,7 @@ All in `tests/helpers/`, written in-house.
 | `probeMedia(file)` | Duration, per-stream codec, size, frame rate, bitrate, channels, sample rate (via ffprobe) |
 | `probePdf(file)` | Page count, page sizes, text of a page, embedded image count (via pdfium / pdf-lib) |
 | `pixelDiff(a, b)` | Mean absolute difference per channel between two images of equal size |
+| `testContext(engines)` | A `RunContext` with no-op callbacks, for tests that call a runner directly; engine paths are given per test |
 | `seeded(seed)` | Small deterministic random generator (integers, strings, picks) |
 | `fakeEngine` | A Node script that plays an engine: prints given progress lines, sleeps, exits with a given code, spawns a grandchild, or ignores termination signals. Driven by its arguments |
 | `httpFixtureServer()` | Local `node:http` server with switches: honour or ignore `Range`, redirect chain, stall after N bytes, drop the connection, wrong `Content-Length`, HTTP 404/500 |

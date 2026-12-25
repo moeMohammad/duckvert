@@ -3,10 +3,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
+import { testContext } from '../../../tests/helpers/context.ts';
 import { REPO_ROOT } from '../../../tests/helpers/paths.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
 import { imageRunner } from '../image/run.ts';
-import type { RunContext } from '../types.ts';
 import {
   AUDIO_KBPS,
   FLAC_LEVEL,
@@ -241,14 +241,6 @@ test('U-SIZ-15 a Compress result not smaller than the input is skipped as alread
       .jpeg({ quality: 20 })
       .toBuffer(),
   );
-  const ctx: RunContext = {
-    signal: new AbortController().signal,
-    progress: () => {},
-    log: () => {},
-    spawned: () => {},
-    engines: { ffmpeg: '', ffprobe: '' },
-    host: { printToPdf: async () => {} },
-  };
   const r = await imageRunner.run(
     {
       op: 'compress',
@@ -258,7 +250,7 @@ test('U-SIZ-15 a Compress result not smaller than the input is skipped as alread
       stagingDir: dir,
       baseName: 'tiny',
     },
-    ctx,
+    testContext(),
   );
   assert.equal(r.skipped, 'already-optimal');
   assert.deepEqual(r.outputs, []);
