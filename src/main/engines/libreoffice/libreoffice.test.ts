@@ -218,13 +218,7 @@ test('U-LO-06 lock parsing rejects missing platforms, bad hashes, non-HTTPS and 
   assert.equal(parseLibreOfficeLock(null, 'linux-x64').ok, false);
 });
 
-const BODY = Buffer.from(
-  'x'
-    .repeat(200_000)
-    .split('')
-    .map((_, i) => String.fromCharCode(65 + (i % 26)))
-    .join(''),
-);
+const BODY = Buffer.alloc(200_000, 'ABCDEFGHIJKLMNOPQRSTUVWXYZ');
 
 async function server(t: Parameters<typeof tempDir>[0]) {
   const s = await httpFixtureServer();
