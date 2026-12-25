@@ -227,24 +227,15 @@ export function PdfToolsScreen() {
     setError(null);
     const options = visibleValues(fields, current);
     const outputDir = defaultOutputDir(settings.get());
-    const specs: JobSpec[] =
-      tool === 'merge' || tool === 'images'
-        ? [
-            {
-              op: route.op,
-              inputs: files.map((f) => ({ path: f.path, format: f.format ?? '' })),
-              to: 'pdf',
-              options,
-              outputDir,
-            },
-          ]
-        : files.map((f) => ({
-            op: route.op,
-            inputs: [{ path: f.path, format: f.format ?? '' }],
-            to: route.to,
-            options,
-            outputDir,
-          }));
+    // Merge and images to PDF make one job of all files; the other tools one job per file.
+    const groups = tool === 'merge' || tool === 'images' ? [files] : files.map((f) => [f]);
+    const specs: JobSpec[] = groups.map((group) => ({
+      op: route.op,
+      inputs: group.map((f) => ({ path: f.path, format: f.format ?? '' })),
+      to: route.to,
+      options,
+      outputDir,
+    }));
     const res = await api.jobsEnqueue({ specs });
     if (res.rejected.length > 0) setError(res.rejected.map((r) => r.message).join(' '));
     setStarted((s) => [...res.ids, ...s]);
