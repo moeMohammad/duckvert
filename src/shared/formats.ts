@@ -357,17 +357,6 @@ export function formatFromExtension(ext: string): Format | undefined {
   return key === '' ? undefined : BY_EXTENSION.get(key);
 }
 
-/**
- * Lowercase extension without the dot, or `''` when there is none. A leading dot alone does
- * not start an extension (`.env` has none), and a trailing dot leaves none (`name.`).
- */
-export function extensionOf(fileName: string): string {
-  const base = fileName.slice(Math.max(fileName.lastIndexOf('/'), fileName.lastIndexOf('\\')) + 1);
-  const dot = base.lastIndexOf('.');
-  if (dot <= 0) return '';
-  return base.slice(dot + 1).toLowerCase();
-}
-
 export function getFormat(id: string): Format | undefined {
   return Object.hasOwn(FORMATS, id) ? FORMATS[id] : undefined;
 }

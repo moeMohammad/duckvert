@@ -4,7 +4,8 @@ import type { Dirent } from 'node:fs';
 import { open, readdir, realpath, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import type { FileInfo } from '../shared/files.ts';
-import { extensionOf, type Format, formatFromExtension, getFormat } from '../shared/formats.ts';
+import { type Format, formatFromExtension, getFormat } from '../shared/formats.ts';
+import { splitName } from '../shared/naming.ts';
 
 export const HEAD_BYTES = 4100;
 export const MAX_FILES = 5000;
@@ -327,7 +328,7 @@ function looksLikeText(b: Uint8Array): boolean {
 /** Decide a file's format from its first bytes and its name. Never throws. */
 export function detectFromBytes(head: Uint8Array, fileName: string): Detection {
   if (head.length === 0) return { format: null, reason: MSG.empty };
-  const extension = extensionOf(fileName);
+  const extension = splitName(fileName).ext.toLowerCase();
   const ext = formatFromExtension(extension);
   const match = matchSignature(head, ext, extension);
   if (match) {

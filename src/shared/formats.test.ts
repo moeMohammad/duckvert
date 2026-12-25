@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { extensionOf, FORMATS, formatFromExtension, getFormat } from './formats.ts';
+import { FORMATS, formatFromExtension, getFormat } from './formats.ts';
 
 const CATALOGUE_IDS = [
   ...['png', 'jpg', 'webp', 'avif', 'gif', 'tiff', 'bmp', 'heic', 'svg', 'ico'],
@@ -96,20 +96,4 @@ test('U-FMT-05 aliases resolve to their format', () => {
     ['mpg', 'mpeg'],
   ];
   for (const [alias, id] of aliases) assert.equal(formatFromExtension(alias)?.id, id, alias);
-});
-
-test('U-FMT-03 extensionOf returns the lowercase extension without a dot', () => {
-  const cases: [string, string][] = [
-    ['photo.PNG', 'png'],
-    ['archive.tar.gz', 'gz'],
-    ['trailing.dot..png', 'png'],
-    ['.env', ''],
-    ['README', ''],
-    ['name.', ''],
-    ['', ''],
-    ['/some.dir/file', ''],
-    ['C:\\some.dir\\file.Docx', 'docx'],
-    ['ünïcødé 文件 🦆.png', 'png'],
-  ];
-  for (const [name, ext] of cases) assert.equal(extensionOf(name), ext, name);
 });
