@@ -36,9 +36,7 @@ export const compressible = (format: string | null) =>
 /** The screen's settings, narrowed to the fields this format's Compress route has. */
 export function compressOptions(format: string, values: OptionValues): OptionValues {
   const fields = fieldsFor('compress', [format], format);
-  const merged = { ...initialOptions(fields, undefined) };
-  for (const f of fields) if (Object.hasOwn(values, f.key)) merged[f.key] = values[f.key] ?? null;
-  return visibleValues(fields, merged);
+  return visibleValues(fields, initialOptions(fields, values));
 }
 
 // Outside the component, so the settings and the "convert instead" list survive a visit to
