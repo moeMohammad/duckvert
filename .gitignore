@@ -4,7 +4,6 @@ dist/
 resources/bin/
 test-results/
 playwright-report/
-coverage/
 *.log
 .DS_Store
 tests/fixtures/generated/

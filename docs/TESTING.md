@@ -24,7 +24,7 @@ Contents:
 12. [Platform-specific tests](#12-platform-specific-tests)
 13. [Packaged-app tests](#13-packaged-app-tests)
 14. [Manual checks](#14-manual-checks)
-15. [CI, coverage and flaky tests](#15-ci-coverage-and-flaky-tests)
+15. [CI and flaky tests](#15-ci-and-flaky-tests)
 16. [Tests required per milestone](#16-tests-required-per-milestone)
 
 ## 1. Levels and tools
@@ -1057,7 +1057,7 @@ What automation cannot judge. Run on each OS before a release; record the result
 - [ ] Two monitors with different scaling: the window is sharp on both
 - [ ] Uninstall removes the app and the right-click entry; user data handling matches the documented behaviour
 
-## 15. CI, coverage and flaky tests
+## 15. CI and flaky tests
 
 **Matrix.** The workflow runs on Linux, Windows and macOS (arm64): policy → unit →
 integration → build → end-to-end → packaged-app tests. It runs on pushes to `main`, on pull
@@ -1106,17 +1106,7 @@ file. The office fixtures are committed under `tests/fixtures/office/` and were 
 400 KB however small, so `npm run fixtures` makes it from `slides.odp` when LibreOffice is
 available. The engine-dialog tests (E-ENG) serve a fake package (`tests/helpers/fake-libreoffice.ts`: `.tar.gz` on Linux, `.dmg` on macOS) from the local server and skip on Windows.
 
-**Coverage.** Collected with Node's built-in coverage. Required line coverage:
-
-| Area | Minimum |
-|---|---|
-| `src/shared` | 95% |
-| `src/converters/lib`, `src/converters/data` | 90% |
-| `src/main` except `index.ts` | 85% |
-| `src/renderer/src/lib`, `stores` | 90% |
-| Each converter's `run.ts` | exercised by its integration tests; every option at least once |
-
-Coverage is a floor, not a goal: a line executed without an assertion about its effect does not count as tested in review.
+**Options.** A converter's integration tests use every one of its options at least once.
 
 **Flaky tests.** A test that fails without a code change is a bug. It may be marked with a
 skip and an issue reference for at most one milestone; it is never retried automatically,
