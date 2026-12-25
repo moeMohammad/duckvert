@@ -8,7 +8,7 @@ import {
   watch,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { mock, test } from 'node:test';
 import { listTree } from '../../../tests/helpers/list-tree.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
@@ -170,6 +170,32 @@ test('U-STG-08 several outputs go into <stem>/ with zero-padded names in order',
   assert.equal(readFileSync(join(dest, 'photo', 'photo-002.png'), 'utf8'), '2');
   const again = await commitOutputs(req(dest, [stage(dir, 'q1.png'), stage(dir, 'q2.png')]));
   assert.equal(again.outputs[0]?.path, join(dest, 'photo (1)', 'photo-001.png'));
+
+  // A stem that leaves no room for "-001.png" is shortened; the numbers stay, so no page is lost.
+  for (const stem of ['a'.repeat(250), '鸭'.repeat(83)]) {
+    const long = await commitOutputs(
+      req(
+        dest,
+        ['1', '2', '3'].map((n) => stage(dir, `l${n}.png`, n)),
+        { inputs: [{ path: join(dest, `${stem}.pdf`), format: 'pdf' }] },
+      ),
+    );
+    assert.deepEqual(
+      long.outputs.map((o) => readFileSync(o.path, 'utf8')),
+      ['1', '2', '3'],
+    );
+  }
+
+  // Two kept names that are equal are numbered instead of replacing each other.
+  const other = join(dir, 'other');
+  mkdirSync(other);
+  const kept = await commitOutputs(
+    req(dest, [stage(dir, 'Q1.csv', '1'), stage(other, 'Q1.csv', '2')], { keepNames: true }),
+  );
+  assert.deepEqual(
+    kept.outputs.map((o) => basename(o.path)),
+    ['Q1.csv', 'Q1 (1).csv'],
+  );
 });
 
 test('U-STG-09 already-optimal commits nothing and staging is removed', async (t) => {

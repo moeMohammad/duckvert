@@ -314,7 +314,7 @@ Run against real temp folders.
 | U-STG-05 | `rename` policy picks a free name; two jobs committing the same name at once get different names (run 50 pairs) |
 | U-STG-06 | `overwrite` replaces the existing file; `skip` leaves it and adds `skipped-existing` |
 | U-STG-07 | `overwrite` never replaces a source file of the same job; it falls back to `rename` |
-| U-STG-08 | Several outputs go into `<stem>/` in order with zero-padded names |
+| U-STG-08 | Several outputs go into `<stem>/` in order with zero-padded names; a stem too long for the number is shortened, and kept names that become equal are numbered, so no output replaces another |
 | U-STG-09 | `already-optimal` commits nothing and removes staging |
 | U-STG-10 | Failure and cancel remove staging and leave the destination as it was (`listTree` before equals after) |
 | U-STG-11 | Start-up cleanup removes every folder in the journal and tolerates folders that are already gone or on an unmounted drive |

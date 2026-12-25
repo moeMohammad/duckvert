@@ -176,13 +176,21 @@ export async function commitOutputs(req: CommitRequest): Promise<CommitResult> {
       });
       return { outputs, warnings };
     }
-    const numbered = multiOutputNames(sanitizeSegment(stem, req.rules), 'x', req.outputs.length);
+    // The outputs of one job share a format, so one extension decides how far the stem is cut.
+    const numbered = multiOutputNames(
+      sanitizeSegment(stem, req.rules),
+      extOf(req.outputs[0] ?? ''),
+      req.outputs.length,
+    );
+    const used = new Set<string>();
     for (let i = 0; i < req.outputs.length; i++) {
       const src = req.outputs[i] as string;
-      const name = req.keepNames
-        ? basename(src)
-        : `${(numbered[i] as string).replace(/\.x$/, '')}.${extOf(src)}`;
-      const target = join(folder, sanitizeSegment(name, req.rules));
+      const desired = req.keepNames ? basename(src) : (numbered[i] as string);
+      let name = sanitizeSegment(desired, req.rules);
+      // Two kept names can become equal; an output must never replace another of the same job.
+      if (used.has(nameKey(name, req.rules))) name = pickFreeName(name, used, req.rules);
+      used.add(nameKey(name, req.rules));
+      const target = join(folder, name);
       await commitFs.rename(src, target);
       outputs.push({ path: target, bytes: (await commitFs.stat(target)).size });
     }
