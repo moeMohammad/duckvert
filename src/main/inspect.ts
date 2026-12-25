@@ -365,16 +365,15 @@ export function detectFromBytes(head: Uint8Array, fileName: string): Detection {
 // ---------------------------------------------------------------------------------------------
 // File system
 
-/** Read at most `bytes` (capped at HEAD_BYTES) from the start of a file, never the whole file. */
-export async function readHead(path: string, bytes: number = HEAD_BYTES): Promise<Uint8Array> {
-  const want = Math.max(0, Math.min(Math.floor(bytes), HEAD_BYTES));
-  const buffer = new Uint8Array(want);
+/** Read at most HEAD_BYTES from the start of a file, never the whole file. */
+export async function readHead(path: string): Promise<Uint8Array> {
+  const buffer = new Uint8Array(HEAD_BYTES);
   const handle = await open(path, 'r');
   try {
     let filled = 0;
-    while (filled < want) {
+    while (filled < HEAD_BYTES) {
       // Sequential reads (position null) so a pipe works as well as a regular file.
-      const { bytesRead } = await handle.read(buffer, filled, want - filled, null);
+      const { bytesRead } = await handle.read(buffer, filled, HEAD_BYTES - filled, null);
       if (bytesRead === 0) break;
       filled += bytesRead;
     }
@@ -403,11 +402,7 @@ function unsupported(path: string, bytes: number, reason: string): FileInfo {
   return { path, name: basename(path), bytes, format: null, category: null, reason };
 }
 
-export async function inspectFile(
-  path: string,
-  deps: { readHead?: typeof readHead } = {},
-): Promise<FileInfo> {
-  const read = deps.readHead ?? readHead;
+export async function inspectFile(path: string): Promise<FileInfo> {
   let size: number;
   try {
     const info = await stat(path);
@@ -420,7 +415,7 @@ export async function inspectFile(
   if (size === 0) return unsupported(path, 0, MSG.empty);
   let head: Uint8Array;
   try {
-    head = await read(path, HEAD_BYTES);
+    head = await readHead(path);
   } catch (error) {
     return unsupported(path, size, reasonFor(error));
   }

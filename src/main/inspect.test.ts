@@ -559,20 +559,14 @@ test('U-DET-12 an unreadable file or folder yields a reason', { skip: cannotChmo
   );
 });
 
-test('U-DET-13 inspectFile asks for only the first 4,100 bytes', async (t) => {
-  const root = await tempDir(t);
-  const file = join(root, 'big.png');
-  await writeFile(file, bytes([png], 50_000));
-  const requested: number[] = [];
-  const info = await inspectFile(file, {
-    readHead: async (path, size) => {
-      requested.push(size ?? -1);
-      return readHead(path, size);
-    },
-  });
+test('U-DET-13 inspectFile looks at only the first 4,100 bytes', async (t) => {
   assert.equal(HEAD_BYTES, 4100);
-  assert.deepEqual(requested, [HEAD_BYTES]);
-  assert.equal(info.format, 'png');
+  const root = await tempDir(t);
+  const file = join(root, 'big.txt');
+  // Zero bytes mean "not text", so the file is text only if nothing after the head is read.
+  await writeFile(file, bytes(['a'.repeat(HEAD_BYTES)], 50_000));
+  const info = await inspectFile(file);
+  assert.equal(info.format, 'txt');
   assert.equal(info.bytes, 50_000);
 });
 
@@ -581,8 +575,6 @@ test('U-DET-13 readHead returns at most 4,100 bytes of a large file', async (t) 
   const file = join(root, 'big.bin');
   await writeFile(file, new Uint8Array(1_000_000).fill(7));
   assert.equal((await readHead(file)).length, HEAD_BYTES);
-  assert.equal((await readHead(file, 10)).length, 10);
-  assert.equal((await readHead(file, 1_000_000)).length, HEAD_BYTES);
   const small = join(root, 'small.bin');
   await writeFile(small, 'abc');
   assert.deepEqual([...(await readHead(small))], [97, 98, 99]);
