@@ -23,7 +23,7 @@ async function start(opts: { badHash?: boolean; stall?: boolean } = {}) {
   lockFile = join(dir, 'lock.json');
   writeFileSync(
     lockFile,
-    fakeLock(server.url(`/${pkg.fileName}`), pkg, opts.badHash ? 'f'.repeat(64) : pkg.sha256),
+    fakeLock(server.url(`/${pkg.fileName}`), pkg, opts.badHash ? 'f'.repeat(64) : undefined),
   );
   run = await launch({ env: { DUCKVERT_TEST_LO: 'missing', DUCKVERT_TEST_LOCK: lockFile } });
 }

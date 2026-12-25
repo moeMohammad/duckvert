@@ -154,7 +154,6 @@ function tar(args: string[], cwd: string) {
 
 export interface FakePackage {
   archive: Buffer;
-  sha256: string;
   fileName: string;
   /** A working fake soffice outside any package, for "choose existing install". */
   soffice: string;
@@ -217,13 +216,7 @@ export function makeFakeLibreOffice(workDir: string): FakePackage {
       },
     );
     if (built.status !== 0) throw new Error(`build-msi.ps1 failed: ${built.stdout}${built.stderr}`);
-    const archive = readFileSync(msiPath);
-    return {
-      archive,
-      sha256: createHash('sha256').update(archive).digest('hex'),
-      fileName,
-      soffice: standalone,
-    };
+    return { archive: readFileSync(msiPath), fileName, soffice: standalone };
   }
 
   const standalone = join(workDir, 'standalone-soffice');
@@ -244,13 +237,7 @@ export function makeFakeLibreOffice(workDir: string): FakePackage {
       { encoding: 'utf8' },
     );
     if (r.status !== 0) throw new Error(`hdiutil create failed: ${r.stderr}`);
-    const archive = readFileSync(dmg);
-    return {
-      archive,
-      sha256: createHash('sha256').update(archive).digest('hex'),
-      fileName,
-      soffice: standalone,
-    };
+    return { archive: readFileSync(dmg), fileName, soffice: standalone };
   }
 
   const root = join(workDir, 'root');
@@ -275,16 +262,14 @@ export function makeFakeLibreOffice(workDir: string): FakePackage {
     ['-czf', join(workDir, fileName), 'LibreOffice_26.8.3.1_Linux_x86-64_deb'],
     join(workDir, 'pkg'),
   );
-  const archive = readFileSync(join(workDir, fileName));
-  return {
-    archive,
-    sha256: createHash('sha256').update(archive).digest('hex'),
-    fileName,
-    soffice: standalone,
-  };
+  return { archive: readFileSync(join(workDir, fileName)), fileName, soffice: standalone };
 }
 
-export function fakeLock(url: string, pkg: FakePackage, sha256 = pkg.sha256): string {
+export function fakeLock(
+  url: string,
+  pkg: FakePackage,
+  sha256 = createHash('sha256').update(pkg.archive).digest('hex'),
+): string {
   return JSON.stringify({
     libreoffice: {
       version: '26.8.3',
