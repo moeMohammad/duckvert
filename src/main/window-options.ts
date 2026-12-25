@@ -25,6 +25,3 @@ export function mainWindowOptions(preload: string): BrowserWindowConstructorOpti
     webPreferences: { ...MAIN_WEB_PREFERENCES, preload },
   };
 }
-
-export const CONTENT_SECURITY_POLICY =
-  "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'";

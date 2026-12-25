@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { parse } from 'yaml';
 import { ALLOWED_DOWNLOAD_HOSTS } from '../../src/main/engines/lock.ts';
-import { CONTENT_SECURITY_POLICY, MAIN_WEB_PREFERENCES } from '../../src/main/window-options.ts';
+import { MAIN_WEB_PREFERENCES } from '../../src/main/window-options.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { importsOf, sourceFiles, stripComments } from './sources.ts';
 
@@ -61,7 +61,6 @@ test('P-SEC-04 the CSP in index.html equals the documented policy', () => {
   const m = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(html);
   assert.ok(m, 'CSP meta tag missing');
   assert.equal(m[1], DOCUMENTED_CSP);
-  assert.equal(CONTENT_SECURITY_POLICY, DOCUMENTED_CSP);
 });
 
 test('P-SEC-05 electron-builder.yml sets every fuse to its documented value', () => {
