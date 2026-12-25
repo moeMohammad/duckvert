@@ -397,17 +397,20 @@ input[type="number"] {
   }
 }
 
-.log {
+.log,
+.licences textarea {
+  width: 100%;
+  resize: vertical;
   font-family: var(--font-mono);
   font-size: var(--text-sm);
-  background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--size-2);
+}
+
+.log {
+  background: var(--bg);
   max-height: 40vh;
-  overflow: auto;
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 ul.list,
@@ -415,11 +418,6 @@ ul.list,
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-textarea.log {
-  width: 100%;
-  resize: vertical;
 }
 
 .engine-list {
@@ -505,16 +503,6 @@ textarea.log {
     cursor: pointer;
     font-weight: 600;
   }
-}
-
-.licences textarea {
-  width: 100%;
-  resize: vertical;
-  font-family: var(--font-mono, monospace);
-  font-size: var(--text-sm);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--size-2);
 }
 
 .update-banner {
