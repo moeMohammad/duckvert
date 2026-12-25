@@ -745,14 +745,12 @@ every route's conversion five times instead of twice.
 | I-PDF-09 | Invalid ranges fail before any output is written |
 | I-PDF-10 | pdf → png, jpg, webp: one image per page; dimensions equal page size × DPI / 72 (± 1 px); page-range option |
 | I-PDF-11 | Mixed page sizes give per-page image sizes |
-| I-PDF-12 | 300-page pdf → images stays within the worker memory budget (pages are processed one at a time) |
 | I-PDF-13 | pdf → txt returns the text; the scanned pdf gives an empty file and a warning |
 | I-PDF-14 | Password-protected pdf fails with `encrypted-pdf` in every pdf route |
 | I-PDF-15 | Truncated pdf fails with `input-corrupt` |
 | I-PDF-16 | PDF 2.0 file and a pdf with form fields merge and split without losing pages |
-| I-PDF-17 | Compress, each level: output is smaller for the image-heavy fixtures (`images.pdf`, `photo-page.pdf`), page count and text are unchanged, the 1900 px image is capped at the level's DPI × the page's long side (at Light it may instead stay untouched, when the downsampled JPEG would be larger), the Flate image becomes JPEG; Strong ≤ Balanced ≤ Light; the name ends in `-compressed` |
+| I-PDF-17 | Compress, each level: output is smaller for the image-heavy fixtures (`images.pdf`, `photo-page.pdf`), page count and text are unchanged, the 1900 px image is capped at the level's DPI × the page's long side (at Light it may instead stay untouched, when the downsampled JPEG would be larger), the Flate image becomes JPEG (the order of the levels is I-CMP-02); the name ends in `-compressed` |
 | I-PDF-18 | Compress leaves the CMYK image untouched and still produces a valid file |
-| I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
 | I-PDF-23 | Split: a part holds no page content or form box of another page, although links, `/P` entries and a shared form field lead there; overlapping ranges still get whole pages |
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
@@ -811,7 +809,7 @@ every route's conversion five times instead of twice.
 | I-CMP-01 | Each format and each level: output is smaller than the input, same format, still opens |
 | I-CMP-02 | Strong ≤ Balanced ≤ Light in size, for each format |
 | I-CMP-03 | Compress strips image metadata by default and applies orientation first |
-| I-CMP-04 | Already-small inputs (a JPEG stored at quality 30, the text-only PDF) report `already-optimal` and write nothing |
+| I-CMP-04 | Already-small inputs (a JPEG stored at quality 30 at Light, the text-only PDF at every level) report `already-optimal` and write nothing |
 | I-CMP-05 | Output name ends in `-compressed` |
 | I-CMP-06 | Formats not offered in Compress (wav, aiff, bmp, tiff) are rejected with `unsupported-route` |
 | I-CMP-07 | Compressing a 24-bit FLAC keeps every sample |

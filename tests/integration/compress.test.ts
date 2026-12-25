@@ -109,13 +109,19 @@ test('I-CMP-04 already-small inputs report already-optimal and write nothing', a
   // A JPEG already stored at quality 30 cannot get smaller at Light (quality 85).
   const lowQuality = join(await tempDir(t), 'low.jpg');
   writeFileSync(lowQuality, await sharp(fixture('photo.jpg')).jpeg({ quality: 30 }).toBuffer());
-  for (const [format, src] of [
-    ['jpg', lowQuality],
-    ['pdf', fixture('text.pdf')],
+  for (const [format, src, level] of [
+    ['jpg', lowQuality, 'light'],
+    ['pdf', fixture('text.pdf'), 'light'],
+    ['pdf', fixture('text.pdf'), 'balanced'],
+    ['pdf', fixture('text.pdf'), 'strong'],
   ] as const) {
-    const { job, dir, input } = await compress(t, format, { mode: 'level', level: 'light' }, src);
+    const { job, dir, input } = await compress(t, format, { mode: 'level', level }, src);
     assert.equal(job.status, 'done');
-    assert.equal(job.skipped, 'already-optimal', `${format}: ${JSON.stringify(job.outputs)}`);
+    assert.equal(
+      job.skipped,
+      'already-optimal',
+      `${format} ${level}: ${JSON.stringify(job.outputs)}`,
+    );
     assert.deepEqual(job.outputs, []);
     assert.deepEqual(readdirSync(dir), [basename(input)]);
   }
