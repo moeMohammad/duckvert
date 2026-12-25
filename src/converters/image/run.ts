@@ -7,9 +7,10 @@ import type { OptionValue } from '../../shared/options.ts';
 import { decodeToPng, encodeBmp } from '../lib/bridge.ts';
 import { IMAGE_QUALITY, levelOf, PNG_LEVELS } from '../lib/compress-levels.ts';
 import { largestEntry, parseIcoSizes, readIcoDirectory, writeIco } from '../lib/ico.ts';
-import { fitLadder, fitLossy, formatBytes, percentTarget } from '../lib/size-target.ts';
+import { targetBytes } from '../lib/media-run.ts';
+import { fitLadder, fitLossy, formatBytes } from '../lib/size-target.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
-import { DEFAULT_ICO_SIZES, IMAGE_SIZED } from './descriptor.ts';
+import { DEFAULT_ICO_SIZES } from './descriptor.ts';
 
 /** sharp's default pixel limit (16383 × 16383); larger images are refused before decoding. */
 export const PIXEL_LIMIT = 268_402_689;
@@ -299,14 +300,7 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
   };
 
   const inputBytes = (await stat(first.path)).size;
-  let maxBytes: number | null = null;
-  if (compress) {
-    const mode = str(o.mode, 'level');
-    if (mode === 'size') maxBytes = typeof o.maxBytes === 'number' ? o.maxBytes : null;
-    if (mode === 'percent') maxBytes = percentTarget(inputBytes, num(o.percent, 50));
-  } else if (IMAGE_SIZED.includes(to) && typeof o.maxBytes === 'number') {
-    maxBytes = o.maxBytes;
-  }
+  const maxBytes = targetBytes(req, inputBytes);
 
   let data: Buffer;
   try {
