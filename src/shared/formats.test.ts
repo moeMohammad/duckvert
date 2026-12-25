@@ -23,7 +23,6 @@ test('U-FMT-01 every format has an id, label, extension, MIME type and category'
     );
     assert.ok(format.mime.length > 0, `${key} mime`);
     assert.ok(categories.includes(format.category), `${key} category`);
-    assert.equal(format.family !== undefined, format.category === 'document', `${key} family`);
   }
 });
 

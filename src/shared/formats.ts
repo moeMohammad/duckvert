@@ -2,7 +2,6 @@
 // imports nothing.
 
 export type Category = 'image' | 'video' | 'audio' | 'document' | 'pdf' | 'markup' | 'data';
-export type DocumentFamily = 'text' | 'spreadsheet' | 'presentation';
 
 export interface Format {
   id: string;
@@ -13,7 +12,6 @@ export interface Format {
   category: Category;
   /** Accepted as input only; never offered as a target. */
   readOnly?: boolean;
-  family?: DocumentFamily;
   /** True when `src/main/inspect.ts` can recognise the format from its content. */
   signature?: boolean;
 }
@@ -239,7 +237,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['doc'],
     mime: ['application/msword'],
     category: 'document',
-    family: 'text',
     signature: true,
   },
   docx: {
@@ -247,7 +244,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['docx'],
     mime: ['application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     category: 'document',
-    family: 'text',
     signature: true,
   },
   odt: {
@@ -255,7 +251,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['odt'],
     mime: ['application/vnd.oasis.opendocument.text'],
     category: 'document',
-    family: 'text',
     signature: true,
   },
   rtf: {
@@ -263,7 +258,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['rtf'],
     mime: ['application/rtf', 'text/rtf'],
     category: 'document',
-    family: 'text',
     signature: true,
   },
   txt: {
@@ -271,14 +265,12 @@ const ROWS: Record<string, Row> = {
     extensions: ['txt'],
     mime: ['text/plain'],
     category: 'document',
-    family: 'text',
   },
   xls: {
     label: 'Excel (XLS)',
     extensions: ['xls'],
     mime: ['application/vnd.ms-excel'],
     category: 'document',
-    family: 'spreadsheet',
     signature: true,
   },
   xlsx: {
@@ -286,7 +278,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['xlsx'],
     mime: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
     category: 'document',
-    family: 'spreadsheet',
     signature: true,
   },
   ods: {
@@ -294,7 +285,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['ods'],
     mime: ['application/vnd.oasis.opendocument.spreadsheet'],
     category: 'document',
-    family: 'spreadsheet',
     signature: true,
   },
   ppt: {
@@ -302,7 +292,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['ppt'],
     mime: ['application/vnd.ms-powerpoint'],
     category: 'document',
-    family: 'presentation',
     signature: true,
   },
   pptx: {
@@ -310,7 +299,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['pptx'],
     mime: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
     category: 'document',
-    family: 'presentation',
     signature: true,
   },
   odp: {
@@ -318,7 +306,6 @@ const ROWS: Record<string, Row> = {
     extensions: ['odp'],
     mime: ['application/vnd.oasis.opendocument.presentation'],
     category: 'document',
-    family: 'presentation',
     signature: true,
   },
 
