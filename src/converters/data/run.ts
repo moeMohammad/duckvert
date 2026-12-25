@@ -159,7 +159,6 @@ export function jsonErrorOffset(text: string): number {
     else fail();
   };
   try {
-    if (text.charCodeAt(0) === 0xfeff) i = 1;
     value();
     ws();
     if (i < text.length) fail();
