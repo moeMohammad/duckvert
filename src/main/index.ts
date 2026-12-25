@@ -355,10 +355,7 @@ async function start(): Promise<void> {
       version: app.getVersion(),
       electron: process.versions.electron ?? '',
       chrome: process.versions.chrome ?? '',
-      ffmpeg: await libreoffice
-        .status()
-        .then((s) => s.ffmpeg.version)
-        .catch(() => null),
+      ffmpeg: await ffmpegVersion(ffmpeg.ffmpeg),
       // Written by scripts/licenses.mjs next to the bundles in out/.
       licences: await readFile(join(import.meta.dirname, '..', 'licenses.txt'), 'utf8').catch(
         () => null,
