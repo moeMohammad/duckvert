@@ -20,7 +20,7 @@ import { writeZip } from '../../src/converters/lib/zip.ts';
 import { ffmpegLocation } from '../../src/main/engines/ffmpeg.ts';
 import { inspectPaths } from '../../src/main/inspect.ts';
 import { createWorkerPool } from '../../src/main/queue/worker-pool.ts';
-import type { JobSpec } from '../../src/shared/jobs.ts';
+import type { ErrorCode, JobSpec } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { nodeWorkerFork } from '../helpers/node-worker.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
@@ -87,7 +87,7 @@ test('S-08 with no network at all, a route of every converter still works', {
   // failed the job, so these jobs made none that mattered to their result.
 });
 
-test('S-12 every hostile fixture fails cleanly or gives a safe output, in time, with bounded memory', {
+test('S-12 every hostile fixture gives its expected result, in time, with bounded memory', {
   timeout: 600_000,
 }, async (t) => {
   const dir = await tempDir(t);
@@ -97,22 +97,22 @@ test('S-12 every hostile fixture fails cleanly or gives a safe output, in time, 
     { name: '[Content_Types].xml', data: Buffer.from('<Types/>') },
     { name: 'xl/worksheets/sheet1.xml', data: sheet },
   ]);
-  const cases: [string, string, string][] = [
-    [fixture('empty.png'), 'png', 'jpg'],
-    [fixture('text-named.png'), 'png', 'jpg'],
-    [fixture('png-named.jpg'), 'jpg', 'png'],
-    [fixture('truncated.jpg'), 'jpg', 'png'],
-    [fixture('bomb.png'), 'png', 'jpg'],
-    [fixture('hostile.svg'), 'svg', 'png'],
-    [fixture('damaged.mp4'), 'mp4', 'webm'],
-    [fixture('playlist.ts'), 'ts', 'mp4'],
-    [zipBomb, 'xlsx', 'csv'],
-    [fixture('bomb.xml'), 'xml', 'json'],
+  const cases: [string, string, string, 'done' | ErrorCode][] = [
+    [fixture('empty.png'), 'png', 'jpg', 'input-corrupt'],
+    [fixture('text-named.png'), 'png', 'jpg', 'input-corrupt'],
+    [fixture('png-named.jpg'), 'jpg', 'png', 'done'],
+    [fixture('truncated.jpg'), 'jpg', 'png', 'input-corrupt'],
+    [fixture('bomb.png'), 'png', 'jpg', 'too-large'],
+    [fixture('hostile.svg'), 'svg', 'png', 'input-corrupt'],
+    [fixture('damaged.mp4'), 'mp4', 'webm', 'input-corrupt'],
+    [fixture('playlist.ts'), 'ts', 'mp4', 'input-corrupt'],
+    [zipBomb, 'xlsx', 'csv', 'input-corrupt'],
+    [fixture('bomb.xml'), 'xml', 'json', 'input-corrupt'],
   ];
   const forks = nodeWorkerFork();
   const pool = createWorkerPool({ fork: forks.fork, killTree: (pid) => killTree(pid) });
   t.after(() => pool.shutdown());
-  for (const [src, from, to] of cases) {
+  for (const [src, from, to, expected] of cases) {
     const work = join(dir, from + to + Math.random().toString(36).slice(2));
     mkdirSync(work);
     const input = join(work, `input.${src.split('.').pop()}`);
@@ -121,24 +121,9 @@ test('S-12 every hostile fixture fails cleanly or gives a safe output, in time, 
     const job = await runJob(spec(input, from, to), await tempDir(t), { pool });
     const took = Date.now() - started;
     assert.ok(took < 60_000, `${src}: ${took} ms`);
-    assert.ok(['done', 'failed'].includes(job.status), `${src}: ${job.status}`);
-    if (job.status === 'failed')
-      assert.ok(
-        [
-          'input-corrupt',
-          'input-unreadable',
-          'too-large',
-          'engine-failed',
-          'unsupported-route',
-        ].includes(job.error?.code ?? ''),
-        `${src}: ${job.error?.code}`,
-      );
+    assert.equal(job.error?.code ?? job.status, expected, src);
     // Nothing besides the input (and a finished output) is left behind.
     for (const f of readdirSync(work)) assert.ok(!f.startsWith('.duckvert-partial'), f);
-    if (src.endsWith('playlist.ts') && job.status === 'done') {
-      const out = readFileSync(job.outputs[0]?.path ?? '');
-      assert.ok(!out.includes(Buffer.from('root:')), 'the playlist pulled in /etc/passwd');
-    }
   }
   // Peak memory of every worker that ran (Linux reports it in /proc).
   if (linux)
@@ -295,7 +280,7 @@ test('X-LNX-02 output is not staged in /tmp: conversions work with /tmp read-onl
   }
 });
 
-test('X-LNX-05 a name that is not valid UTF-8 is listed with a reason or converted, never a crash', {
+test('X-LNX-05 a name that is not valid UTF-8 is listed with a reason, never a crash', {
   skip: linux ? false : 'Linux only (other systems store names as Unicode)',
 }, async (t) => {
   const dir = await tempDir(t);
@@ -309,9 +294,6 @@ test('X-LNX-05 a name that is not valid UTF-8 is listed with a reason or convert
   assert.equal(result.files.length, 1);
   const f = result.files[0];
   assert.ok(f);
-  if (f.format === null) assert.ok((f.reason ?? '').length > 5, 'a reason is given');
-  else {
-    const job = await runJob(spec(f.path, f.format, 'jpg'), await tempDir(t));
-    assert.ok(['done', 'failed'].includes(job.status));
-  }
+  assert.equal(f.format, null);
+  assert.ok((f.reason ?? '').length > 5, 'a reason is given');
 });

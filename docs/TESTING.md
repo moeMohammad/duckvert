@@ -686,7 +686,6 @@ every route's conversion five times instead of twice.
 | I-IMG-19 | PNG palette option reduces the colour count to ≤ 256 |
 | I-IMG-20 | 1×1 image converts in every pair |
 | I-IMG-21 | 8000×8000 image converts within the memory budget |
-| I-IMG-22 | Decompression-bomb header is refused with `too-large` before pixels are allocated |
 | I-IMG-23 | svg with a remote image renders without fetching it; svg with an external entity either fails with `input-corrupt` (librsvg refuses undefined entities) or renders without the entity's content; the local server receives no request in either case |
 
 ### 7.3 Video
@@ -713,7 +712,6 @@ every route's conversion five times instead of twice.
 | I-VID-19 | Video → audio from a file without audio fails with a clear message |
 | I-VID-20 | Progress events increase and end at 1 |
 | I-VID-21 | Cancel mid-encode: the job is `cancelled` within 2 s, no ffmpeg process remains, no file remains |
-| I-VID-22 | Damaged header → `input-corrupt` |
 | I-VID-23 | A playlist file referencing a URL and a system file does not cause a network request or read the other file |
 | I-GIF-01 | Video → gif: frame rate and width options are honoured; loops forever by default |
 | I-GIF-02 | Gif → mp4, webm, mov, mkv: duration matches; even dimensions |
@@ -944,7 +942,7 @@ In addition to the policy tests (6.25) and those marked in other sections.
 | S-09 | The packaged app refuses `ELECTRON_RUN_AS_NODE=1` and `--inspect` |
 | S-10 | A download whose redirect leads to a host outside the allow-list is still accepted only if the hash matches, and no credentials or cookies are sent |
 | S-11 | A private LibreOffice copy that has been modified after install is detected by the self-test or the version check failing; the app offers reinstall |
-| S-12 | Every hostile fixture in section 5 (plus the zip bomb and the XML entity bomb) produces a failed job with an expected code, or a safe output, within 60 s, in real worker processes whose peak memory (VmHWM, Linux) stays under 1.5 GB; the playlist never pulls `/etc/passwd` into an output |
+| S-12 | Every hostile fixture in section 5 (plus the zip bomb and the XML entity bomb) gives its one expected result (`too-large` for the decompression bomb, `done` for the png named `.jpg`, `input-corrupt` for the rest) within 60 s, in real worker processes whose peak memory (VmHWM, Linux) stays under 1.5 GB (I-VID-23 checks that a playlist reads nothing else) |
 | S-13 | A symlink in the destination named like the staging folder is not followed (staging creation fails safely) |
 | S-14 | An output folder that is a symlink to a protected location fails with `permission-denied` rather than writing elsewhere |
 | S-15 | Engine binaries are run only from the app's resources folder or the verified LibreOffice location, never from `PATH` for ffmpeg |
@@ -993,7 +991,7 @@ Run only on the named OS in the CI matrix.
 | X-LNX-02 | Linux | Output is not staged in `/tmp` (asserted by converting with a read-only tmpfs mounted over `/tmp` in a user namespace) |
 | X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed; the Nautilus script, run with a stand-in executable, passes paths with spaces, `*` and `$` through unchanged |
 | X-LNX-04 | Linux | Runs under both X11 and Wayland sessions (launch test under each in CI) |
-| X-LNX-05 | Linux | Names that are not valid UTF-8 are listed and either converted or refused with a reason, never crash |
+| X-LNX-05 | Linux | Names that are not valid UTF-8 are listed with a reason, never crash |
 | X-ALL-02 | each | `ffmpeg -encoders` on the bundled binary lists every required encoder |
 
 ## 13. Packaged-app tests

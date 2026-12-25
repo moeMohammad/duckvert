@@ -353,12 +353,6 @@ test('I-VID-21 cancelling mid-encode stops within 2 s with no ffmpeg and no file
   );
 });
 
-test('I-VID-22 a damaged header fails with input-corrupt', async (t) => {
-  const { job } = await convert(t, 'damaged.mp4', 'mp4', 'mkv');
-  assert.equal(job.status, 'failed');
-  assert.equal(job.error?.code, 'input-corrupt');
-});
-
 test('I-VID-23 a playlist never makes a network request or reads another file', async (t) => {
   let requests = 0;
   const server = createServer((_q, r) => {

@@ -274,14 +274,6 @@ test('I-IMG-21 an 8000×8000 image converts within the memory budget', async (t)
   assert.ok(used < 1.5 * 1024 ** 3, `rss grew by ${used}`);
 });
 
-test('I-IMG-22 a decompression bomb is refused with too-large before decoding', async (t) => {
-  const started = Date.now();
-  const { job } = await convert(t, 'bomb.png', 'png', 'jpg');
-  assert.equal(job.status, 'failed');
-  assert.equal(job.error?.code, 'too-large');
-  assert.ok(Date.now() - started < 5000);
-});
-
 test('I-IMG-23 svg with an external entity and a remote image fetches neither', async (t) => {
   const requests: string[] = [];
   const server = createServer((req, res) => {
