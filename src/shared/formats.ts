@@ -6,7 +6,7 @@ export type Category = 'image' | 'video' | 'audio' | 'document' | 'pdf' | 'marku
 export interface Format {
   id: string;
   label: string;
-  /** Lowercase, without the dot. The first one is used for output files. */
+  /** Lowercase, without the dot. */
   extensions: string[];
   mime: string[];
   category: Category;

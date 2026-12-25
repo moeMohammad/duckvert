@@ -197,7 +197,7 @@ export type Category = 'image' | 'video' | 'audio' | 'document' | 'pdf' | 'marku
 export interface Format {
   id: string;              // 'jpg'
   label: string;           // 'JPEG'
-  extensions: string[];    // ['jpg', 'jpeg'] — first is used for output
+  extensions: string[];    // ['jpg', 'jpeg']
   mime: string[];
   category: Category;
 }
@@ -232,8 +232,8 @@ Details settled while building it (M1):
   hidden; inside folders it sorts by name, skips hidden entries, `.duckvert-partial-*`,
   named pipes, sockets and devices, and de-duplicates by real path. Errors (broken links,
   unreadable paths) become rows with a reason and do not count towards the 5,000-file limit.
-- `FileInfo` carries `reason` for unsupported files. The first extension of `tiff` is `tiff`;
-  the image runner names its output `.tif`.
+- `FileInfo` carries `reason` for unsupported files. The image runner names its TIFF output
+  `.tif`.
 
 ## 5. Converter contract — `src/converters/types.ts`
 

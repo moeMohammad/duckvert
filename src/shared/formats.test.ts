@@ -98,14 +98,6 @@ test('U-FMT-05 aliases resolve to their format', () => {
   for (const [alias, id] of aliases) assert.equal(formatFromExtension(alias)?.id, id, alias);
 });
 
-test('U-FMT-05 the first extension is the one named after the format', () => {
-  assert.equal(FORMATS.jpg?.extensions[0], 'jpg');
-  assert.equal(FORMATS.tiff?.extensions[0], 'tiff');
-  assert.equal(FORMATS.html?.extensions[0], 'html');
-  assert.equal(FORMATS.yaml?.extensions[0], 'yaml');
-  assert.equal(FORMATS.mp4?.extensions[0], 'mp4');
-});
-
 test('U-FMT-03 extensionOf returns the lowercase extension without a dot', () => {
   const cases: [string, string][] = [
     ['photo.PNG', 'png'],
