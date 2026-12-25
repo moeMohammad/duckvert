@@ -28,6 +28,7 @@ const MIX: [string, string, string][] = [
   ['flat.json', 'json', 'xlsx'],
 ];
 
+/** What each open file descriptor of this process points at; empty off Linux. */
 function fdTargets(): string[] {
   try {
     return readdirSync('/proc/self/fd').map((fd) => {
@@ -39,14 +40,6 @@ function fdTargets(): string[] {
     });
   } catch {
     return [];
-  }
-}
-
-function openFiles(): number {
-  try {
-    return readdirSync('/proc/self/fd').length;
-  } catch {
-    return -1;
   }
 }
 
@@ -62,7 +55,6 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
     settings: { concurrency: { light: 3, heavy: 1 } },
     keepEvents: false,
   });
-  const fdBefore = openFiles();
   const targetsBefore = fdTargets();
   const samples: number[] = [];
   const heaps: number[] = [];
@@ -129,13 +121,14 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
     `heap lowest early ${early.toFixed(1)} MB, late ${late.toFixed(1)} MB; rss samples ${samples.join(', ')} MB`,
   );
   assert.ok(growth < 50, `the heap grew by ${growth.toFixed(1)} MB`);
-  if (fdBefore >= 0) {
+  if (targetsBefore.length > 0) {
     // Pipes to workers that just exited close a moment later.
-    await waitFor(() => openFiles() <= fdBefore + 5, 5000);
-    const extra = fdTargets().filter((x) => !targetsBefore.includes(x));
+    await waitFor(() => fdTargets().length <= targetsBefore.length + 5, 5000);
+    const targets = fdTargets();
+    const extra = targets.filter((x) => !targetsBefore.includes(x));
     assert.ok(
-      openFiles() <= fdBefore + 5,
-      `open files ${fdBefore} → ${openFiles()}: ${extra.join(', ')}`,
+      targets.length <= targetsBefore.length + 5,
+      `open files ${targetsBefore.length} → ${targets.length}: ${extra.join(', ')}`,
     );
   }
 });
