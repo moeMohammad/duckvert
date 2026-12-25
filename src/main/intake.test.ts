@@ -50,7 +50,6 @@ test('U-INT-04 twenty launches within 300 ms make one batch, in order, without d
   const intake = createIntake({
     inspect: fakeInspect,
     deliver: (r) => batches.push(r.files.map((f) => f.path)),
-    now: () => Date.now(),
   });
   intake.ready();
   const paths = Array.from({ length: 20 }, (_, i) => `/f/${i}.png`);
@@ -90,7 +89,6 @@ test('U-INT-06 files that arrive before the renderer is ready are held until it 
   const intake = createIntake({
     inspect: fakeInspect,
     deliver: (r) => batches.push(r.files.map((f) => f.path)),
-    delayMs: 1,
   });
   intake.add(['/early.png']);
   await intake.settled();
@@ -113,7 +111,6 @@ test('U-INT-07 open-file events before the app is ready are collected', async ()
   const intake = createIntake({
     inspect: fakeInspect,
     deliver: (r) => batches.push(r.files.map((f) => f.path)),
-    delayMs: 1,
   });
   intake.add(['/Users/u/a.heic']);
   intake.add(['/Users/u/b.mov']);
@@ -129,7 +126,6 @@ test('U-INT-08 paths that do not exist are reported as unsupported entries', asy
   const intake = createIntake({
     inspect: (p) => inspectPaths(p),
     deliver: (r) => batches.push(r),
-    delayMs: 1,
   });
   intake.ready();
   intake.add([missing]);

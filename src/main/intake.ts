@@ -5,9 +5,9 @@
 import { isAbsolute, resolve } from 'node:path';
 import type { InspectResult } from '../shared/ipc.ts';
 
-export const INTAKE_DELAY_MS = 300;
+const INTAKE_DELAY_MS = 300;
 /** A steady stream of launches still produces a batch at least this often. */
-export const INTAKE_MAX_WAIT_MS = 2000;
+const INTAKE_MAX_WAIT_MS = 2000;
 
 /**
  * Paths in an argument list. Flags (anything starting with `-`, which includes Chromium's own
@@ -36,16 +36,10 @@ export interface IntakeDeps {
   inspect(paths: string[]): Promise<InspectResult>;
   /** Send a batch to the renderer (and bring the window forward). */
   deliver(result: InspectResult): void;
-  delayMs?: number;
-  maxWaitMs?: number;
-  now?(): number;
   log?(message: string, data?: unknown): void;
 }
 
 export function createIntake(deps: IntakeDeps) {
-  const delay = deps.delayMs ?? INTAKE_DELAY_MS;
-  const maxWait = deps.maxWaitMs ?? INTAKE_MAX_WAIT_MS;
-  const now = deps.now ?? Date.now;
   let pending: string[] = [];
   let seen = new Set<string>();
   let firstAt = 0;
@@ -81,9 +75,12 @@ export function createIntake(deps: IntakeDeps) {
         added = true;
       }
       if (!added) return;
-      if (timer === null) firstAt = now();
+      if (timer === null) firstAt = Date.now();
       else clearTimeout(timer);
-      const wait = Math.max(0, Math.min(delay, firstAt + maxWait - now()));
+      const wait = Math.max(
+        0,
+        Math.min(INTAKE_DELAY_MS, firstAt + INTAKE_MAX_WAIT_MS - Date.now()),
+      );
       timer = setTimeout(flush, wait);
     },
     /** The renderer can take files now: deliver everything held, then deliver directly. */

@@ -66,9 +66,10 @@ functions (unit), and rendered behaviour through the real app (end-to-end).
 
 These are requirements on the application code, checked in review.
 
-- Logic in `src/main` takes what it needs as parameters: folders (`userDataDir`), a clock,
+- Logic in `src/main` takes what it needs as parameters: folders (`userDataDir`),
   a `spawn` function, a `fetch` function, the platform string. Only `src/main/index.ts` and
-  `ipc.ts` read them from Electron. This lets `node:test` exercise the queue, staging,
+  `ipc.ts` read them from Electron. Time is `Date.now` and `setTimeout`, which tests replace
+  with `mock.timers`; the logger and the updater take a `now` instead. This lets `node:test` exercise the queue, staging,
   engine manager, intake and shell integration without starting Electron.
 - Every argument list for an engine is built by a pure function that returns `string[]`,
   separate from the code that runs it.
