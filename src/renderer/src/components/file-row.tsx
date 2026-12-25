@@ -111,7 +111,7 @@ function JobState({ row, job, actions }: { row: FileRow; job: Job; actions: RowA
           >
             {UI.retry}
           </button>
-          {details && <DetailsDialog job={job} open={details} onClose={() => setDetails(false)} />}
+          {details && <DetailsDialog job={job} onClose={() => setDetails(false)} />}
         </>
       )}
     </div>
@@ -201,7 +201,6 @@ function FileRowView({
           {optionsOpen && row.target && (
             <Modal
               title={`${UI.options}: ${formatLabel(row.file.format)} → ${formatLabel(row.target)}`}
-              open
               onClose={() => setOptionsOpen(false)}
             >
               <OptionForm

@@ -5,13 +5,11 @@ import { UI } from '../lib/messages.ts';
 
 export function Modal({
   title,
-  open,
   onClose,
   children,
   footer,
 }: {
   title: string;
-  open: boolean;
   onClose(): void;
   children: ReactNode;
   footer?: ReactNode;
@@ -20,14 +18,10 @@ export function Modal({
   const opener = useRef<Element | null>(null);
   useEffect(() => {
     const d = ref.current;
-    if (!d) return;
-    if (open && !d.open) {
-      opener.current = document.activeElement;
-      d.showModal();
-    } else if (!open && d.open) {
-      d.close();
-    }
-  }, [open]);
+    if (!d || d.open) return;
+    opener.current = document.activeElement;
+    d.showModal();
+  }, []);
   return (
     <dialog
       ref={ref}

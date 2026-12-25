@@ -3,15 +3,7 @@ import type { Job } from '../../../shared/jobs.ts';
 import { errorMessage, UI } from '../lib/messages.ts';
 import { Modal } from './modal.tsx';
 
-export function DetailsDialog({
-  job,
-  open,
-  onClose,
-}: {
-  job: Job;
-  open: boolean;
-  onClose(): void;
-}) {
+export function DetailsDialog({ job, onClose }: { job: Job; onClose(): void }) {
   const [copied, setCopied] = useState(false);
   const log = [
     job.error ? `${job.error.code}: ${job.error.message}` : '',
@@ -22,7 +14,6 @@ export function DetailsDialog({
   return (
     <Modal
       title={UI.details}
-      open={open}
       onClose={onClose}
       footer={
         <button
