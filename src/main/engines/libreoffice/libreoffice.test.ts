@@ -11,6 +11,7 @@ import {
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { testContext } from '../../../../tests/helpers/context.ts';
+import { ar } from '../../../../tests/helpers/fake-libreoffice.ts';
 import { httpFixtureServer } from '../../../../tests/helpers/http-server.ts';
 import { tempDir } from '../../../../tests/helpers/temp.ts';
 import { convertFilter, inputFilter } from '../../../converters/office/filters.ts';
@@ -697,42 +698,6 @@ test('U-LO-24 the profile path becomes a valid file URL on every platform', () =
     'file:///Users/u/Library/Application%20Support/Duckvert/lo',
   );
 });
-
-function ar(members: [string, Buffer][], style: 'gnu' | 'bsd' = 'gnu'): Buffer {
-  const parts: Buffer[] = [Buffer.from('!<arch>\n', 'latin1')];
-  const longNames = members.filter(([n]) => n.length > 15);
-  let table = '';
-  const offsets = new Map<string, number>();
-  if (style === 'gnu' && longNames.length > 0) {
-    for (const [n] of longNames) {
-      offsets.set(n, table.length);
-      table += `${n}/\n`;
-    }
-    parts.push(header('//', table.length), Buffer.from(table, 'latin1'));
-    if (table.length % 2) parts.push(Buffer.from('\n'));
-  }
-  for (const [name, data] of members) {
-    let field = `${name}/`;
-    let body = data;
-    if (name.length > 15) {
-      if (style === 'gnu') field = `/${offsets.get(name)}`;
-      else {
-        field = `#1/${Buffer.byteLength(name)}`;
-        body = Buffer.concat([Buffer.from(name), data]);
-      }
-    }
-    parts.push(header(field, body.length), body);
-    if (body.length % 2) parts.push(Buffer.from('\n'));
-  }
-  return Buffer.concat(parts);
-}
-
-function header(name: string, size: number): Buffer {
-  return Buffer.from(
-    `${name.padEnd(16)}${'0'.padEnd(12)}${'0'.padEnd(6)}${'0'.padEnd(6)}${'100644'.padEnd(8)}${String(size).padEnd(10)}\`\n`,
-    'latin1',
-  );
-}
 
 test('U-AR-01 members are listed and read; odd-length members are padded', () => {
   const data = ar([

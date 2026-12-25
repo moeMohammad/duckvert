@@ -110,20 +110,41 @@ Call $db 'Commit' $null | Out-Null
 [GC]::WaitForPendingFinalizers()
 `;
 
-function header(name: string, size: number): Buffer {
-  return Buffer.from(
-    `${`${name}/`.padEnd(16)}${'0'.padEnd(12)}${'0'.padEnd(6)}${'0'.padEnd(6)}${'100644'.padEnd(8)}${String(size).padEnd(10)}\`\n`,
-    'latin1',
-  );
-}
-
-export function arArchive(members: [string, Buffer][]): Buffer {
+/** An ar archive; names over 15 characters are stored the GNU or the BSD way. */
+export function ar(members: [string, Buffer][], style: 'gnu' | 'bsd' = 'gnu'): Buffer {
   const parts: Buffer[] = [Buffer.from('!<arch>\n', 'latin1')];
+  const longNames = members.filter(([n]) => n.length > 15);
+  let table = '';
+  const offsets = new Map<string, number>();
+  if (style === 'gnu' && longNames.length > 0) {
+    for (const [n] of longNames) {
+      offsets.set(n, table.length);
+      table += `${n}/\n`;
+    }
+    parts.push(header('//', table.length), Buffer.from(table, 'latin1'));
+    if (table.length % 2) parts.push(Buffer.from('\n'));
+  }
   for (const [name, data] of members) {
-    parts.push(header(name, data.length), data);
-    if (data.length % 2) parts.push(Buffer.from('\n'));
+    let field = `${name}/`;
+    let body = data;
+    if (name.length > 15) {
+      if (style === 'gnu') field = `/${offsets.get(name)}`;
+      else {
+        field = `#1/${Buffer.byteLength(name)}`;
+        body = Buffer.concat([Buffer.from(name), data]);
+      }
+    }
+    parts.push(header(field, body.length), body);
+    if (body.length % 2) parts.push(Buffer.from('\n'));
   }
   return Buffer.concat(parts);
+}
+
+function header(name: string, size: number): Buffer {
+  return Buffer.from(
+    `${name.padEnd(16)}${'0'.padEnd(12)}${'0'.padEnd(6)}${'0'.padEnd(6)}${'100644'.padEnd(8)}${String(size).padEnd(10)}\`\n`,
+    'latin1',
+  );
 }
 
 function tar(args: string[], cwd: string) {
@@ -241,7 +262,7 @@ export function makeFakeLibreOffice(workDir: string): FakePackage {
   mkdirSync(join(workDir, 'control'), { recursive: true });
   writeFileSync(join(workDir, 'control', 'control'), 'Package: fake\n');
   tar(['-cJf', join(workDir, 'control.tar.xz'), '.'], join(workDir, 'control'));
-  const deb = arArchive([
+  const deb = ar([
     ['debian-binary', Buffer.from('2.0\n')],
     ['control.tar.xz', readFileSync(join(workDir, 'control.tar.xz'))],
     ['data.tar.xz', readFileSync(join(workDir, 'data.tar.xz'))],
