@@ -766,6 +766,7 @@ every route's conversion five times instead of twice.
 | I-PDF-18 | Compress leaves the CMYK image untouched and still produces a valid file |
 | I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
+| I-PDF-23 | Split: a part holds no page content or form box of another page, although links, `/P` entries and a shared form field lead there; overlapping ranges still get whole pages |
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 | I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
 

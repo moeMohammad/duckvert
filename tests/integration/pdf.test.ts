@@ -1,9 +1,9 @@
 // I-PDF: images → PDF, merge, split, PDF → images and text, and the PDF error cases.
 import assert from 'node:assert/strict';
-import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
-import { PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
+import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
 import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
@@ -176,6 +176,73 @@ test('I-PDF-07 split by ranges, every N pages and one per page', async (t) => {
     await Promise.all(ranges.job.outputs.map(async (o) => (await probePdf(o.path)).pages)),
     [2, 1],
   );
+});
+
+test('I-PDF-23 a part holds nothing of the pages its links and form fields lead to', async (t) => {
+  const doc = await PDFDocument.create();
+  const pages = [1, 2, 3, 4].map(() => doc.addPage([200, 200]));
+  const { context } = doc;
+  // Each page draws its own marker, uncompressed, so a part can be searched for it.
+  pages.forEach((page, i) => {
+    page.node.set(PDFName.of('Contents'), context.register(context.stream(`% MARKER-${i + 1}\n`)));
+  });
+  const link = (entry: Record<string, unknown>) =>
+    context.register(
+      context.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 50, 50], ...entry } as never),
+    );
+  const refs = pages.map((p) => p.ref);
+  // Page 1 is a table of contents; the others link back to it. One field has a box on every page.
+  const field = context.nextRef();
+  const widgets = pages.map((p, i) =>
+    context.register(
+      context.obj({
+        Type: 'Annot',
+        Subtype: 'Widget',
+        Rect: [60, 60, 90, 90],
+        P: p.ref,
+        Parent: field,
+        AP: { N: context.register(context.stream(`% WIDGET-${i + 1}\n`)) },
+      }),
+    ),
+  );
+  context.assign(field, context.obj({ FT: 'Tx', Kids: widgets }));
+  pages.forEach((page, i) => {
+    const links =
+      i === 0
+        ? [
+            link({ Dest: [refs[1], 'Fit'] }),
+            link({ A: { S: 'GoTo', D: [refs[2], 'Fit'] } }),
+            link({ Dest: [refs[3], 'Fit'] }),
+          ]
+        : [link({ Dest: [refs[0], 'Fit'] })];
+    page.node.set(PDFName.of('Annots'), context.obj([...links, widgets[i] as never]));
+  });
+  const src = join(await tempDir(t), 'linked.pdf');
+  writeFileSync(src, await doc.save());
+
+  const markers = async (path: string) => {
+    const part = await PDFDocument.load(readFileSync(path));
+    const found = new Set<string>();
+    for (const [, object] of part.context.enumerateIndirectObjects()) {
+      if (!(object instanceof PDFRawStream)) continue;
+      const text = Buffer.from(decodePDFRawStream(object).decode()).toString('latin1');
+      for (const m of text.match(/(MARKER|WIDGET)-\d/g) ?? []) found.add(m);
+    }
+    return [...found].sort();
+  };
+  const single = await job(t, 'split', [[src, 'pdf']], 'pdf', { mode: 'single' });
+  ok(single.job);
+  assert.deepEqual(
+    await Promise.all(single.job.outputs.map((o) => markers(o.path))),
+    [1, 2, 3, 4].map((n) => [`MARKER-${n}`, `WIDGET-${n}`]),
+  );
+  // Overlapping groups: a page used before is whole again the next time.
+  const ranges = await job(t, 'split', [[src, 'pdf']], 'pdf', { mode: 'ranges', ranges: '1-2,2' });
+  ok(ranges.job);
+  assert.deepEqual(await Promise.all(ranges.job.outputs.map((o) => markers(o.path))), [
+    ['MARKER-1', 'MARKER-2', 'WIDGET-1', 'WIDGET-2'],
+    ['MARKER-2', 'WIDGET-2'],
+  ]);
 });
 
 test('I-PDF-08 an open-ended range and overlapping ranges', async (t) => {

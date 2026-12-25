@@ -253,7 +253,8 @@ Behaviour:
 - When one file makes **Merge** or **Images to PDF** fail, the message names that file.
 - **Split** writes one file per group into a folder named after the source
   (`<name>-001.pdf`, …). Ranges may overlap and may be open (`10-`); a range past the last page
-  fails before anything is written.
+  fails before anything is written. A part holds only its own pages: links to other pages stop
+  working instead of bringing those pages along.
 - **PDF to images** renders on a white background at the DPI (page size × DPI / 72, rounded),
   one page at a time, into a folder named after the source.
 - **PDF to text** separates pages with a blank line.
