@@ -377,7 +377,8 @@ else stays text. CDATA is read as text and namespace prefixes are kept in key na
 (`dc:title`). A document that declares entities (`<!ENTITY`) is refused as `input-corrupt`,
 which stops entity-expansion bombs. A file that is `<rows><row>…</row></rows>`, the shape
 Duckvert writes, reads back as the array of rows. Element names that are not valid XML are
-replaced (`bad name` → `bad_name`) with a warning. XML → tabular uses the first repeated
+replaced (`bad name` → `bad_name`) with a warning; if two fields would get the same name, the
+later one gets a number (`bad_name_2`). XML → tabular uses the first repeated
 element as the rows.
 
 JSON: numbers too large to hold exactly (integers past 2^53) are kept as text with a warning;

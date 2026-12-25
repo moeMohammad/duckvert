@@ -492,7 +492,7 @@ assigned in that order, plus:
 | U-DAT-10 | YAML output: strings that look like numbers or booleans are quoted so they round-trip |
 | U-DAT-11 | XML → tree: attributes as `@_name`, text as `#text`, repeated elements as arrays, CDATA as text, namespaces kept in names |
 | U-DAT-12 | XML → tabular finds the first repeated element; a document without one fails with `shape-mismatch` |
-| U-DAT-13 | Tree → XML: root and row names from options; keys that are not valid element names are sanitised with a warning; text is escaped |
+| U-DAT-13 | Tree → XML: root and row names from options; keys that are not valid element names are sanitised with a warning, stay distinct and are the same in every row; letters of every script are valid; text is escaped |
 | U-DAT-14 | XML with a DOCTYPE entity bomb is rejected quickly with bounded memory |
 | U-DAT-15 | Round trips are lossless for the fixtures: csv→json→csv, json→yaml→json, json→xml→json (for XML-safe data), csv→xlsx→csv |
 | U-DAT-16 | Byte-order marks on input for csv, json and xml are accepted; a Latin-1 file produces a warning about encoding rather than silent garbage |

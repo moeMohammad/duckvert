@@ -209,6 +209,21 @@ test('U-DAT-13 tree → XML: root and row names, invalid names sanitised with a 
     /<people><person><bad_name>a &lt; b &amp; c<\/bad_name><ok>1<\/ok><\/person><\/people>/,
   );
   assert.equal(w[0]?.code, 'xml-names-sanitised');
+
+  // Names that would become equal stay apart, and a field has one name in every row.
+  const names: Warning[] = [];
+  const rows = [{ 'a b': 1, a_b: 2, 'a?b': 3 }, { 'a?b': 4 }];
+  assert.match(
+    writeXml(rows, { root: 'rows', row: 'row', indent: 0 }, names),
+    /<row><a_b_2>1<\/a_b_2><a_b>2<\/a_b><a_b_3>3<\/a_b_3><\/row><row><a_b_3>4<\/a_b_3><\/row>/,
+  );
+  assert.match(names[0]?.message ?? '', /^2 field names/);
+
+  // XML allows letters of every script, so these headers are not touched.
+  const intl = [{ 姓名: 'Li', 年龄: 30, اسم: 'x', größe: 1 }];
+  const none: Warning[] = [];
+  assert.deepEqual(readXml(writeXml(intl, { root: 'rows', row: 'row', indent: 0 }, none)), intl);
+  assert.deepEqual(none, []);
 });
 
 test('U-DAT-14 an XML entity bomb is refused quickly', () => {

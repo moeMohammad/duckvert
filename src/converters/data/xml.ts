@@ -3,7 +3,13 @@
 import { XMLBuilder, XMLParser } from 'fast-xml-parser';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 
-const NAME = /^[A-Za-z_][\w.-]*(:[A-Za-z_][\w.-]*)?$/;
+// XML 1.0 names, without the colon (it separates a prefix) and the characters past U+FFFF.
+const NAME_START =
+  'A-Za-z_\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u02FF\\u0370-\\u037D\\u037F-\\u1FFF\\u200C\\u200D\\u2070-\\u218F\\u2C00-\\u2FEF\\u3001-\\uD7FF\\uF900-\\uFDCF\\uFDF0-\\uFFFD';
+const NAME_CHAR = `${NAME_START}\\d.\\u00B7\\u0300-\\u036F\\u203F\\u2040-`;
+const NAME = new RegExp(`^[${NAME_START}][${NAME_CHAR}]*(:[${NAME_START}][${NAME_CHAR}]*)?$`);
+const STARTS_NAME = new RegExp(`^[${NAME_START}]`);
+const NOT_NAME_CHAR = new RegExp(`[^${NAME_CHAR}]`, 'gu');
 
 export function readXml(text: string, rootName = 'rows', rowName = 'row'): unknown {
   if (/<!ENTITY/i.test(text))
@@ -68,19 +74,41 @@ function typed(v: unknown): unknown {
   return v;
 }
 
-function sanitiseNames(v: unknown, changed: { n: number }): unknown {
-  if (Array.isArray(v)) return v.map((x) => sanitiseNames(x, changed));
+function collectNames(v: unknown, names: Set<string>): void {
+  if (typeof v !== 'object' || v === null) return;
+  if (Array.isArray(v)) for (const x of v) collectNames(x, names);
+  else
+    for (const [k, x] of Object.entries(v)) {
+      names.add(k);
+      collectNames(x, names);
+    }
+}
+
+/**
+ * An XML name for every field name that is not one. The whole document shares the map, so a field
+ * has the same element name in every row, and two fields never get the same one.
+ */
+function safeNames(value: unknown): Map<string, string> {
+  const names = new Set<string>();
+  collectNames(value, names);
+  const safe = new Map<string, string>();
+  for (const name of [...names]) {
+    if (name.startsWith('@_') || name === '#text' || NAME.test(name)) continue;
+    const cleaned = name.replace(NOT_NAME_CHAR, '_');
+    const base = STARTS_NAME.test(cleaned) ? cleaned : `_${cleaned}`;
+    let free = base;
+    for (let n = 2; names.has(free); n++) free = `${base}_${n}`;
+    names.add(free);
+    safe.set(name, free);
+  }
+  return safe;
+}
+
+function renameFields(v: unknown, safe: Map<string, string>): unknown {
+  if (Array.isArray(v)) return v.map((x) => renameFields(x, safe));
   if (typeof v !== 'object' || v === null) return v;
   const o: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(v)) {
-    let key = k;
-    if (!k.startsWith('@_') && k !== '#text' && !NAME.test(k)) {
-      key = k.replace(/[^\w.-]/g, '_');
-      if (!/^[A-Za-z_]/.test(key)) key = `_${key}`;
-      changed.n++;
-    }
-    o[key] = sanitiseNames(x, changed);
-  }
+  for (const [k, x] of Object.entries(v)) o[safe.get(k) ?? k] = renameFields(x, safe);
   return o;
 }
 
@@ -91,12 +119,12 @@ export function writeXml(
 ): string {
   if (!NAME.test(o.root) || !NAME.test(o.row))
     throw new ConvertError('unsupported-route', 'The element names are not valid XML names.');
-  const changed = { n: 0 };
-  const clean = sanitiseNames(value, changed);
-  if (changed.n > 0) {
+  const safe = safeNames(value);
+  const clean = safe.size === 0 ? value : renameFields(value, safe);
+  if (safe.size > 0) {
     warnings.push({
       code: 'xml-names-sanitised',
-      message: `${changed.n} field name${changed.n === 1 ? ' was' : 's were'} changed to be valid XML.`,
+      message: `${safe.size} field name${safe.size === 1 ? ' was' : 's were'} changed to be valid XML.`,
     });
   }
   const body = Array.isArray(clean)
