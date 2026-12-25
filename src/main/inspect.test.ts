@@ -8,7 +8,6 @@ import { tempDir } from '../../tests/helpers/temp.ts';
 import { FORMATS } from '../shared/formats.ts';
 import {
   detectFromBytes,
-  expandPaths,
   HEAD_BYTES,
   inspectFile,
   inspectPaths,
@@ -394,6 +393,10 @@ test('U-DET-07 inspectFile fills size, category and the mismatch note', async (t
   });
 });
 
+/** Path and reason of every row, in order; a file that was recognised has no reason. */
+const rows = (result: Awaited<ReturnType<typeof inspectPaths>>) =>
+  result.files.map((f) => [f.path, f.reason]);
+
 async function touch(path: string, content = 'x'): Promise<void> {
   await writeFile(path, content);
 }
@@ -420,9 +423,13 @@ test('U-DET-09 folders expand recursively in stable sorted order, skipping hidde
     join(root, 'b-folder', 'z.txt'),
     join(root, 'c.txt'),
   ];
-  const first = await expandPaths([root]);
-  assert.deepEqual(first, { files: expected, truncated: false, errors: [] });
-  assert.deepEqual(await expandPaths([root]), first);
+  const first = await inspectPaths([root]);
+  assert.deepEqual(
+    rows(first),
+    expected.map((path) => [path, undefined]),
+  );
+  assert.equal(first.truncated, false);
+  assert.deepEqual(await inspectPaths([root]), first);
 });
 
 test('U-DET-09 explicitly given paths keep their order and are listed once', async (t) => {
@@ -431,30 +438,30 @@ test('U-DET-09 explicitly given paths keep their order and are listed once', asy
   await touch(join(root, 'z.txt'));
   await touch(join(root, '.explicit.txt'));
   await touch(join(root, 'folder', 'a.txt'));
-  const result = await expandPaths([
+  const result = await inspectPaths([
     join(root, 'z.txt'),
     join(root, 'folder'),
     join(root, '.explicit.txt'),
     join(root, 'folder', 'a.txt'),
   ]);
-  assert.deepEqual(result.files, [
-    join(root, 'z.txt'),
-    join(root, 'folder', 'a.txt'),
-    join(root, '.explicit.txt'),
+  assert.deepEqual(rows(result), [
+    [join(root, 'z.txt'), undefined],
+    [join(root, 'folder', 'a.txt'), undefined],
+    [join(root, '.explicit.txt'), undefined],
   ]);
 });
 
 test('U-DET-10 expansion stops at the file limit and reports that it was truncated', async (t) => {
   const root = await tempDir(t);
   for (let i = 0; i < 7; i++) await touch(join(root, `f${i}.txt`));
-  const cut = await expandPaths([root], 5);
+  const cut = await inspectPaths([root], 5);
   assert.equal(cut.files.length, 5);
   assert.equal(cut.truncated, true);
   assert.deepEqual(
-    cut.files,
-    [0, 1, 2, 3, 4].map((i) => join(root, `f${i}.txt`)),
+    rows(cut),
+    [0, 1, 2, 3, 4].map((i) => [join(root, `f${i}.txt`), undefined]),
   );
-  const exact = await expandPaths([root], 7);
+  const exact = await inspectPaths([root], 7);
   assert.equal(exact.files.length, 7);
   assert.equal(exact.truncated, false);
 });
@@ -466,9 +473,6 @@ test('U-DET-10 the default limit is 5,000 files', async (t) => {
   for (let i = 0; i < names.length; i += 500) {
     await Promise.all(names.slice(i, i + 500).map((name) => writeFile(name, '')));
   }
-  const result = await expandPaths([root]);
-  assert.equal(result.files.length, MAX_FILES);
-  assert.equal(result.truncated, true);
   const inspected = await inspectPaths([root]);
   assert.equal(inspected.files.length, MAX_FILES);
   assert.equal(inspected.truncated, true);
@@ -488,13 +492,11 @@ test('U-DET-11 a symlink loop does not hang and a symlink to a file is followed 
   await symlink(join(outside, 'target.txt'), join(root, 'sub', 'second-link.txt'));
   await symlink(join(outside, 'missing.txt'), join(root, 'broken.txt'));
 
-  const result = await expandPaths([root]);
-  assert.deepEqual(result.files, [join(root, 'link.txt'), join(root, 'sub', 'a.txt')]);
-  assert.deepEqual(result.errors, [
-    {
-      path: join(root, 'broken.txt'),
-      reason: 'This shortcut points to a file that does not exist',
-    },
+  const result = await inspectPaths([root]);
+  assert.deepEqual(rows(result), [
+    [join(root, 'broken.txt'), 'This shortcut points to a file that does not exist'],
+    [join(root, 'link.txt'), undefined],
+    [join(root, 'sub', 'a.txt'), undefined],
   ]);
   assert.equal(result.truncated, false);
 });
@@ -503,11 +505,6 @@ test('U-DET-12 a missing path yields an entry with a reason instead of throwing'
   const root = await tempDir(t);
   const missing = join(root, 'nope.png');
   await touch(join(root, 'ok.txt'), 'hello');
-  const expanded = await expandPaths([missing, join(root, 'ok.txt')]);
-  assert.deepEqual(expanded.files, [join(root, 'ok.txt')]);
-  assert.deepEqual(expanded.errors, [
-    { path: missing, reason: 'This file or folder could not be found' },
-  ]);
   const inspected = await inspectPaths([missing, join(root, 'ok.txt')]);
   assert.deepEqual(inspected.files, [
     {
@@ -545,25 +542,19 @@ test('U-DET-12 an unreadable file or folder yields a reason', { skip: cannotChmo
   await touch(lockedFile, 'secret');
   await chmod(lockedDir, 0o000);
   await chmod(lockedFile, 0o000);
-  let expanded: Awaited<ReturnType<typeof expandPaths>>;
   let inspected: Awaited<ReturnType<typeof inspectPaths>>;
   try {
-    expanded = await expandPaths([root]);
     inspected = await inspectPaths([root]);
   } finally {
     // Restore before tempDir's cleanup runs, or it cannot remove the folder.
     await chmod(lockedDir, 0o700);
     await chmod(lockedFile, 0o600);
   }
-  assert.deepEqual(expanded.files, [lockedFile]);
-  assert.deepEqual(expanded.errors, [
-    { path: lockedDir, reason: 'Duckvert is not allowed to read this file or folder' },
-  ]);
   assert.deepEqual(
-    inspected.files.map((f) => [f.name, f.format, f.reason]),
+    inspected.files.map((f) => [f.path, f.format, f.reason]),
     [
-      ['locked', null, 'Duckvert is not allowed to read this file or folder'],
-      ['secret.txt', null, 'Duckvert is not allowed to read this file or folder'],
+      [lockedDir, null, 'Duckvert is not allowed to read this file or folder'],
+      [lockedFile, null, 'Duckvert is not allowed to read this file or folder'],
     ],
   );
 });
@@ -628,5 +619,5 @@ test('U-DET-13 inspectFile refuses a named pipe instead of reading it', {
   const info = await inspectFile(fifo);
   assert.equal(info.format, null);
   assert.equal(info.reason, 'This is not a regular file');
-  assert.deepEqual((await expandPaths([root])).files, []);
+  assert.deepEqual((await inspectPaths([root])).files, []);
 });

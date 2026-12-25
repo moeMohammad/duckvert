@@ -532,20 +532,6 @@ async function expand(
   return { entries, truncated };
 }
 
-export async function expandPaths(
-  paths: string[],
-  maxFiles: number = MAX_FILES,
-): Promise<{ files: string[]; truncated: boolean; errors: { path: string; reason: string }[] }> {
-  const { entries, truncated } = await expand(paths, maxFiles);
-  const files: string[] = [];
-  const errors: { path: string; reason: string }[] = [];
-  for (const entry of entries) {
-    if ('reason' in entry) errors.push(entry);
-    else files.push(entry.path);
-  }
-  return { files, truncated, errors };
-}
-
 const INSPECT_CONCURRENCY = 16;
 
 /** Expand and inspect, keeping the expansion order; failures become unsupported rows. */
