@@ -247,7 +247,6 @@ export interface Route {
   from: string[];   // format IDs accepted as input
   to: string[];     // format IDs produced; empty for 'compress' (output = input format)
   arity: Arity;
-  minInputs?: number; // many-to-one only; default 2
 }
 
 export interface ConverterDescriptor {

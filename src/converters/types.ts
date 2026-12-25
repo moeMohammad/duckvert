@@ -12,8 +12,6 @@ export interface Route {
   /** Format IDs produced. For 'compress' this is empty: the output format equals the input's. */
   to: string[];
   arity: Arity;
-  /** Least number of inputs for many-to-one routes (default 2). */
-  minInputs?: number;
 }
 
 export interface ResolvedRoute {
@@ -133,7 +131,7 @@ export function routeMatches(
     case 'one-to-many':
       return fromFormats.length === 1;
     case 'many-to-one':
-      return fromFormats.length >= (route.minInputs ?? 2);
+      return fromFormats.length >= 2;
   }
 }
 

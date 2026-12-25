@@ -65,7 +65,7 @@ export const pdfFromImagesDescriptor: ConverterDescriptor = {
   lane: 'light',
   routes: [
     { op: 'convert', from: IMAGES_FOR_PDF, to: ['pdf'], arity: 'one-to-one' },
-    { op: 'merge', from: IMAGES_FOR_PDF, to: ['pdf'], arity: 'many-to-one', minInputs: 2 },
+    { op: 'merge', from: IMAGES_FOR_PDF, to: ['pdf'], arity: 'many-to-one' },
   ],
   options: () => FIELDS,
 };
