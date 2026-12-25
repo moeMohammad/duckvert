@@ -3,9 +3,9 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { fixture, hasFixture } from '../../../tests/helpers/fixtures.ts';
+import { rejectsWith } from '../../../tests/helpers/rejects.ts';
 import { seeded } from '../../../tests/helpers/seeded.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
-import { ConvertError, type ErrorCode } from '../../shared/jobs.ts';
 import { openZip, writeZip } from '../lib/zip.ts';
 import {
   type Cell,
@@ -109,17 +109,6 @@ async function rowsOf(t: T, data: string, extra: Omit<BookSpec, 'sheets'> = {}) 
   const file = await book(t, { ...extra, sheets: [{ name: 'S', data }] });
   const { sheets, warnings } = await readXlsx(file, { sheet: 'first' });
   return { rows: sheets[0]?.rows ?? [], warnings };
-}
-
-async function rejectsWith(promise: Promise<unknown>, code: ErrorCode): Promise<ConvertError> {
-  try {
-    await promise;
-  } catch (err) {
-    assert.ok(err instanceof ConvertError, `expected ConvertError, got ${String(err)}`);
-    assert.equal(err.code, code, err.message);
-    return err;
-  }
-  assert.fail(`expected rejection with ${code}`);
 }
 
 async function roundTrip(t: T, sheets: Sheet[]) {

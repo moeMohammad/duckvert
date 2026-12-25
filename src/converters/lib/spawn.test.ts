@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fakeEngineCommand } from '../../../tests/helpers/fake-engine.ts';
 import { processAlive, waitFor } from '../../../tests/helpers/process.ts';
+import { rejectsWith } from '../../../tests/helpers/rejects.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
-import { ConvertError, type ErrorCode } from '../../shared/jobs.ts';
+import type { ErrorCode } from '../../shared/jobs.ts';
 import {
   cleanEnv,
   killTreeArgs,
@@ -25,17 +26,6 @@ const POSIX_ONLY = { skip: process.platform === 'win32' ? 'POSIX only' : false }
 function runFake(args: string[], options?: RunOptions) {
   const { command, args: full } = fakeEngineCommand(args);
   return run(command, full, options);
-}
-
-async function rejectsWith(promise: Promise<unknown>, code: ErrorCode): Promise<ConvertError> {
-  try {
-    await promise;
-  } catch (err) {
-    assert.ok(err instanceof ConvertError, `expected ConvertError, got ${String(err)}`);
-    assert.equal(err.code, code, err.message);
-    return err;
-  }
-  assert.fail(`expected rejection with ${code}`);
 }
 
 /** Collects stdout lines and lets a test wait for one that matches. */

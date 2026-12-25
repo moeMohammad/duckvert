@@ -3,9 +3,10 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { crc32, deflateRawSync } from 'node:zlib';
+import { rejectsWith } from '../../../tests/helpers/rejects.ts';
 import { seeded } from '../../../tests/helpers/seeded.ts';
 import { tempDir } from '../../../tests/helpers/temp.ts';
-import { ConvertError, type ErrorCode } from '../../shared/jobs.ts';
+import { ConvertError } from '../../shared/jobs.ts';
 import { openZip, writeZip } from './zip.ts';
 
 // The builder writes exactly the bytes it is told to, so each refusal can be provoked alone.
@@ -125,17 +126,6 @@ async function saved(t: Parameters<typeof tempDir>[0], bytes: Buffer, name = 'a.
   const file = join(await tempDir(t), name);
   await writeFile(file, bytes);
   return file;
-}
-
-async function rejectsWith(promise: Promise<unknown>, code: ErrorCode): Promise<ConvertError> {
-  try {
-    await promise;
-  } catch (err) {
-    assert.ok(err instanceof ConvertError, `expected ConvertError, got ${String(err)}`);
-    assert.equal(err.code, code, err.message);
-    return err;
-  }
-  assert.fail(`expected rejection with ${code}`);
 }
 
 /** Opens, reads every entry and closes; the archive is closed even when a read fails. */
