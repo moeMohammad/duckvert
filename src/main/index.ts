@@ -236,7 +236,6 @@ async function start(): Promise<void> {
     emit: (event) => send('engines:event', event),
     ffmpeg: { version: () => ffmpegVersion(ffmpeg.ffmpeg) },
     settings: {
-      customPath: () => settings.get().libreoffice.customPath,
       setCustomPath: async (path) => {
         await settings.set({ libreoffice: { ...settings.get().libreoffice, customPath: path } });
       },

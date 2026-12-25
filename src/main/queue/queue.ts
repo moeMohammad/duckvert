@@ -151,10 +151,10 @@ export function createQueue(deps: QueueDeps): Queue {
       deps.emit({ type: 'updated', id: it.job.id, patch: structuredClone(changed) });
   };
 
-  const transition = (it: Internal, status: JobStatus, extra: Partial<Job> = {}): boolean => {
+  const transition = (it: Internal, status: JobStatus, extra: Partial<Job> = {}) => {
     if (!TRANSITIONS[it.job.status].includes(status)) {
       deps.log?.warn(`refused job transition ${it.job.status} → ${status} for ${it.job.id}`);
-      return false;
+      return;
     }
     if (it.progressTimer) {
       clearTimeout(it.progressTimer);
@@ -172,7 +172,6 @@ export function createQueue(deps: QueueDeps): Queue {
     if (status === 'done') summary.done++;
     if (status === 'failed') summary.failed++;
     if (status === 'cancelled') summary.cancelled++;
-    return true;
   };
 
   const updateProgressBar = () => {

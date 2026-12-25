@@ -21,13 +21,13 @@ export interface ManagerDeps {
       signal: AbortSignal,
     ): Promise<{ path: string; version: string }>;
     remove(): Promise<void>;
-    paths: { final: string; root: string };
+    paths: { final: string };
   } | null;
   pinned: PinnedDownload | null;
   profileDir: string;
   emit(event: EngineEvent): void;
   ffmpeg: { version(): Promise<string | null> };
-  settings: { customPath(): string | null; setCustomPath(path: string | null): Promise<void> };
+  settings: { setCustomPath(path: string | null): Promise<void> };
   probe(path: string): Promise<string | null>;
   /** Queue hooks. */
   onInstalled(): void;

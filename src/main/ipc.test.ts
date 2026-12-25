@@ -203,7 +203,7 @@ test('U-IPC-04 engines:libreoffice:setPath refuses a path that is not an existin
     profileDir: join(dir, 'p'),
     emit: () => {},
     ffmpeg: { version: async () => null },
-    settings: { customPath: () => null, setCustomPath: async (p) => void saved.push(p) },
+    settings: { setCustomPath: async (p) => void saved.push(p) },
     probe: async () => '26.8.3.1',
     onInstalled: () => {},
     onDeclined: () => {},
