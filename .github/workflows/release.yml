@@ -40,6 +40,9 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
+    env:
+      # Electron needs a display, which the Linux runners do not have.
+      XVFB: ${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a' || '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -73,13 +76,8 @@ jobs:
       - run: npm ci
       - name: Installers
         run: npm run dist
-      - name: Packaged-app tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:packaged
-        timeout-minutes: 20
       - name: Packaged-app tests
-        if: runner.os != 'Linux'
-        run: npm run test:packaged
+        run: ${{ env.XVFB }} npm run test:packaged
         timeout-minutes: 20
       # Names come from artifactName in electron-builder.yml (Duckvert-<version>-<arch>.<ext>).
       # The rpm and deb are kept here for testing but are not published.

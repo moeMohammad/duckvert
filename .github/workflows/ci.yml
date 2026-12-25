@@ -76,6 +76,8 @@ jobs:
       # electron-builder does not sign pull request builds by default, to protect certificates.
       # There are none here: the macOS signature is ad-hoc and needs no secret, and K-12 checks it.
       CSC_FOR_PULL_REQUEST: "true"
+      # Electron needs a display, which the Linux runners do not have.
+      XVFB: ${{ matrix.os == 'ubuntu-latest' && 'xvfb-run -a' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -126,15 +128,10 @@ jobs:
       - name: Fixtures
         run: npm run fixtures --if-present
 
-      # Markup → PDF tests start Electron for the print window, so Linux needs a display.
-      - name: Integration tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:integration
-        # A test file that never exits (a process left running) must not hold the runner for hours.
-        timeout-minutes: 40
+      # Markup → PDF tests start Electron for the print window.
       - name: Integration tests
-        if: runner.os != 'Linux'
-        run: npm run test:integration
+        run: ${{ env.XVFB }} npm run test:integration
+        # A test file that never exits (a process left running) must not hold the runner for hours.
         timeout-minutes: 40
 
       - name: Integration tests on sharp's WebAssembly build (as the app runs on Linux)
@@ -144,22 +141,12 @@ jobs:
 
       - run: npm run build
 
-      - name: End-to-end tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npx playwright test
-        timeout-minutes: 20
       - name: End-to-end tests
-        if: runner.os != 'Linux'
-        run: npx playwright test
+        run: ${{ env.XVFB }} npx playwright test
         timeout-minutes: 20
 
-      - name: Packaged-app end-to-end tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:e2e:packaged
-        timeout-minutes: 20
       - name: Packaged-app end-to-end tests
-        if: runner.os != 'Linux'
-        run: npm run test:e2e:packaged
+        run: ${{ env.XVFB }} npm run test:e2e:packaged
         timeout-minutes: 20
 
       # Linux publishes only the AppImage. The rpm and deb take three minutes to compress, no CI
@@ -171,13 +158,8 @@ jobs:
         if: runner.os != 'Linux'
         run: npm run dist
 
-      - name: Packaged-app tests (Linux)
-        if: runner.os == 'Linux'
-        run: xvfb-run -a npm run test:packaged
-        timeout-minutes: 20
       - name: Packaged-app tests
-        if: runner.os != 'Linux'
-        run: npm run test:packaged
+        run: ${{ env.XVFB }} npm run test:packaged
         timeout-minutes: 20
 
       - name: Upload test artifacts on failure
