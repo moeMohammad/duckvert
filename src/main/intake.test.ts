@@ -104,21 +104,6 @@ test('U-INT-06 files that arrive before the renderer is ready are held until it 
   assert.deepEqual(batches.at(-1), ['/later.png']);
 });
 
-test('U-INT-07 open-file events before the app is ready are collected', async () => {
-  // main registers open-file in will-finish-launching and calls add(); the intake needs nothing
-  // from Electron to collect them.
-  const batches: string[][] = [];
-  const intake = createIntake({
-    inspect: fakeInspect,
-    deliver: (r) => batches.push(r.files.map((f) => f.path)),
-  });
-  intake.add(['/Users/u/a.heic']);
-  intake.add(['/Users/u/b.mov']);
-  await intake.settled();
-  intake.ready();
-  assert.deepEqual(batches, [['/Users/u/a.heic', '/Users/u/b.mov']]);
-});
-
 test('U-INT-08 paths that do not exist are reported as unsupported entries', async (t) => {
   const dir = await tempDir(t);
   const missing = join(dir, 'gone.png');

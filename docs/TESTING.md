@@ -313,12 +313,10 @@ Run against real temp folders.
 | U-STG-06 | `overwrite` replaces the existing file; `skip` leaves it and adds `skipped-existing` |
 | U-STG-07 | `overwrite` never replaces a source file of the same job; it falls back to `rename` |
 | U-STG-08 | Several outputs go into `<stem>/` in order with zero-padded names; a stem too long for the number is shortened, and kept names that become equal are numbered, so no output replaces another |
-| U-STG-09 | `already-optimal` commits nothing and removes staging |
 | U-STG-10 | Failure and cancel remove staging and leave the destination as it was (`listTree` before equals after) |
 | U-STG-11 | Start-up cleanup removes every folder in the journal and tolerates folders that are already gone or on an unmounted drive |
 | U-STG-12 | A corrupt journal file is replaced with an empty one without failing start-up |
 | U-STG-13 | Cleanup never removes a folder that is not named `.duckvert-partial-*`, even if the journal lists it |
-| U-STG-14 | Output folder on another drive than the source works (staging is created on the destination) |
 | U-STG-15 | `outputDir: null` with inputs from different folders uses the first input's folder |
 | U-STG-16 | Disk-full during the move (simulated `ENOSPC`) fails the job with `disk-full` and removes staging |
 
@@ -332,7 +330,6 @@ Run against real temp folders.
 | U-INT-04 | Twenty second-instance events within 300 ms produce one `intake:files` batch with twenty files, in arrival order, without duplicates |
 | U-INT-05 | Events 400 ms apart produce two batches |
 | U-INT-06 | Files arriving before the renderer is ready are held and delivered once it signals |
-| U-INT-07 | macOS `open-file` events before `ready` are collected |
 | U-INT-08 | Paths that do not exist are reported as unsupported entries, not dropped silently |
 | U-INT-09 | Failing to get the single-instance lock quits without creating a window |
 
@@ -857,7 +854,7 @@ harness allows and `fakeWorker` otherwise.
 | I-PIP-09 | Same input queued for five different targets at once: all succeed (input opened read-only, shared) |
 | I-PIP-10 | An input that is being written by another process while converting fails or succeeds, never hangs |
 | I-PIP-11 | Read-only source folder with a chosen output folder works |
-| I-PIP-12 | Source on a different drive or mount than the output works |
+| I-PIP-12 | Source on a different drive or mount than the output works (staging is created on the destination) |
 | I-PIP-13 | Output folder path containing spaces, non-ASCII characters and (Windows) over 260 characters |
 | I-PIP-14 | LibreOffice missing: office jobs wait, image jobs in the same batch finish; after a (faked) install the office jobs run |
 

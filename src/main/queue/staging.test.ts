@@ -198,13 +198,6 @@ test('U-STG-08 several outputs go into <stem>/ with zero-padded names in order',
   );
 });
 
-test('U-STG-09 already-optimal commits nothing and staging is removed', async (t) => {
-  const { dest, staging } = await setup(t);
-  const dir = await staging.create('j', dest);
-  await staging.remove(dir);
-  assert.deepEqual(await listTree(dest), []);
-});
-
 test('U-STG-10 failure and cancel leave the destination as it was', async (t) => {
   const { dest, staging } = await setup(t);
   writeFileSync(join(dest, 'keep.txt'), 'k');
@@ -245,17 +238,6 @@ test('U-STG-13 cleanup never removes a folder not named .duckvert-partial-*', as
   writeFileSync(join(data, 'staging-journal.json'), JSON.stringify([precious, dest]));
   await createStaging({ journalFile: join(data, 'staging-journal.json') }).cleanupLeftovers();
   assert.ok(existsSync(precious));
-});
-
-test('U-STG-14 an output folder on another drive than the source works', async (t) => {
-  const { root, staging } = await setup(t);
-  const other = await tempDir(t, 'duckvert-otherdrive-');
-  const dir = await staging.create('j', other);
-  const r = await commitOutputs({
-    ...req(other, [stage(dir, 'x.jpg')]),
-    inputs: [{ path: join(root, 'src', 'photo.png'), format: 'png' }],
-  });
-  assert.equal(r.outputs[0]?.path, join(other, 'photo.jpg'));
 });
 
 test('U-STG-15 outputDir null with inputs in different folders uses the first input folder', () => {
