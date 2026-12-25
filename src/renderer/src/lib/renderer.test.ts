@@ -108,12 +108,8 @@ test('U-RND-04 targets for each readable format equal the routes in the descript
   }
   for (const [from, tos] of expected)
     assert.deepEqual(new Set(targetsFor('convert', from)), tos, from);
-  assert.deepEqual(
-    targetsFor('convert', 'png').sort(),
-    ['avif', 'bmp', 'gif', 'ico', 'jpg', 'pdf', 'tiff', 'webp']
-      .sort()
-      .filter((t) => expected.get('png')?.has(t)),
-  );
+  // Written out, so a target lost from the descriptors fails here.
+  assert.equal(targetsFor('convert', 'png').sort().join(), 'avif,bmp,gif,ico,jpg,pdf,tiff,webp');
 });
 
 test('U-RND-05 Convert all to offers targets valid for every file; empty for mixed categories', () => {
