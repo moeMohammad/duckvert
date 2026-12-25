@@ -111,9 +111,6 @@ export interface Job {
   warnings: Warning[];
   skipped?: 'already-optimal';
   error?: JobError;
-  createdAt: number;
-  startedAt?: number;
-  finishedAt?: number;
 }
 
 export type JobEvent =

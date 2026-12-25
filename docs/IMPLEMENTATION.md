@@ -390,7 +390,6 @@ export interface Job {
   warnings: Warning[];
   skipped?: 'already-optimal';
   error?: { code: ErrorCode; message: string; file?: string; log: string[] };
-  createdAt: number; startedAt?: number; finishedAt?: number;
 }
 
 export type ErrorCode =

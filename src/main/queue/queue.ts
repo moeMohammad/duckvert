@@ -167,7 +167,6 @@ export function createQueue(deps: QueueDeps): Queue {
     const changes: Partial<Job> = { ...extra, status };
     if (pending && status === 'done') changes.progress = 1;
     else if (pending && !('progress' in extra)) changes.progress = pending.fraction;
-    if (FINISHED_STATUSES.includes(status)) changes.finishedAt = now();
     patch(it, changes);
     if (status === 'queued') queued[it.job.lane].add(it.job.id);
     else queued[it.job.lane].delete(it.job.id);
@@ -287,7 +286,7 @@ export function createQueue(deps: QueueDeps): Queue {
   const start = async (it: Internal) => {
     const lane = it.job.lane;
     running[lane].add(it.job.id);
-    transition(it, 'running', { startedAt: now(), progress: null });
+    transition(it, 'running', { progress: null });
     let engines = deps.engines();
     try {
       if (it.needsEngine) {
@@ -390,7 +389,6 @@ export function createQueue(deps: QueueDeps): Queue {
         inputBytes,
         outputs: [],
         warnings: [],
-        createdAt: now(),
       },
       log: [],
       handle: null,

@@ -29,7 +29,6 @@ const job = (id: string, extra: Partial<Job> = {}): Job => ({
   inputBytes: 10,
   outputs: [],
   warnings: [],
-  createdAt: 1,
   ...extra,
 });
 
