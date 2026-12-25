@@ -18,15 +18,12 @@ import { documentWflow, workflowPath } from '../../src/main/shell-integration/ma
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { killTreeAndWait, waitFor } from '../helpers/process.ts';
 import { tempDir } from '../helpers/temp.ts';
+import { findPackagedApp, NOT_BUILT } from './packaged-app.ts';
 
 const SCRIPT = join(REPO_ROOT, 'scripts', 'install-local.mjs');
 const version = (
   JSON.parse(readFileSync(join(REPO_ROOT, 'package.json'), 'utf8')) as { version: string }
 ).version;
-const builtLinux = existsSync(join(REPO_ROOT, 'dist', 'linux-unpacked', 'duckvert'));
-const builtMac = ['mac-arm64', 'mac', 'mac-universal'].some((d) =>
-  existsSync(join(REPO_ROOT, 'dist', d, 'Duckvert.app')),
-);
 const builtWin = existsSync(join(REPO_ROOT, 'dist', `Duckvert-${version}-x64.exe`));
 
 function run(home: string, ...args: string[]) {
@@ -40,21 +37,15 @@ function run(home: string, ...args: string[]) {
 
 test('K-11 app:install adds the app to the menu for this user, and app:uninstall removes it', {
   skip:
-    process.platform === 'linux'
-      ? builtLinux
+    process.platform === 'win32'
+      ? !builtWin
+        ? `no dist/Duckvert-${version}-x64.exe; run npm run dist`
+        : process.env.CI !== 'true' && process.env.DUCKVERT_TEST_WIN_INSTALL !== '1'
+          ? 'runs in CI (or with DUCKVERT_TEST_WIN_INSTALL=1) so it does not touch a local install'
+          : false
+      : findPackagedApp()
         ? false
-        : 'no dist/linux-unpacked; run npm run app:install or electron-builder --dir'
-      : process.platform === 'darwin'
-        ? builtMac
-          ? false
-          : 'no dist/mac-arm64/Duckvert.app; run npm run app:install or electron-builder --dir'
-        : process.platform === 'win32'
-          ? !builtWin
-            ? `no dist/Duckvert-${version}-x64.exe; run npm run dist`
-            : process.env.CI !== 'true' && process.env.DUCKVERT_TEST_WIN_INSTALL !== '1'
-              ? 'runs in CI (or with DUCKVERT_TEST_WIN_INSTALL=1) so it does not touch a local install'
-              : false
-          : 'unsupported platform',
+        : NOT_BUILT,
 }, async (t) => {
   if (process.platform === 'win32') {
     const local = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
