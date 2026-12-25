@@ -364,16 +364,8 @@ export async function readHead(path: string): Promise<Uint8Array> {
   }
 }
 
-function errorCode(error: unknown): string | undefined {
-  if (typeof error === 'object' && error !== null && 'code' in error) {
-    const { code } = error;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
-}
-
 function reasonFor(error: unknown): string {
-  const code = errorCode(error);
+  const code = (error as NodeJS.ErrnoException).code;
   if (code === 'ENOENT' || code === 'ENOTDIR') return MSG.notFound;
   if (code === 'EACCES' || code === 'EPERM') return MSG.noPermission;
   return MSG.unreadable;
@@ -481,7 +473,10 @@ async function expand(
         } catch (error) {
           entries.push({
             path,
-            reason: errorCode(error) === 'ENOENT' ? MSG.brokenLink : reasonFor(error),
+            reason:
+              (error as NodeJS.ErrnoException).code === 'ENOENT'
+                ? MSG.brokenLink
+                : reasonFor(error),
           });
           continue;
         }
