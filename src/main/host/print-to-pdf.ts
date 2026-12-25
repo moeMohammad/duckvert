@@ -29,13 +29,15 @@ export interface RequestInfo {
   resourceType: string;
 }
 
-function realOrResolved(p: string, real: (p: string) => string): string {
+function realOrResolved(p: string): string {
   const abs = resolve(p);
   const missing: string[] = [];
   let cur = abs;
   for (;;) {
     try {
-      return missing.length === 0 ? real(cur) : join(real(cur), ...missing.reverse());
+      return missing.length === 0
+        ? realpathSync(cur)
+        : join(realpathSync(cur), ...missing.reverse());
     } catch {
       const parent = dirname(cur);
       if (parent === cur) return abs;
@@ -50,11 +52,7 @@ function realOrResolved(p: string, real: (p: string) => string): string {
  * resolving `..` and symlinks), or a data: URL used as a sub-resource (an inline image).
  * Nothing else: no http, https, ws, ftp, blob or other schemes, and no file: URL with a host.
  */
-export function isAllowedPrintRequest(
-  req: RequestInfo,
-  folders: readonly string[],
-  real: (p: string) => string = realpathSync,
-): boolean {
+export function isAllowedPrintRequest(req: RequestInfo, folders: readonly string[]): boolean {
   let url: URL;
   try {
     url = new URL(req.url);
@@ -73,9 +71,9 @@ export function isAllowedPrintRequest(
     return false;
   }
   if (/^[\\/]{2}/.test(path)) return false;
-  const target = realOrResolved(path, real);
+  const target = realOrResolved(path);
   return folders.some((folder) => {
-    const rel = relative(realOrResolved(folder, real), target);
+    const rel = relative(realOrResolved(folder), target);
     return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
   });
 }

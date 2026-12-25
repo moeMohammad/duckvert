@@ -12,7 +12,6 @@ export interface LinuxEnv {
   env: Record<string, string | undefined>;
   home: string;
   execPath: string;
-  exists?(path: string): boolean;
 }
 
 export function dataHome(env: Record<string, string | undefined>, home: string): string {
@@ -132,10 +131,9 @@ function fileManagerCount(list: Artefact[], data: string): number {
 }
 
 export function createLinuxIntegration(o: LinuxEnv): ShellIntegration {
-  const exists = o.exists ?? existsSync;
   const data = dataHome(o.env, o.home);
   const exe = linuxExecutable(o.env, o.execPath);
-  const artefacts = () => linuxArtefacts({ exe, data, exists });
+  const artefacts = () => linuxArtefacts({ exe, data, exists: existsSync });
   return {
     async status() {
       const list = artefacts();
