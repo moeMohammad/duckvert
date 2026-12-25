@@ -67,7 +67,6 @@ export interface QueueDeps {
   platform: NodeJS.Platform;
   statBytes(path: string): Promise<number>;
   newId(): string;
-  now?: () => number;
   log?: { warn(message: string, data?: unknown): void };
   rememberOptions?(key: string, values: Record<string, OptionValue>): void;
   onDrained?(summary: DrainSummary): void;
@@ -113,7 +112,6 @@ export function shouldNotify(summary: DrainSummary, focused: boolean, enabled: b
 }
 
 export function createQueue(deps: QueueDeps): Queue {
-  const now = deps.now ?? Date.now;
   const jobs = new Map<string, Internal>();
   let order: string[] = [];
   const running: Record<Lane, Set<string>> = {
@@ -274,11 +272,11 @@ export function createQueue(deps: QueueDeps): Queue {
       const p = it.pendingProgress;
       if (!p || it.job.status !== 'running') return;
       it.pendingProgress = null;
-      it.lastProgressAt = now();
+      it.lastProgressAt = Date.now();
       patch(it, { progress: p.fraction, ...(p.note === undefined ? {} : { note: p.note }) });
       updateProgressBar();
     };
-    const wait = it.lastProgressAt + PROGRESS_INTERVAL_MS - now();
+    const wait = it.lastProgressAt + PROGRESS_INTERVAL_MS - Date.now();
     if (wait <= 0) flush();
     else if (!it.progressTimer) it.progressTimer = setTimeout(flush, wait);
   };

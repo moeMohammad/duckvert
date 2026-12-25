@@ -104,7 +104,6 @@ function harness(
     platform: 'linux',
     statBytes: async () => 100,
     newId: () => `j${++id}`,
-    now: () => Date.now(),
     log: { warn: () => {} },
     onDrained: (s) => drained.push(s),
     onProgressBar: (v) => bar.push(v),

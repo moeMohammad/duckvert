@@ -48,7 +48,6 @@ function fakeQueue(behaviour: Parameters<typeof fakeWorkers>[0], light: number) 
     platform: 'linux',
     statBytes: async () => 1,
     newId: () => `j${++n}`,
-    now: () => Date.now(),
   });
   return { queue, events };
 }
