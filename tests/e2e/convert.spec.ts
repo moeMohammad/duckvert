@@ -81,19 +81,7 @@ test('E-CNV-05 Convert all to sets every row and is hidden for mixed categories'
   await run.page.getByLabel('Convert all to').selectOption('webp');
   await expect(run.page.getByLabel('Target format for a.png')).toHaveValue('webp');
   await expect(run.page.getByLabel('Target format for b.jpg')).toHaveValue('webp');
-  const mp4 = join(dir, 'clip.mp4');
-  spawnSync(FFMPEG.ffmpeg, [
-    '-v',
-    'error',
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=64x48:d=0.2',
-    '-pix_fmt',
-    'yuv420p',
-    mp4,
-  ]);
-  await addFiles(run, [mp4]);
+  await addFiles(run, [copy('clip.mp4')]);
   await expect(run.page.locator('.file-row')).toHaveCount(3);
   await expect(run.page.getByLabel('Convert all to')).toHaveCount(0);
 });
