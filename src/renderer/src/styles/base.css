@@ -162,7 +162,8 @@ input[type="number"] {
 }
 
 .convert,
-.compress {
+.compress,
+.pdf-tools {
   display: flex;
   flex-direction: column;
   gap: var(--size-3);
@@ -439,14 +440,6 @@ textarea.log {
 
 .modal progress {
   width: 100%;
-}
-
-.pdf-tools {
-  display: flex;
-  flex-direction: column;
-  gap: var(--size-3);
-  flex: 1;
-  min-height: 0;
 }
 
 .segmented {
