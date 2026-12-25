@@ -24,6 +24,18 @@ test.afterEach(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
+/** Starts another copy with these files, as the right-click entry does; gives its exit code. */
+function secondLaunch(userData: string, files: string[]): Promise<number | null> {
+  const electron = createRequire(import.meta.url)('electron') as unknown as string;
+  return new Promise((resolve) =>
+    spawn(electron, [ROOT, ...files], {
+      cwd: dir,
+      env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: join(dir, 'xdg') },
+      stdio: 'ignore',
+    }).on('exit', resolve),
+  );
+}
+
 test('E-APP-03 a second launch with files adds them to the first window and exits', async () => {
   const xdg = join(dir, 'xdg');
   run = await launch({ env: { XDG_DATA_HOME: xdg } });
@@ -44,15 +56,8 @@ test('E-APP-03 a second launch with files adds them to the first window and exit
     copyFileSync(join(GENERATED_FIXTURES_DIR, 'gradient.png'), p);
     return p;
   });
-  const electron = createRequire(import.meta.url)('electron') as unknown as string;
   const started = Date.now();
-  const second = spawn(electron, [ROOT, ...files], {
-    cwd: dir,
-    env: { ...process.env, DUCKVERT_USER_DATA: run.userData, XDG_DATA_HOME: xdg },
-    stdio: 'ignore',
-  });
-  const code = await new Promise<number | null>((resolve) => second.on('exit', resolve));
-  expect(code).toBe(0);
+  expect(await secondLaunch(run.userData, files)).toBe(0);
   expect(Date.now() - started).toBeLessThan(15_000);
   // One batch: the Convert screen comes forward with all three rows.
   await expect(run.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
@@ -67,22 +72,12 @@ test('E-APP-03 a second launch with files adds them to the first window and exit
   );
 });
 
-const electronPath = () => createRequire(import.meta.url)('electron') as unknown as string;
-
 test('E-APP-06 twenty launches with one file each (as Explorer does) end up in one window', async () => {
   const xdg = join(dir, 'xdg');
   run = await launch({ env: { XDG_DATA_HOME: xdg } });
   const files = copies(dir, 'gradient.png', 20);
-  const exits = files.map(
-    (f) =>
-      new Promise<number | null>((resolve) =>
-        spawn(electronPath(), [ROOT, f], {
-          cwd: dir,
-          env: { ...process.env, DUCKVERT_USER_DATA: run?.userData ?? '', XDG_DATA_HOME: xdg },
-          stdio: 'ignore',
-        }).on('exit', resolve),
-      ),
-  );
+  const { userData } = run;
+  const exits = files.map((f) => secondLaunch(userData, [f]));
   expect(await Promise.all(exits)).toEqual(files.map(() => 0));
   await expect(run.page.locator('.file-row')).toHaveCount(20);
   expect(await run.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().length)).toBe(
@@ -103,16 +98,7 @@ test('E-APP-08 launches that arrive while the first is still starting lose no fi
   // The log's first line is written just before the lock is taken, long before there is a window.
   const logFile = join(userData, 'logs', 'main.log');
   await expect.poll(() => existsSync(logFile), { intervals: [5] }).toBe(true);
-  const exits = rest.map(
-    (f) =>
-      new Promise<number | null>((resolve) =>
-        spawn(electronPath(), [ROOT, f], {
-          cwd: dir,
-          env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: xdg },
-          stdio: 'ignore',
-        }).on('exit', resolve),
-      ),
-  );
+  const exits = rest.map((f) => secondLaunch(userData, [f]));
   run = await starting;
   expect(await Promise.all(exits)).toEqual(rest.map(() => 0));
   await expect(run.page.locator('.file-row')).toHaveCount(8);
