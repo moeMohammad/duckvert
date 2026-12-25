@@ -19,6 +19,7 @@ import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { nodeWorkerFork } from '../helpers/node-worker.ts';
+import { processesFor } from '../helpers/process.ts';
 import { jobHarness } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
@@ -107,21 +108,6 @@ function slowSpecs(dir: string, n: number): JobSpec[] {
   return Array.from({ length: n }, (_, i) => spec(put(dir, `big${i}.png`, 'huge-8000.png'), 'bmp'));
 }
 
-function ffmpegProcessesFor(dir: string): number[] {
-  if (process.platform !== 'linux') return [];
-  const pids: number[] = [];
-  for (const p of readdirSync('/proc')) {
-    if (!/^\d+$/.test(p)) continue;
-    try {
-      const cmd = readFileSync(`/proc/${p}/cmdline`, 'utf8');
-      if (cmd.includes('ffmpeg') && cmd.includes(dir)) pids.push(Number(p));
-    } catch {
-      // Gone.
-    }
-  }
-  return pids;
-}
-
 test('I-PIP-03 cancel all mid-batch stops everything: no engine processes, no staging', async (t) => {
   const dir = await tempDir(t);
   const h = jobHarness(dir, {
@@ -139,7 +125,10 @@ test('I-PIP-03 cancel all mid-batch stops everything: no engine processes, no st
   assert.ok(jobs.every((j) => j.status === 'cancelled' || j.status === 'done'));
   assert.ok(jobs.some((j) => j.status === 'cancelled'));
   await new Promise((r) => setTimeout(r, 200));
-  assert.deepEqual(ffmpegProcessesFor(dir), []);
+  assert.deepEqual(
+    processesFor(dir, (c) => c.includes('ffmpeg')),
+    [],
+  );
   assert.deepEqual(staging(dir), []);
 });
 

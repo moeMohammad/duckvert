@@ -1,5 +1,5 @@
 import { type ChildProcess, spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** Whether a process with this PID still exists (zombies count as gone on POSIX). */
@@ -20,6 +20,24 @@ export function processAlive(pid: number): boolean {
     }
   }
   return true;
+}
+
+/**
+ * Processes with `dir` on their command line that also pass `match`, as "pid command". Linux
+ * only: elsewhere the list is always empty.
+ */
+export function processesFor(dir: string, match: (command: string) => boolean): string[] {
+  if (process.platform !== 'linux') return [];
+  const out: string[] = [];
+  for (const pid of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) {
+    try {
+      const command = readFileSync(`/proc/${pid}/cmdline`, 'utf8').replaceAll('\0', ' ');
+      if (command.includes(dir) && match(command)) out.push(`${pid} ${command.slice(0, 120)}`);
+    } catch {
+      // Gone.
+    }
+  }
+  return out;
 }
 
 /** Poll until `fn` is true or the time runs out. Used only for real processes. */

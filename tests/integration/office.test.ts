@@ -2,14 +2,7 @@
 // is available (CI installs one; see TESTING.md section 15).
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readdirSync,
-  readFileSync,
-  symlinkSync,
-} from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -19,7 +12,7 @@ import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probePdf } from '../helpers/probes.ts';
-import { killTreeAndWait, processAlive, waitFor } from '../helpers/process.ts';
+import { killTreeAndWait, processAlive, processesFor, waitFor } from '../helpers/process.ts';
 import { convert, jobHarness, ok, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
@@ -183,19 +176,7 @@ test('I-OFF-10 two queued office jobs both succeed, one after the other', { skip
   assert.equal(max, 1);
 });
 
-function sofficeProcessesFor(dir: string): number[] {
-  if (process.platform !== 'linux') return [];
-  const pids: number[] = [];
-  for (const p of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) {
-    try {
-      const cmd = readFileSync(`/proc/${p}/cmdline`, 'utf8');
-      if (cmd.includes('soffice') && cmd.includes(dir)) pids.push(Number(p));
-    } catch {
-      // Gone.
-    }
-  }
-  return pids;
-}
+const sofficeProcesses = (dir: string) => processesFor(dir, (c) => c.includes('soffice'));
 
 test('I-OFF-11 a tiny time limit fails with timeout and leaves no soffice', { skip }, async (t) => {
   const dir = await tempDir(t);
@@ -206,7 +187,7 @@ test('I-OFF-11 a tiny time limit fails with timeout and leaves no soffice', { sk
   });
   assert.equal(job.status, 'failed');
   assert.equal(job.error?.code, 'timeout');
-  assert.ok(await waitFor(() => sofficeProcessesFor(dir).length === 0, 2000));
+  assert.ok(await waitFor(() => sofficeProcesses(dir).length === 0, 2000));
 });
 
 test('I-OFF-12 cancelling a conversion leaves no soffice and no output', { skip }, async (t) => {
@@ -231,7 +212,7 @@ test('I-OFF-12 cancelling a conversion leaves no soffice and no output', { skip 
       ['c.pptx'],
     );
   }
-  assert.ok(await waitFor(() => sofficeProcessesFor(dir).length === 0, 2000));
+  assert.ok(await waitFor(() => sofficeProcesses(dir).length === 0, 2000));
   const pids = 'pids' in h.pool ? (h.pool as unknown as { pids: number[] }).pids : [];
   assert.ok(await waitFor(() => pids.every((p) => !processAlive(p)), 2000));
 });

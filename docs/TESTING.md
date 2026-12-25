@@ -115,6 +115,7 @@ All in `tests/helpers/`, written in-house.
 | `testPrintHost()` | Integration helper (`tests/helpers/print-host.ts`): starts Electron once per test process on `print-host-main.mjs`, which runs the app's real print host and window. `runJob` sends print calls there after the same checks main makes, so markup → PDF integration tests print for real. Requests travel over a local socket (a named pipe on Windows) named in `DUCKVERT_PRINT_SOCKET`, because Electron's main process cannot read stdin on Windows. It needs a display (`xvfb-run` on Linux CI), and on Linux CI the Noto CJK and colour-emoji fonts for I-MRK-09 |
 | `listTree(dir)` | Recursive file listing, used to assert "nothing left behind" |
 | `processAlive(pid)` | Whether a process still exists, used after cancel |
+| `processesFor(dir, match)` | Linux: the processes with `dir` on their command line that pass `match`, used to find engines left running. Always empty elsewhere |
 | `killTreeAndWait(child)` | Kills a child and everything it started (`taskkill /T /F` on Windows, the process group on POSIX) and waits for it to exit, so a test's temp folder can be removed |
 
 `tests/helpers/fuses.ts` reads Electron's fuse wire back from a binary (K-05),

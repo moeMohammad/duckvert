@@ -1,9 +1,9 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { processAlive, waitFor } from '../helpers/process.ts';
+import { processAlive, processesFor, waitFor } from '../helpers/process.ts';
 import { addFiles, copies, launch } from './app.ts';
 
 /**
@@ -68,21 +68,6 @@ function countProcessesMentioning(path: string): number {
   return Number.parseInt(r.stdout.trim(), 10) || 0;
 }
 
-function engineProcessesFor(dir: string): string[] {
-  if (process.platform !== 'linux') return [];
-  const out: string[] = [];
-  for (const p of readdirSync('/proc').filter((x) => /^\d+$/.test(x))) {
-    try {
-      const cmd = readFileSync(`/proc/${p}/cmdline`, 'utf8');
-      if (cmd.includes(dir) && !cmd.includes('playwright'))
-        out.push(`${p} ${cmd.replaceAll('\0', ' ').slice(0, 120)}`);
-    } catch {
-      // Gone.
-    }
-  }
-  return out;
-}
-
 const partials = (dir: string) =>
   readdirSync(dir).filter((n) => n.startsWith('.duckvert-partial-'));
 
@@ -98,7 +83,9 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
     await killMainOnly(run.app.process().pid);
     await new Promise((r) => setTimeout(r, 500));
     // Engines started by the dead app's workers must not keep running.
-    await expect.poll(() => engineProcessesFor(dir), { timeout: 5_000 }).toEqual([]);
+    await expect
+      .poll(() => processesFor(dir, (c) => !c.includes('playwright')), { timeout: 5_000 })
+      .toEqual([]);
     if (process.platform === 'win32') {
       // On Windows the dead app's child processes (workers finishing a large image, the crash
       // handler) can hold its single-instance lock for a while, and a new start would hand over
