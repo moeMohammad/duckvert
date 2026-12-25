@@ -966,7 +966,7 @@ change a budget only with a note explaining why.
 | R-05 | Renderer memory with 5,000 rows | under 300 MB |
 | R-06 | Worker memory for the 300-page pdf → images | under 1.5 GB |
 | R-07 | Worker memory for the 8000×8000 image | under 1.5 GB |
-| R-08 | Cancel latency for ffmpeg, LibreOffice and an in-process converter | under 2 s each |
+| R-08 | Cancel latency for ffmpeg, LibreOffice and an in-process converter, on every OS; the engine's processes are gone (process-group kill on POSIX, `taskkill` on Windows) | under 2 s each |
 | R-09 | Progress event rate with 8 jobs running | at most 10 per second per job |
 | R-10 | Soak `[slow]`: 30 minutes of repeated mixed batches with random cancels (seeded), in real worker processes | no leaked processes, staging folders or file handles; the post-collection JavaScript heap of the main side grows by less than 50 MB (lowest value in the last third against the first third). RSS is reported but not judged: glibc keeps and returns memory in steps of tens of MB (161 → 269 → 161 MB in one run) |
 | R-11 | Stream copy of a 1 GB mkv → mp4 `[slow]` | under 60 s; destination free space needed ≈ output size only |
@@ -982,7 +982,6 @@ Run only on the named OS in the CI matrix.
 | ID | OS | Test |
 |---|---|---|
 | X-WIN-01 | Windows | Paths with drive letters, backslashes, UNC shares (`\\server\share`) and over 260 characters convert |
-| X-WIN-02 | Windows | Tree-kill through `taskkill` removes ffmpeg and `soffice.bin` |
 | X-WIN-03 | Windows | The staging folder has the hidden attribute |
 | X-WIN-04 | Windows | Registry install writes the keys under `HKCU`; uninstall removes them (run against the real registry in CI) |
 | X-WIN-05 | Windows | `soffice.com` is used; its exit code is read correctly |
@@ -993,7 +992,6 @@ Run only on the named OS in the CI matrix.
 | X-MAC-03 | macOS | Names in NFD form (as the file system returns them) match NFC names from the UI |
 | X-MAC-04 | macOS | The workflow bundle is written to `~/Library/Services` and removed |
 | X-MAC-05 | macOS | Closing the last window keeps or quits the app per the documented choice, and jobs are handled accordingly |
-| X-LNX-01 | Linux | Process-group kill removes ffmpeg and `soffice.bin` |
 | X-LNX-02 | Linux | Output is not staged in `/tmp` (asserted by converting with a read-only tmpfs mounted over `/tmp` in a user namespace) |
 | X-LNX-03 | Linux | Service menu, Nautilus script and Nemo action are written under a temporary `XDG_DATA_HOME` and removed; the Nautilus script, run with a stand-in executable, passes paths with spaces, `*` and `$` through unchanged |
 | X-LNX-04 | Linux | Runs under both X11 and Wayland sessions (launch test under each in CI) |

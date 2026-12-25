@@ -42,22 +42,6 @@ async function killMidEncode(): Promise<{ pid: number; ms: number }> {
   return { pid, ms: Date.now() - started };
 }
 
-test('X-LNX-01 process-group kill removes ffmpeg', {
-  skip: process.platform !== 'linux' ? 'Linux only' : false,
-}, async () => {
-  const { pid, ms } = await killMidEncode();
-  assert.ok(await waitFor(() => !processAlive(pid), 2000));
-  assert.ok(ms < 2000, `${ms} ms`);
-});
-
-test('X-WIN-02 taskkill removes the ffmpeg process tree', {
-  skip: process.platform !== 'win32' ? 'Windows only' : false,
-}, async () => {
-  const { pid, ms } = await killMidEncode();
-  assert.ok(await waitFor(() => !processAlive(pid), 2000));
-  assert.ok(ms < 2000, `${ms} ms`);
-});
-
 test('X-MAC-02 bundled ffmpeg and ffprobe are signed and run on arm64', {
   skip: process.platform !== 'darwin' ? 'macOS only' : false,
 }, () => {
