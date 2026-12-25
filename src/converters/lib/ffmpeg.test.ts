@@ -20,27 +20,20 @@ function info(
   video: Partial<NonNullable<MediaInfo['video']>> = {},
 ): MediaInfo {
   return {
-    formatName: 'matroska,webm',
     duration: 10,
-    bitRate: 1_000_000,
     video: {
       index: 0,
       codec: 'h264',
-      width: 1920,
-      height: 1080,
       displayWidth: 1920,
       displayHeight: 1080,
-      rotation: 0,
       fps: 30,
-      pixFmt: 'yuv420p',
       colorTransfer: '',
       attachedPic: false,
       ...video,
     },
-    audio: [{ index: 1, codec: 'aac', channels: 2, sampleRate: 48000, bitRate: 160000 }],
+    audio: [{ codec: 'aac', channels: 2, sampleRate: 48000 }],
     subtitles: [],
     attachedPic: null,
-    hasChapters: false,
     ...extra,
   };
 }
@@ -268,7 +261,7 @@ test('U-FFM-05 resolution scales only when the source is taller', () => {
   const big = buildVideoArgs(info(), 'mp4', opts('mp4', { resolution: '720' }), OUT).args;
   assert.equal(after(big, '-vf'), 'scale=-2:720');
   const small = buildVideoArgs(
-    info({}, { height: 480, displayHeight: 480, width: 640, displayWidth: 640 }),
+    info({}, { displayHeight: 480, displayWidth: 640 }),
     'mp4',
     opts('mp4', { resolution: '720' }),
     OUT,
@@ -318,10 +311,7 @@ test('U-FFM-09 stream copy per container; video and audio decided independently'
     ['avi', 'mpeg4', 'mp3', false, false],
   ];
   for (const [to, v, a, cv, ca] of cases) {
-    const src = info(
-      { audio: [{ index: 1, codec: a, channels: 2, sampleRate: 48000, bitRate: null }] },
-      { codec: v },
-    );
+    const src = info({ audio: [{ codec: a, channels: 2, sampleRate: 48000 }] }, { codec: v });
     const p = buildVideoArgs(src, to, opts(to, to === 'webm' && v === 'vp9' ? {} : {}), OUT);
     assert.equal(p.copiesVideo, cv, `${to} video ${v}`);
     assert.equal(p.copiesAudio, ca, `${to} audio ${a}`);
@@ -444,7 +434,7 @@ test('U-FFM-18 probe parsing: duration, codecs, sizes, rotation, rates, missing 
   assert.equal(parseRate('0/0'), null);
   assert.equal(parseRate(undefined), null);
   const v = parseProbe({
-    format: { format_name: 'mov,mp4', duration: '2.5', bit_rate: '100' },
+    format: { duration: '2.5' },
     streams: [
       {
         index: 0,
@@ -459,15 +449,12 @@ test('U-FFM-18 probe parsing: duration, codecs, sizes, rotation, rates, missing 
       { index: 2, codec_type: 'subtitle', codec_name: 'mov_text' },
       { index: 3, codec_type: 'video', codec_name: 'png', disposition: { attached_pic: 1 } },
     ],
-    chapters: [{}],
   });
   assert.equal(v.duration, 2.5);
-  assert.equal(v.video?.rotation, 270);
   assert.deepEqual([v.video?.displayWidth, v.video?.displayHeight], [1080, 1920]);
   assert.equal(v.audio[0]?.sampleRate, 48000);
   assert.equal(v.subtitles[0]?.text, true);
   assert.equal(v.attachedPic?.index, 3);
-  assert.equal(v.hasChapters, true);
   const audioOnly = parseProbe({
     format: {},
     streams: [{ index: 0, codec_type: 'audio', codec_name: 'mp3' }],
@@ -521,7 +508,7 @@ test('U-FFM-20 GIF: palette filter graph, frame rate, width and loop', () => {
 
 test('U-FFM-21 audio targets: encoder, default bitrate, rate, channels, bit depth', () => {
   const src = info({
-    audio: [{ index: 0, codec: 'pcm_s16le', channels: 2, sampleRate: 44100, bitRate: null }],
+    audio: [{ codec: 'pcm_s16le', channels: 2, sampleRate: 44100 }],
   });
   const base = {
     kbps: 192,
@@ -560,7 +547,7 @@ test('U-FFM-21 audio targets: encoder, default bitrate, rate, channels, bit dept
   assert.equal(after(resampled, '-ar'), '22050');
   assert.equal(after(resampled, '-ac'), '1');
   const low = info({
-    audio: [{ index: 0, codec: 'pcm_s16le', channels: 1, sampleRate: 8000, bitRate: null }],
+    audio: [{ codec: 'pcm_s16le', channels: 1, sampleRate: 8000 }],
   });
   assert.equal(
     after(buildAudioArgs(low, 'ogg', { ...base, kbps: 256 }, '/o.ogg').args, '-ar'),

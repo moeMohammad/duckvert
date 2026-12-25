@@ -7,24 +7,18 @@ import { demuxerArgs, ffprobeArgs } from './ffmpeg-args.ts';
 export interface VideoStream {
   index: number;
   codec: string;
-  width: number;
-  height: number;
   /** Displayed size, after rotation metadata. */
   displayWidth: number;
   displayHeight: number;
-  rotation: number;
   fps: number | null;
-  pixFmt: string;
   colorTransfer: string;
   attachedPic: boolean;
 }
 
 export interface AudioStream {
-  index: number;
   codec: string;
   channels: number;
   sampleRate: number;
-  bitRate: number | null;
 }
 
 export interface SubtitleStream {
@@ -34,14 +28,11 @@ export interface SubtitleStream {
 }
 
 export interface MediaInfo {
-  formatName: string;
   duration: number | null;
-  bitRate: number | null;
   video: VideoStream | null;
   audio: AudioStream[];
   subtitles: SubtitleStream[];
   attachedPic: VideoStream | null;
-  hasChapters: boolean;
 }
 
 const TEXT_SUBTITLES = new Set([
@@ -90,7 +81,6 @@ export function parseProbe(json: unknown): MediaInfo {
   const root = json as {
     format?: Record<string, unknown>;
     streams?: Record<string, unknown>[];
-    chapters?: unknown[];
   };
   const format = root.format ?? {};
   const streams = Array.isArray(root.streams) ? root.streams : [];
@@ -111,13 +101,9 @@ export function parseProbe(json: unknown): MediaInfo {
         const v: VideoStream = {
           index,
           codec,
-          width,
-          height,
           displayWidth: swap ? height : width,
           displayHeight: swap ? width : height,
-          rotation,
           fps: parseRate(s.avg_frame_rate) ?? parseRate(s.r_frame_rate),
-          pixFmt: String(s.pix_fmt ?? ''),
           colorTransfer: String(s.color_transfer ?? ''),
           attachedPic: disposition.attached_pic === 1,
         };
@@ -127,11 +113,9 @@ export function parseProbe(json: unknown): MediaInfo {
       }
       case 'audio':
         audio.push({
-          index,
           codec,
           channels: num(s.channels) ?? 0,
           sampleRate: num(s.sample_rate) ?? 0,
-          bitRate: num(s.bit_rate),
         });
         break;
       case 'subtitle':
@@ -143,14 +127,11 @@ export function parseProbe(json: unknown): MediaInfo {
   }
   const duration = num(format.duration);
   return {
-    formatName: String(format.format_name ?? ''),
     duration: duration !== null && duration > 0 ? duration : null,
-    bitRate: num(format.bit_rate),
     video,
     audio,
     subtitles,
     attachedPic,
-    hasChapters: Array.isArray(root.chapters) && root.chapters.length > 0,
   };
 }
 

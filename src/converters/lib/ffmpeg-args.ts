@@ -26,7 +26,6 @@ export function ffprobeArgs(input: string): string[] {
     'json',
     '-show_format',
     '-show_streams',
-    '-show_chapters',
     input,
   ];
 }
