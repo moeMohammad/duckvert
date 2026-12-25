@@ -20,25 +20,8 @@ export const num = (v: OptionValue | undefined, d: number): number =>
 export const bool = (v: OptionValue | undefined, d: boolean): boolean =>
   typeof v === 'boolean' ? v : d;
 
-export const EXT: Record<string, string> = {
-  mp4: 'mp4',
-  mkv: 'mkv',
-  webm: 'webm',
-  mov: 'mov',
-  avi: 'avi',
-  gif: 'gif',
-  mp3: 'mp3',
-  wav: 'wav',
-  flac: 'flac',
-  m4a: 'm4a',
-  aac: 'aac',
-  ogg: 'ogg',
-  opus: 'opus',
-  aiff: 'aiff',
-};
-
 export function outputPath(req: RunRequest, to: string, suffix = ''): string {
-  return join(req.stagingDir, `${req.baseName || 'output'}${suffix}.${EXT[to] ?? to}`);
+  return join(req.stagingDir, `${req.baseName || 'output'}${suffix}.${to}`);
 }
 
 /** Run one ffmpeg encode; progress goes to the job (scaled into a pass when given). */
