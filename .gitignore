@@ -3,7 +3,6 @@ out/
 dist/
 resources/bin/
 test-results/
-playwright-report/
 *.log
 .DS_Store
 tests/fixtures/generated/
