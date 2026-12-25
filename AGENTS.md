@@ -12,7 +12,7 @@ audio, GIF), M3 (LibreOffice), M4 (PDF tools), M5 (markup and data), M6 (Compres
 file size) and M7 (right-click integration) are done on Linux, Windows and macOS (arm64). M8
 (polish and release) is built and every automated suite passes in CI on Linux, Windows and
 macOS (arm64), including installers (`K-01..12`), Windows `E-ENG-01..07`, and clean-runner
-LibreOffice downloads; `v0.1.0` was the first release, with in-app updates; `v0.1.3` is the
+LibreOffice downloads; `v0.1.0` was the first release, with in-app updates; `v0.1.4` is the
 latest. Its "done when" still needs a manual pass on each OS. CI (`.github/workflows/ci.yml`)
 runs on pushes to `main` and on pull requests. See "Current milestone" in `docs/ROADMAP.md`
 and `TODO.md` for remaining work. When a milestone is finished, update the "Current milestone"
