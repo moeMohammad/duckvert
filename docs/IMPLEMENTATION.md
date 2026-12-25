@@ -1169,6 +1169,8 @@ To chase a failure on one OS, `try` (by hand only, read-only token) runs named t
 
 `ci` starts with a `scope` job (`scripts/ci-scope.mjs`) that skips the matrix for prose-only
 changes and the LibreOffice download when nothing it depends on changed (TESTING.md section 15).
+`ci` and `try` share `.github/actions/setup` (Node and the engine cache); `release` does not, so
+that it never takes engines from a cache.
 
 ## 22. Confirm by running
 

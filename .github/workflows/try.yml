@@ -46,15 +46,7 @@ jobs:
       DUCKVERT_REQUIRE_LIBREOFFICE: ${{ inputs.libreoffice && '1' || '' }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Cache engines
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - uses: ./.github/actions/setup
       # The same preparation as in ci.yml, where the reasons are given.
       - name: Prepare Linux
         if: runner.os == 'Linux'

@@ -23,6 +23,7 @@ const LIBREOFFICE = [
   /^tests\/helpers\//,
   /^scripts\/ci-scope\.mjs$/,
   /^\.github\/workflows\/ci\.yml$/,
+  /^\.github\/actions\//,
 ];
 
 export const EVERYTHING = { tests: true, libreoffice: true };

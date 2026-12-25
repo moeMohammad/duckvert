@@ -38,6 +38,7 @@ test('P-CI-01 only prose skips the tests, and anything unknown runs everything',
     'src/converters/lib/spawn.ts',
     'tests/slow/libreoffice.slow.test.ts',
     '.github/workflows/ci.yml',
+    '.github/actions/setup/action.yml',
   ])
     assert.deepEqual(scopeFor([file]), all, file);
   assert.equal(scopeFor(['src/renderer/src/app.tsx']).libreoffice, false);

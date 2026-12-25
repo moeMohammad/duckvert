@@ -631,7 +631,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-SEC-05 | `electron-builder.yml` sets every fuse to its documented value |
 | P-SEC-06 | No `fetch(`, `http.request`, `https.request` or `net.request`, and no `node:http`/`https`/`net`/`tls` import, outside the downloader (`engines/libreoffice/download.ts`) and the update check (`update/release.ts`) |
 | P-SEC-07 | Every URL host in `engines.lock.json` is in the allow-list; every entry has a 64-hex-digit hash and a positive size |
-| P-CI-01 | `scripts/ci-scope.mjs`: only a change to prose (`docs/`, Markdown in the root) skips the test matrix; the LibreOffice download runs when its code, the lock file, `package.json` or the workflow changes; an unknown or very long file list runs everything |
+| P-CI-01 | `scripts/ci-scope.mjs`: only a change to prose (`docs/`, Markdown in the root) skips the test matrix; the LibreOffice download runs when its code, the lock file, `package.json`, the workflow or its set-up action changes; an unknown or very long file list runs everything |
 | P-CI-02 | In `ci.yml` the test matrix and the LibreOffice download still run when the scope job fails |
 | P-CI-03 | `ci` (and `try`, when it installs LibreOffice) sets `DUCKVERT_REQUIRE_LIBREOFFICE`, so a LibreOffice that cannot be found fails the tests |
 | P-HOOK-01 | Test-only environment variables are ignored when the app is packaged |

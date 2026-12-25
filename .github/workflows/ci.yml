@@ -47,15 +47,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Cache engines
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - uses: ./.github/actions/setup
       - run: npm ci
       - run: npm run lint
       - run: npm test
@@ -81,16 +73,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Cache engines
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - uses: ./.github/actions/setup
 
       # Ubuntu 24.04 blocks unprivileged user namespaces (AppArmor), so Chromium falls back to the
       # setuid sandbox helper, which is not set up in node_modules, and Electron exits. Lift the
@@ -182,15 +165,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: npm
-      - name: Cache engines
-        uses: actions/cache@v4
-        with:
-          path: resources/bin
-          key: engines-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('engines.lock.json', 'scripts/fetch-engines.mjs') }}
+      - uses: ./.github/actions/setup
       - run: npm ci
       - name: Real LibreOffice download, verify, unpack and self-test
         run: node --test tests/slow/libreoffice.slow.test.ts
