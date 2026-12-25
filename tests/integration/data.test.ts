@@ -11,7 +11,6 @@ import { readXml } from '../../src/converters/data/xml.ts';
 import { writeZip } from '../../src/converters/lib/zip.ts';
 import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
-import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { runJob } from '../helpers/run-job.ts';
@@ -157,17 +156,14 @@ test('I-DAT-03 xlsx with two sheets → json with "all sheets" gives an object k
   });
 });
 
-test('I-DAT-04 csv → xlsx writes numbers as numbers; the result opens in LibreOffice', async (t) => {
-  const { job } = await convert(t, 'csv', 'xlsx');
-  const [out] = done(job);
-  assert.ok(out);
-  const { sheets } = await readXlsx(out, { sheet: 'first' });
-  assert.deepEqual(sheets[0]?.rows[1], ['Ada', 36, true, 'London']);
-  assert.equal(typeof sheets[0]?.rows[2]?.[1], 'number');
+test('I-DAT-04 the xlsx made from csv opens in LibreOffice', async (t) => {
   if (!testSoffice()) {
     t.skip(NO_LIBREOFFICE);
     return;
   }
+  const { job } = await convert(t, 'csv', 'xlsx');
+  const [out] = done(job);
+  assert.ok(out);
   // LibreOffice must read the workbook; converting it to CSV checks the values survived.
   const ods = await runJob(spec(out, 'xlsx', 'ods'), await tempDir(t));
   const [odsPath] = done(ods);
@@ -178,9 +174,6 @@ test('I-DAT-04 csv → xlsx writes numbers as numbers; the result opens in Libre
 
 const SHAPE_CASES: [string, string, string, RegExp][] = [
   ['a single value', 'json', '42', /single value/],
-  ['a list of single values', 'json', '[1, 2, 3]', /list of single values/],
-  ['a mixed list', 'json', '[{"a": 1}, 2]', /mixes/],
-  ['two lists', 'json', '{"a": [{"x": 1}], "b": [{"y": 2}]}', /2 lists/],
   ['an XML file without repeated elements', 'xml', '<r><only>1</only></r>', /no repeated element/],
 ];
 
@@ -196,11 +189,6 @@ for (const [what, from, body, message] of SHAPE_CASES) {
     assert.deepEqual(await listTree(dir), [basename(src)]);
   });
 }
-
-test('I-DAT-05 the shape fixture scalar.json → csv fails with shape-mismatch', async (t) => {
-  const { job } = await convert(t, 'json', 'csv', fixture('scalar.json'));
-  assert.equal(job.error?.code, 'shape-mismatch');
-});
 
 test('I-DAT-06 the zip-bomb .xlsx fails fast with too-large', async (t) => {
   const dir = await tempDir(t);

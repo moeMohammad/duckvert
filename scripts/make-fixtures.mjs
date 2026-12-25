@@ -823,7 +823,6 @@ async function data() {
       2,
     ),
   );
-  await w('scalar.json', '42\n');
   await w(
     'anchors.yaml',
     'base: &b\n  colour: blue\n  size: 2\nitems:\n  - <<: *b\n    name: one\n  - <<: *b\n    name: two\n',

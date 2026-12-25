@@ -131,7 +131,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | PDF | 1 page text; 5 pages mixed sizes (A4 and Letter, portrait and landscape); 300 blank numbered pages; image-heavy (4 JPEGs at 300 DPI); scanned (image only, no text); with a CMYK image; with form fields; password-protected; restricted (encrypted with an empty open password); truncated file; PDF 2.0 file |
 | Office (committed) | docx, doc, odt, rtf, txt with headings, a table and an image; xlsx, xls, ods with two sheets; pptx, ppt, odp with three slides; docx using a font that is not installed; an empty docx |
 | Markup | md with every supported element (headings, table, task list, code block, relative image, raw HTML); html with inline CSS; html with `<script>`, remote image, remote stylesheet, `<iframe>`, `<meta refresh>` and a `file:` link outside its folder |
-| Data | csv with quoted fields, embedded commas and quotes; tsv; json array of flat objects; json scalar; yaml with anchors; xml with attributes, namespaces, CDATA, mixed content; xml with a DOCTYPE entity bomb. Other CSV, JSON, YAML and Latin-1 inputs are written inside the tests |
+| Data | csv with quoted fields, embedded commas and quotes; tsv; json array of flat objects; yaml with anchors; xml with attributes, namespaces, CDATA, mixed content; xml with a DOCTYPE entity bomb. Other CSV, JSON, YAML and Latin-1 inputs are written inside the tests |
 | XLSX (committed) | Listed in XLSX-LIBRARY.md section 10 |
 | Hostile | Zero-byte file; text file named `.png`; png named `.jpg`; jpg truncated at 50%; mp4 with a damaged header; playlist file referencing a URL and `/etc/passwd`; svg with an external entity and a remote `<image>`; zip bomb named `.xlsx`; 50,000×50,000 png header (decompression bomb) |
 | Names | The small png copied under: spaces, `quote's "name".png`, `ünïcødé 文件 🦆.png`, `-leading-dash.png`, `trailing.dot..png`, `semi;colon&amp.png`, a 200-character name, `CON.png` (skipped on Windows), a name with a newline (POSIX only) |
@@ -795,11 +795,11 @@ every route's conversion five times instead of twice.
 
 | ID | Test |
 |---|---|
-| I-DAT-01 | Every pair among csv, tsv, json, yaml, xml, xlsx converts the standard fixture and the parsed result equals the expected value |
+| I-DAT-01 | Every pair among csv, tsv, json, yaml, xml, xlsx converts the standard fixture and the parsed result equals the expected value, numbers as numbers |
 | I-DAT-02 | xlsx with two sheets → csv with "all sheets" gives two files named after the sheets, in a folder named after the workbook |
 | I-DAT-03 | xlsx with two sheets → json with "all sheets" gives an object keyed by sheet name |
-| I-DAT-04 | csv → xlsx writes numbers as numbers; the result opens in LibreOffice (when present) |
-| I-DAT-05 | Each `shape-mismatch` case surfaces as a failed job with the explanation in the message |
+| I-DAT-04 | The xlsx made from csv opens in LibreOffice (when present) with its values |
+| I-DAT-05 | A `shape-mismatch` from JSON and one from XML surface as failed jobs with the explanation in the message (U-DAT-05 covers the shapes) |
 | I-DAT-06 | The zip-bomb `.xlsx` fails fast with `too-large` |
 
 ### 7.9 Compress and size targets
