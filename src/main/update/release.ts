@@ -4,6 +4,7 @@
 // release workflow with a key only that workflow holds, not from the transport or the host.
 import { createPublicKey, verify } from 'node:crypto';
 import { parseVersion } from '../../shared/update.ts';
+import { isPlainObject } from '../../shared/validate.ts';
 
 export const UPDATE_REPO = 'moeMohammad/duckvert';
 export const UPDATE_API_URL = `https://api.github.com/repos/${UPDATE_REPO}/releases/latest`;
@@ -25,12 +26,9 @@ export interface Release {
   assets: ReleaseAsset[];
 }
 
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-  typeof v === 'object' && v !== null && !Array.isArray(v);
-
 /** The parts of GitHub's release JSON the updater uses; null for drafts, pre-releases and junk. */
 export function parseRelease(json: unknown, allowHttp = false): Release | null {
-  if (!isRecord(json) || json.draft === true || json.prerelease === true) return null;
+  if (!isPlainObject(json) || json.draft === true || json.prerelease === true) return null;
   const tag = json.tag_name;
   const page = json.html_url;
   if (typeof tag !== 'string' || !parseVersion(tag) || typeof page !== 'string') return null;
@@ -46,7 +44,7 @@ export function parseRelease(json: unknown, allowHttp = false): Release | null {
   if (!okUrl(page)) return null;
   const assets: ReleaseAsset[] = [];
   for (const a of Array.isArray(json.assets) ? json.assets : []) {
-    if (!isRecord(a)) continue;
+    if (!isPlainObject(a)) continue;
     const { name, browser_download_url: url, size } = a;
     if (typeof name !== 'string' || !okUrl(url)) continue;
     if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 0) continue;
