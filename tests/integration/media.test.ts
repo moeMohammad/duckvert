@@ -21,6 +21,13 @@ function ff(args: string[]) {
   assert.equal(r.status, 0, r.stderr);
 }
 
+/** Makes a silent H.264 clip from an ffmpeg test pattern such as `testsrc2=s=640x480:r=30:d=8`. */
+const testVideo = (file: string, source: string) =>
+  ff([
+    ...['-f', 'lavfi', '-i', source, '-c:v', 'libx264', '-preset', 'ultrafast'],
+    ...['-pix_fmt', 'yuv420p', file],
+  ]);
+
 const vstream = (file: string) =>
   probeMedia(file).streams.find((s) => s.type === 'video' && !s.disposition.attached_pic);
 const astreams = (file: string) => probeMedia(file).streams.filter((s) => s.type === 'audio');
@@ -79,19 +86,7 @@ test('I-VID-06 Small < Balanced < High in file size', async (t) => {
 test('I-VID-07 resolution gives the requested height with an even width; never upscales', async (t) => {
   const dir = await tempDir(t);
   const big = join(dir, 'big.mp4');
-  ff([
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=854x480:r=15:d=1',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    big,
-  ]);
+  testVideo(big, 'testsrc2=s=854x480:r=15:d=1');
   const { job, out } = await convert(t, big, 'mp4', 'mkv', { resolution: '360' });
   ok(job);
   const v = vstream(out);
@@ -112,19 +107,7 @@ test('I-VID-08 odd source dimensions encode', async (t) => {
 test('I-VID-09 the frame-rate option changes the rate; Keep preserves 30000/1001', async (t) => {
   const dir = await tempDir(t);
   const ntsc = join(dir, 'ntsc.mp4');
-  ff([
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=160x120:r=30000/1001:d=1',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    ntsc,
-  ]);
+  testVideo(ntsc, 'testsrc2=s=160x120:r=30000/1001:d=1');
   const keep = await convert(t, ntsc, 'mp4', 'mkv', { copy: false });
   assert.equal(vstream(keep.out)?.frameRate?.toFixed(2), '29.97');
   const set = await convert(t, ntsc, 'mp4', 'mkv', { fps: '15' });
@@ -251,19 +234,7 @@ test('I-VID-19 video → audio from a file without audio fails clearly', async (
 test('I-VID-20 progress events increase and end at 1', async (t) => {
   const dir = await tempDir(t);
   const src = join(dir, 'p.mp4');
-  ff([
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=640x480:r=30:d=8',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    src,
-  ]);
+  testVideo(src, 'testsrc2=s=640x480:r=30:d=8');
   const h = jobHarness(dir);
   const { ids } = await h.queue.enqueue([spec(src, 'mp4', 'webm')]);
   const [job] = await h.waitFor(ids);
@@ -279,19 +250,7 @@ test('I-VID-20 progress events increase and end at 1', async (t) => {
 test('I-VID-21 cancelling mid-encode stops within 2 s with no ffmpeg and no file left', async (t) => {
   const dir = await tempDir(t);
   const src = join(dir, 'long.mp4');
-  ff([
-    '-f',
-    'lavfi',
-    '-i',
-    'testsrc2=s=1280x720:r=30:d=20',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'ultrafast',
-    '-pix_fmt',
-    'yuv420p',
-    src,
-  ]);
+  testVideo(src, 'testsrc2=s=1280x720:r=30:d=20');
   const h = jobHarness(dir);
   const { ids } = await h.queue.enqueue([
     spec(src, 'mp4', 'webm', { options: { speed: 'slower' } }),
