@@ -9,7 +9,6 @@ export const ALLOWED_DOWNLOAD_HOSTS = [
 
 export interface PinnedDownload {
   version: string;
-  build: string;
   url: string;
   sha256: string;
   size: number;
@@ -30,7 +29,7 @@ export function parseLibreOfficeLock(
   if (!isPlainObject(json) || !isPlainObject(json.libreoffice))
     return { ok: false, error: 'No LibreOffice entry in the lock file.' };
   const lo = json.libreoffice;
-  if (typeof lo.version !== 'string' || typeof lo.build !== 'string')
+  if (typeof lo.version !== 'string')
     return { ok: false, error: 'The lock file has no LibreOffice version.' };
   if (!isPlainObject(lo.platforms))
     return { ok: false, error: 'The lock file lists no platforms.' };
@@ -60,7 +59,6 @@ export function parseLibreOfficeLock(
     ok: true,
     value: {
       version: lo.version,
-      build: lo.build,
       url: url.href,
       sha256: p.sha256,
       size: p.size,

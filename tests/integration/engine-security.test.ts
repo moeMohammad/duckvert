@@ -78,7 +78,6 @@ test('S-11 a private copy changed after install is detected and a reinstall is o
   t.after(() => server.close());
   const pinned = {
     version: '26.8.3',
-    build: '26.8.3.1',
     url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/lo.tar.gz`,
     sha256: sha(BODY),
     size: BODY.length,

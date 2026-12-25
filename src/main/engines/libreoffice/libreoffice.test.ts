@@ -177,7 +177,6 @@ test('U-LO-05 the result is cached; clear() forgets it', async () => {
 const LOCK = {
   libreoffice: {
     version: '26.8.3',
-    build: '26.8.3.1',
     platforms: {
       'linux-x64': {
         url: 'https://downloadarchive.documentfoundation.org/libreoffice/old/26.8.3.1/deb/x86_64/LO.tar.gz',
@@ -310,7 +309,6 @@ test('U-LO-10 up to 5 redirects are followed; a loop fails cleanly', async (t) =
 function pinnedFor(url: string, body = BODY): PinnedDownload {
   return {
     version: '26.8.3',
-    build: '26.8.3.1',
     url,
     sha256: sha(body),
     size: body.length,
