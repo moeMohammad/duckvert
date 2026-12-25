@@ -10,13 +10,9 @@ import {
   type OptionValues,
 } from '../../../shared/options.ts';
 
-export function targetsFor(
-  op: Op,
-  from: string,
-  descriptors: readonly ConverterDescriptor[] = DESCRIPTORS,
-): string[] {
+export function targetsFor(op: Op, from: string): string[] {
   const out = new Set<string>();
-  for (const d of descriptors) {
+  for (const d of DESCRIPTORS) {
     for (const r of d.routes) {
       if (r.arity !== 'one-to-one' && r.arity !== 'one-to-many') continue;
       for (const e of expandRoute(r)) if (e.op === op && e.from === from) out.add(e.to);
