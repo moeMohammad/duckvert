@@ -25,7 +25,6 @@ export interface Staging {
   remove(stagingDir: string): Promise<void>;
   /** Start-up: delete every folder the journal still lists. */
   cleanupLeftovers(): Promise<string[]>;
-  live(): string[];
 }
 
 export interface StagingOptions {
@@ -74,7 +73,6 @@ export function createStaging(options: StagingOptions): Staging {
   };
 
   return {
-    live: () => [...live],
     async create(jobId, destDir) {
       await checkWritableDir(destDir);
       const dir = join(destDir, `${STAGING_PREFIX}${jobId}`);

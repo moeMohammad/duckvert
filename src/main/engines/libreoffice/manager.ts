@@ -26,7 +26,7 @@ export interface ManagerDeps {
   pinned: PinnedDownload | null;
   profileDir: string;
   emit(event: EngineEvent): void;
-  ffmpeg: { path: string; version(): Promise<string | null> };
+  ffmpeg: { version(): Promise<string | null> };
   settings: { customPath(): string | null; setCustomPath(path: string | null): Promise<void> };
   probe(path: string): Promise<string | null>;
   /** Queue hooks. */
@@ -57,7 +57,7 @@ export function createLibreOfficeManager(d: ManagerDeps) {
   };
 
   const status = async (): Promise<EngineStatus> => ({
-    ffmpeg: { path: d.ffmpeg.path, version: await d.ffmpeg.version() },
+    ffmpeg: { version: await d.ffmpeg.version() },
     libreoffice: await loStatus(),
   });
 

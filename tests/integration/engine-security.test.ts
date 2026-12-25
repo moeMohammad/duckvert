@@ -113,7 +113,7 @@ test('S-11 a private copy changed after install is detected and a reinstall is o
     pinned,
     profileDir: join(dir, 'p'),
     emit: (e) => needed.push(e.type),
-    ffmpeg: { path: '', version: async () => null },
+    ffmpeg: { version: async () => null },
     settings: { customPath: () => null, setCustomPath: async () => {} },
     probe: probeVersion,
     onInstalled: () => {},

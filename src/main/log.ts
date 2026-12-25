@@ -10,12 +10,10 @@ export interface Logger {
   info(message: string, data?: unknown): void;
   warn(message: string, data?: unknown): void;
   error(message: string, data?: unknown): void;
-  readonly file: string;
 }
 
 export interface LoggerOptions {
   dir: string;
-  name?: string;
   maxBytes?: number;
   now?: () => Date;
   /** Also print to stderr (development). */
@@ -55,7 +53,7 @@ export function formatLine(level: LogLevel, message: string, data: unknown, now:
 export function createLogger(options: LoggerOptions): Logger {
   const maxBytes = options.maxBytes ?? LOG_MAX_BYTES;
   const now = options.now ?? (() => new Date());
-  const file = join(options.dir, `${options.name ?? 'main'}.log`);
+  const file = join(options.dir, 'main.log');
   let size = -1;
   let broken = false;
 
@@ -86,7 +84,6 @@ export function createLogger(options: LoggerOptions): Logger {
   };
 
   return {
-    file,
     debug: (m, d) => write('debug', m, d),
     info: (m, d) => write('info', m, d),
     warn: (m, d) => write('warn', m, d),

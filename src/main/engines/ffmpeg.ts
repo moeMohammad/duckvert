@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { run } from '../../converters/lib/spawn.ts';
 
 export interface FfmpegLocation {
-  root: string;
   ffmpeg: string;
   ffprobe: string;
 }
@@ -22,7 +21,6 @@ export function ffmpegLocation(env: EngineEnv): FfmpegLocation {
     : join(env.appPath, 'resources', 'bin', `${env.platform}-${env.arch}`);
   const exe = env.platform === 'win32' ? '.exe' : '';
   return {
-    root,
     ffmpeg: join(root, 'bin', `ffmpeg${exe}`),
     ffprobe: join(root, 'bin', `ffprobe${exe}`),
   };

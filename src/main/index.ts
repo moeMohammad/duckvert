@@ -120,9 +120,6 @@ function forkWorker(lane: Lane): WorkerProcess {
   child.stdout?.on('data', (d: Buffer) => log.debug(`worker: ${d.toString().trim()}`));
   child.stderr?.on('data', (d: Buffer) => log.warn(`worker stderr: ${d.toString().trim()}`));
   return {
-    get pid() {
-      return child.pid;
-    },
     postMessage: (m) => child.postMessage(m),
     onMessage: (l) => child.on('message', l),
     onExit: (l) => child.on('exit', l),
@@ -237,7 +234,7 @@ async function start(): Promise<void> {
     pinned,
     profileDir: join(userData, 'lo-profile'),
     emit: (event) => send('engines:event', event),
-    ffmpeg: { path: ffmpeg.ffmpeg, version: () => ffmpegVersion(ffmpeg.ffmpeg) },
+    ffmpeg: { version: () => ffmpegVersion(ffmpeg.ffmpeg) },
     settings: {
       customPath: () => settings.get().libreoffice.customPath,
       setCustomPath: async (path) => {

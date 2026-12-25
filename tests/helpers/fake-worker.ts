@@ -20,8 +20,6 @@ export interface FakeWorker extends WorkerProcess {
   exit(code: number): void;
 }
 
-let nextPid = 50_000;
-
 export function fakeWorkers(behaviour: Behaviour) {
   const workers: FakeWorker[] = [];
   const fork = (_lane: string): FakeWorker => {
@@ -31,7 +29,6 @@ export function fakeWorkers(behaviour: Behaviour) {
     let exited = false;
     const w: FakeWorker = {
       id: workers.length,
-      pid: nextPid++,
       received: [],
       killed: false,
       postMessage(message) {

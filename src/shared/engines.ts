@@ -23,7 +23,7 @@ export interface LibreOfficeStatus {
 }
 
 export interface EngineStatus {
-  ffmpeg: { path: string; version: string | null };
+  ffmpeg: { version: string | null };
   libreoffice: LibreOfficeStatus;
 }
 

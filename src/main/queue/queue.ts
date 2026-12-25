@@ -68,10 +68,7 @@ export interface QueueDeps {
   statBytes(path: string): Promise<number>;
   newId(): string;
   now?: () => number;
-  log?: {
-    warn(message: string, data?: unknown): void;
-    info?(message: string, data?: unknown): void;
-  };
+  log?: { warn(message: string, data?: unknown): void };
   rememberOptions?(key: string, values: Record<string, OptionValue>): void;
   onDrained?(summary: DrainSummary): void;
   onProgressBar?(value: number | null): void;

@@ -7,7 +7,6 @@ import type { Lane } from '../../shared/jobs.ts';
 import { checkPrintCall } from '../host/print-call.ts';
 
 export interface WorkerProcess {
-  readonly pid: number | undefined;
   postMessage(message: unknown): void;
   onMessage(listener: (message: unknown) => void): void;
   onExit(listener: (code: number) => void): void;
@@ -37,10 +36,7 @@ export interface PoolOptions {
   fork(lane: Lane): WorkerProcess;
   killTree(pid: number): void;
   host?: Host;
-  log?: {
-    warn(message: string, data?: unknown): void;
-    info?(message: string, data?: unknown): void;
-  };
+  log?: { warn(message: string, data?: unknown): void };
   idleMs?: number;
   readyTimeoutMs?: number;
   cancelTimeoutMs?: number;

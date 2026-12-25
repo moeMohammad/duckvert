@@ -17,9 +17,6 @@ export function nodeWorkerFork(env: Record<string, string> = {}) {
     children.push(child);
     child.stderr?.resume();
     return {
-      get pid() {
-        return child.pid;
-      },
       postMessage: (m) => {
         if (child.connected) child.send(m as never);
       },

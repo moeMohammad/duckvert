@@ -36,7 +36,7 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
     },
     engines: {
       status: async () => ({
-        ffmpeg: { path: '', version: null },
+        ffmpeg: { version: null },
         libreoffice: {
           state: 'missing',
           path: null,
@@ -202,7 +202,7 @@ test('U-IPC-04 engines:libreoffice:setPath refuses a path that is not an existin
     pinned: null,
     profileDir: join(dir, 'p'),
     emit: () => {},
-    ffmpeg: { path: '', version: async () => null },
+    ffmpeg: { version: async () => null },
     settings: { customPath: () => null, setCustomPath: async (p) => void saved.push(p) },
     probe: async () => '26.8.3.1',
     onInstalled: () => {},
