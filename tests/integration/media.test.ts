@@ -32,6 +32,10 @@ const vstream = (file: string) =>
   probeMedia(file).streams.find((s) => s.type === 'video' && !s.disposition.attached_pic);
 const astreams = (file: string) => probeMedia(file).streams.filter((s) => s.type === 'audio');
 
+/** The first stream as ffprobe prints it, for fields probeMedia does not name. */
+const rawStream = <T>(file: string) =>
+  (probeMedia(file).raw as { streams: unknown[] }).streams[0] as T;
+
 test('I-VID-02/04 mkv (H.264 + AAC) → mp4 copies both streams; copy off re-encodes', async (t) => {
   const src = probeMedia(fixture('clip-h264.mkv'));
   const { job, out } = await convert(t, 'clip-h264.mkv', 'mkv', 'mp4');
@@ -117,14 +121,8 @@ test('I-VID-09 the frame-rate option changes the rate; Keep preserves 30000/1001
 test('I-VID-10 a variable-frame-rate source keeps audio and video in sync', async (t) => {
   const { job, out } = await convert(t, 'vfr.mkv', 'mkv', 'mp4', { copy: false });
   ok(job);
-  const r = spawnSync(
-    FFMPEG.ffprobe,
-    ['-v', 'error', '-show_entries', 'stream=codec_type,duration', '-of', 'json', out],
-    { encoding: 'utf8' },
-  );
-  const streams = JSON.parse(r.stdout).streams as { codec_type: string; duration: string }[];
-  const v = Number(streams.find((s) => s.codec_type === 'video')?.duration);
-  const a = Number(streams.find((s) => s.codec_type === 'audio')?.duration);
+  const v = vstream(out)?.duration ?? Number.NaN;
+  const a = astreams(out)[0]?.duration ?? Number.NaN;
   assert.ok(Math.abs(v - a) <= 0.1, `video ${v} audio ${a}`);
 });
 
@@ -135,16 +133,11 @@ test('I-VID-11 rotation metadata gives an upright picture', async (t) => {
   ] as const) {
     const { job, out } = await convert(t, 'rotated.mp4', 'mp4', to, options);
     ok(job);
-    const r = spawnSync(
-      FFMPEG.ffprobe,
-      ['-v', 'error', '-select_streams', 'v:0', '-show_streams', '-of', 'json', out],
-      { encoding: 'utf8' },
-    );
-    const s = JSON.parse(r.stdout).streams[0] as {
+    const s = rawStream<{
       width: number;
       height: number;
       side_data_list?: { rotation?: number }[];
-    };
+    }>(out);
     const rot = s.side_data_list?.find((d) => d.rotation !== undefined)?.rotation ?? 0;
     const [w, h] = Math.abs(rot) === 90 ? [s.height, s.width] : [s.width, s.height];
     assert.deepEqual([w, h], [240, 320], `${to}: ${s.width}×${s.height} rot ${rot}`);
@@ -409,52 +402,19 @@ test('I-AUD-09 5.1(side) sound, as AC-3 films have it, converts to Opus and WebM
 });
 
 test('I-AUD-05 the bit depth option for wav, aiff and flac', async (t) => {
-  for (const to of ['wav', 'aiff', 'flac']) {
-    const { out } = await convert(t, 'hires.flac', 'flac', to === 'flac' ? 'wav' : to, {
-      bitDepth: '24',
-    });
-    const r = spawnSync(
-      FFMPEG.ffprobe,
-      [
-        '-v',
-        'error',
-        '-select_streams',
-        'a:0',
-        '-show_entries',
-        'stream=bits_per_sample,bits_per_raw_sample,codec_name',
-        '-of',
-        'json',
-        out,
-      ],
-      { encoding: 'utf8' },
-    );
-    const s = JSON.parse(r.stdout).streams[0] as {
-      bits_per_sample: number;
-      bits_per_raw_sample?: string;
-      codec_name: string;
-    };
+  for (const [name, from, to] of [
+    ['hires.flac', 'flac', 'wav'],
+    ['hires.flac', 'flac', 'aiff'],
+    ['tone.wav', 'wav', 'flac'],
+  ] as const) {
+    const { out } = await convert(t, name, from, to, { bitDepth: '24' });
+    // PCM states its sample size; FLAC, being compressed, states the size it decodes to.
+    const s = rawStream<{ bits_per_sample: number; bits_per_raw_sample?: string }>(out);
     assert.ok(
-      s.bits_per_sample === 24 || s.bits_per_raw_sample === '24' || s.codec_name.includes('24'),
+      s.bits_per_sample === 24 || s.bits_per_raw_sample === '24',
       `${to}: ${JSON.stringify(s)}`,
     );
   }
-  const flac24 = await convert(t, 'tone.wav', 'wav', 'flac', { bitDepth: '24' });
-  const r = spawnSync(
-    FFMPEG.ffprobe,
-    [
-      '-v',
-      'error',
-      '-select_streams',
-      'a:0',
-      '-show_entries',
-      'stream=bits_per_raw_sample',
-      '-of',
-      'csv=p=0',
-      flac24.out,
-    ],
-    { encoding: 'utf8' },
-  );
-  assert.equal(r.stdout.trim(), '24');
 });
 
 test('I-AUD-06 tags survive; cover art survives mp3 → m4a and mp3 → flac', async (t) => {
