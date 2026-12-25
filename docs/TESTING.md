@@ -656,7 +656,7 @@ every route's conversion five times instead of twice.
 
 | ID | Test |
 |---|---|
-| I-ALL-01 | For every `(op, from, to)` expanded from the descriptors: convert the fixture for `from` with default options; the job is `done`; each output is non-empty and its **detected** format is `to`. A route with no fixture fails the test |
+| I-ALL-01 | For every `(op, from, to)` expanded from the descriptors: convert the fixture for `from` with default options; the job is `done`; each output is non-empty and its **detected** format is `to`. An image keeps its width and height (not for svg, heic and ico, which have their own tests); video and audio keep the duration within ± 0.2 s and get a default codec from the tables in CONVERSIONS.md. A route with no fixture fails the test |
 | I-ALL-02 | For every route: the source file's bytes and modification time are unchanged afterwards |
 | I-ALL-03 | For every route: nothing is left in the destination except the outputs |
 | I-ALL-04 | For every one-to-one route: running it twice gives two files (` (1)` suffix) |
@@ -667,7 +667,6 @@ every route's conversion five times instead of twice.
 
 | ID | Test |
 |---|---|
-| I-IMG-01 | Dimensions are preserved for every pair with default options |
 | I-IMG-02 | Lossless pairs (png↔tiff, png↔bmp, png→webp lossless) reproduce pixels exactly (`pixelDiff` = 0) |
 | I-IMG-03 | Lossy pairs stay close to the source (`pixelDiff` under the stated threshold) |
 | I-IMG-04 | Higher quality gives a larger file than lower quality, for jpg, webp, avif |
@@ -683,7 +682,6 @@ every route's conversion five times instead of twice.
 | I-IMG-14 | Multi-page tiff takes the first page and adds a warning |
 | I-IMG-15 | svg rasterises at the DPI option; an svg without dimensions uses its `viewBox` |
 | I-IMG-16 | heic from a phone decodes to the correct dimensions (tiled image: the 512 px tiles are joined, not just the first one returned) |
-| I-IMG-17 | bmp and ico go through the ffmpeg bridge, and no intermediate file remains |
 | I-IMG-18 | ico output contains the requested sizes; ico input picks the largest image |
 | I-IMG-19 | PNG palette option reduces the colour count to ≤ 256 |
 | I-IMG-20 | 1×1 image converts in every pair |
@@ -695,7 +693,6 @@ every route's conversion five times instead of twice.
 
 | ID | Test |
 |---|---|
-| I-VID-01 | Every readable → writable container pair: duration within ± 0.2 s, default codecs per the table |
 | I-VID-02 | mkv (H.264 + AAC) → mp4 with copy on: both streams are copied (codec parameters identical, run time far below a re-encode) |
 | I-VID-03 | mkv (VP9 + Opus) → mp4: video is re-encoded (not valid for copy per the table), result plays |
 | I-VID-04 | Copy off forces re-encode |
@@ -725,14 +722,12 @@ every route's conversion five times instead of twice.
 
 | ID | Test |
 |---|---|
-| I-AUD-01 | Every readable → writable pair: duration within ± 0.2 s, expected codec |
 | I-AUD-02 | Bitrate option is reflected in the output (within 15%) |
 | I-AUD-03 | Sample rate and channel options; mono → stereo and 5.1 → stereo |
 | I-AUD-04 | wav ↔ flac ↔ aiff is lossless at equal bit depth (decoded samples identical) |
 | I-AUD-05 | Bit depth option for wav, aiff, flac |
 | I-AUD-06 | Tags survive between formats that support them; cover art survives mp3 → m4a and mp3 → flac |
 | I-AUD-07 | An 8 kHz mono source to opus and mp3 works (resampled where the codec requires) |
-| I-AUD-08 | wma input converts |
 | I-AUD-09 | 5.1(side) sound (AC-3 films) → opus and webm keeps six channels |
 
 ### 7.5 PDF tools

@@ -73,6 +73,22 @@ export const COMPRESS_FIXTURE: Record<string, string> = {
   pdf: 'images.pdf',
 };
 
+/** Codecs a target may hold with default options. MKV takes any, so it is not listed. */
+export const EXPECTED_CODECS: Record<string, string[]> = {
+  mp4: ['h264', 'hevc', 'av1'],
+  mov: ['h264', 'hevc', 'av1'],
+  webm: ['vp8', 'vp9', 'av1'],
+  avi: ['mpeg4'],
+  mp3: ['mp3'],
+  wav: ['pcm_s16le'],
+  flac: ['flac'],
+  m4a: ['aac'],
+  aac: ['aac'],
+  ogg: ['vorbis'],
+  opus: ['opus'],
+  aiff: ['pcm_s16be'],
+};
+
 /** Fixtures the generator cannot make: committed by hand, or local and git-ignored. */
 export const MISSING_REASON: Record<string, string> = {
   'phone.heic':

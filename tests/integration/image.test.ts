@@ -12,7 +12,6 @@ import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture, hasFixture } from '../helpers/fixtures.ts';
-import { listTree } from '../helpers/list-tree.ts';
 import { pixelDiff, probeImage } from '../helpers/probes.ts';
 import { runJob } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
@@ -38,27 +37,6 @@ async function convert(
 }
 
 const WRITABLE = ['png', 'jpg', 'webp', 'avif', 'gif', 'tiff', 'bmp', 'ico'];
-const SOURCES: [string, string][] = [
-  ['gradient.png', 'png'],
-  ['gradient.jpg', 'jpg'],
-  ['gradient.webp', 'webp'],
-  ['gradient.avif', 'avif'],
-  ['gradient.gif', 'gif'],
-  ['gradient.tiff', 'tiff'],
-  ['gradient.bmp', 'bmp'],
-];
-
-test('I-IMG-01 dimensions are preserved for every pair with defaults', async (t) => {
-  for (const [name, from] of SOURCES) {
-    for (const to of WRITABLE) {
-      if (to === from || to === 'ico') continue;
-      const { job, out } = await convert(t, name, from, to);
-      assert.equal(job.status, 'done', `${from}→${to} ${JSON.stringify(job.error)}`);
-      const p = await probeImage(out);
-      assert.deepEqual([p.width, p.height], [64, 48], `${from}→${to}`);
-    }
-  }
-});
 
 test('I-IMG-02 lossless pairs reproduce pixels exactly', async (t) => {
   const png = fixture('gradient.png');
@@ -241,19 +219,6 @@ test('I-IMG-16 a heic from a phone decodes to the right dimensions', {
   assert.equal(job.status, 'done', JSON.stringify(job.error));
   const p = await probeImage(out);
   assert.ok(p.width >= 1000 && p.height >= 1000, `${p.width}×${p.height}`);
-});
-
-test('I-IMG-17 bmp and ico go through the bridge and no intermediate remains', async (t) => {
-  for (const [name, from, to] of [
-    ['gradient.bmp', 'bmp', 'png'],
-    ['gradient.ico', 'ico', 'png'],
-    ['gradient.png', 'png', 'bmp'],
-  ] as const) {
-    const { job, dir, src } = await convert(t, name, from, to);
-    assert.equal(job.status, 'done', JSON.stringify(job.error));
-    const tree = (await listTree(dir)).filter((f) => !f.startsWith('journal-'));
-    assert.deepEqual(tree.sort(), [basename(src), basename(job.outputs[0]?.path ?? '')].sort());
-  }
 });
 
 test('I-IMG-18 ico output has the requested sizes; ico input picks the largest image', async (t) => {

@@ -11,10 +11,11 @@ import type { Job, JobSpec, Op } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
+import { probeImage, probeMedia } from '../helpers/probes.ts';
 import { runJob } from '../helpers/run-job.ts';
 import { SHARP_CONVERTERS, SHARP_ONLY } from '../helpers/sharp-converters.ts';
 import { tempDir } from '../helpers/temp.ts';
-import { fixtureFor } from './fixture-map.ts';
+import { EXPECTED_CODECS, fixtureFor } from './fixture-map.ts';
 
 const NAME_VARIANTS_DIR = 'names';
 
@@ -55,6 +56,32 @@ function specFor(route: RouteCase, src: string): JobSpec {
 
 async function detected(path: string): Promise<string | null> {
   return detectFromBytes(await readHead(path), basename(path)).format;
+}
+
+/** Pictures keep their size; video and sound keep their length and get a codec that fits. */
+async function checkContent(route: RouteCase, src: string, out: string): Promise<void> {
+  // An ICO holds several sizes (U-ICO-03), SVG has a density option (I-IMG-15), and sharp
+  // cannot read the HEIC source (I-IMG-16).
+  if (
+    route.converterId === 'image' &&
+    route.to !== 'ico' &&
+    !['svg', 'heic'].includes(route.from)
+  ) {
+    const [a, b] = [await probeImage(src), await probeImage(out)];
+    assert.deepEqual([b.width, b.height], [a.width, a.height], 'I-ALL-01: the size changed');
+  }
+  if (route.converterId === 'video' || route.converterId === 'audio') {
+    const [a, b] = [probeMedia(src), probeMedia(out)];
+    assert.ok(
+      Math.abs(b.duration - a.duration) <= 0.2,
+      `I-ALL-01: ${b.duration} s, ${a.duration} s`,
+    );
+    const type = getFormat(route.to)?.category;
+    const codec = b.streams.find((s) => s.type === type && !s.disposition.attached_pic)?.codec;
+    assert.ok(codec, `I-ALL-01: no ${type} stream`);
+    const allowed = EXPECTED_CODECS[route.to];
+    if (allowed) assert.ok(allowed.includes(codec), `I-ALL-01: ${codec}`);
+  }
 }
 
 for (const route of ROUTES) {
@@ -98,6 +125,7 @@ for (const route of ROUTES) {
     for (const out of job.outputs) {
       assert.ok(out.bytes > 0);
       assert.equal(await detected(out.path), route.to, `I-ALL-01: ${out.path}`);
+      await checkContent(route, src, out.path);
     }
     sourceUnchanged();
     await onlyOutputs([job]);
