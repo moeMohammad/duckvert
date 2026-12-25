@@ -13,7 +13,7 @@ import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { pixelDiff, probeImage } from '../helpers/probes.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 type Ctx = Parameters<typeof tempDir>[0];
@@ -238,16 +238,7 @@ test('I-IMG-18 ico output has the requested sizes; ico input picks the largest i
   const dir = await tempDir(t);
   const icoPath = join(dir, 'multi.ico');
   writeFileSync(icoPath, multi);
-  const job = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: icoPath, format: 'ico' }],
-      to: 'png',
-      options: {},
-      outputDir: null,
-    },
-    dir,
-  );
+  const job = await runJob(spec(icoPath, 'ico', 'png'), dir);
   assert.equal((await probeImage(job.outputs[0]?.path ?? '')).width, 48);
 });
 
@@ -292,32 +283,14 @@ test('I-IMG-23 svg with an external entity and a remote image fetches neither', 
     remote,
     `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="48"><rect width="64" height="48" fill="#a33"/><image href="http://127.0.0.1:${port}/img.png" width="10" height="10"/><image xlink:href="http://127.0.0.1:${port}/img2.png" width="10" height="10"/></svg>`,
   );
-  const a = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: remote, format: 'svg' }],
-      to: 'png',
-      options: {},
-      outputDir: null,
-    },
-    dir,
-  );
+  const a = await runJob(spec(remote, 'svg', 'png'), dir);
   assert.equal(a.status, 'done', JSON.stringify(a.error));
   const entity = join(dir, 'entity.svg');
   writeFileSync(
     entity,
     readFileSync(fixture('hostile.svg'), 'utf8').replace('127.0.0.1:9', `127.0.0.1:${port}`),
   );
-  const b = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: entity, format: 'svg' }],
-      to: 'png',
-      options: {},
-      outputDir: null,
-    },
-    dir,
-  );
+  const b = await runJob(spec(entity, 'svg', 'png'), dir);
   // The SVG renderer refuses external entities outright.
   assert.equal(b.error?.code, 'input-corrupt');
   assert.deepEqual(requests, []);

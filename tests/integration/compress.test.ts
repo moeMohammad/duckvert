@@ -5,12 +5,12 @@ import { copyFileSync, mkdirSync, readdirSync, statSync, writeFileSync } from 'n
 import { basename, extname, join } from 'node:path';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import type { Job, JobSpec, Op } from '../../src/shared/jobs.ts';
+import type { Job, Op } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { probeImage, probeMedia, probePdf } from '../helpers/probes.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { COMPRESS_FIXTURE } from './fixture-map.ts';
 
@@ -31,14 +31,8 @@ async function run(
   const dir = await tempDir(t);
   const input = join(dir, basename(src));
   copyFileSync(src, input);
-  const spec: JobSpec = {
-    op,
-    inputs: [{ path: input, format: from }],
-    to,
-    options,
-    outputDir: null,
-  };
-  return { job: await runJob(spec, await tempDir(t)), dir, input };
+  const job = await runJob(spec(input, from, to, { op, options }), await tempDir(t));
+  return { job, dir, input };
 }
 
 const compress = (t: Ctx, format: string, options: Record<string, OptionValue>, src?: string) =>
@@ -148,13 +142,7 @@ test('I-SIZ-12 H.265 with a size limit works in a folder with an apostrophe and 
   copyFileSync(fixture('clip.mp4'), input);
   const maxBytes = 60_000;
   const job = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: input, format: 'mp4' }],
-      to: 'mkv',
-      options: { codec: 'hevc', maxBytes },
-      outputDir: null,
-    },
+    spec(input, 'mp4', 'mkv', { options: { codec: 'hevc', maxBytes } }),
     await tempDir(t),
   );
   const out = output(job);

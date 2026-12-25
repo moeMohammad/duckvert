@@ -4,20 +4,11 @@
 //   ns-child.ts disk-full <small dir> <png>
 import { copyFileSync, mkdirSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { JobSpec } from '../../src/shared/jobs.ts';
 import { fixture } from './fixtures.ts';
-import { runJob } from './run-job.ts';
+import { runJob, spec } from './run-job.ts';
 
 const [mode, dir, arg] = process.argv.slice(2);
 if (!mode || !dir || !arg) throw new Error('usage: ns-child.ts <mode> <dir> <arg>');
-
-const spec = (path: string, from: string, to: string): JobSpec => ({
-  op: 'convert',
-  inputs: [{ path, format: from }],
-  to,
-  options: {},
-  outputDir: null,
-});
 
 if (mode === 'convert') {
   const cases = JSON.parse(arg) as [string, string, string][];

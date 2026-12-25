@@ -13,7 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
-import type { Job, JobSpec } from '../../src/shared/jobs.ts';
+import type { Job } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { fileUrl } from '../../src/shared/soffice.ts';
 import { fixture } from '../helpers/fixtures.ts';
@@ -21,7 +21,7 @@ import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probePdf } from '../helpers/probes.ts';
 import { killTreeAndWait, processAlive, waitFor } from '../helpers/process.ts';
-import { jobHarness, runJob } from '../helpers/run-job.ts';
+import { jobHarness, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 type Ctx = Parameters<typeof tempDir>[0];
@@ -199,22 +199,7 @@ test('I-OFF-10 two queued office jobs both succeed, one after the other', { skip
   const timer = setInterval(() => {
     max = Math.max(max, h.queue.list().filter((j) => j.status === 'running').length);
   }, 5);
-  const { ids } = await h.queue.enqueue([
-    {
-      op: 'convert',
-      inputs: [{ path: a, format: 'docx' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
-    },
-    {
-      op: 'convert',
-      inputs: [{ path: b, format: 'odt' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
-    },
-  ]);
+  const { ids } = await h.queue.enqueue([spec(a, 'docx', 'pdf'), spec(b, 'odt', 'pdf')]);
   const jobs = await h.waitFor(ids);
   clearInterval(timer);
   for (const j of jobs) ok(j);
@@ -239,19 +224,9 @@ test('I-OFF-11 a tiny time limit fails with timeout and leaves no soffice', { sk
   const dir = await tempDir(t);
   const src = join(dir, 'slow.pptx');
   copyFileSync(fixture('office/slides.pptx'), src);
-  const job = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: src, format: 'pptx' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
-    },
-    dir,
-    {
-      engines: { officeTimeoutMs: 50 },
-    },
-  );
+  const job = await runJob(spec(src, 'pptx', 'pdf'), dir, {
+    engines: { officeTimeoutMs: 50 },
+  });
   assert.equal(job.status, 'failed');
   assert.equal(job.error?.code, 'timeout');
   assert.ok(await waitFor(() => sofficeProcessesFor(dir).length === 0, 2000));
@@ -262,14 +237,7 @@ test('I-OFF-12 cancelling a conversion leaves no soffice and no output', { skip 
   const src = join(dir, 'c.pptx');
   copyFileSync(fixture('office/slides.pptx'), src);
   const h = jobHarness(dir);
-  const spec: JobSpec = {
-    op: 'convert',
-    inputs: [{ path: src, format: 'pptx' }],
-    to: 'pdf',
-    options: {},
-    outputDir: null,
-  };
-  const { ids } = await h.queue.enqueue([spec]);
+  const { ids } = await h.queue.enqueue([spec(src, 'pptx', 'pdf')]);
   while (h.queue.get(ids[0] as string)?.status !== 'running')
     await new Promise((r) => setTimeout(r, 5));
   await new Promise((r) => setTimeout(r, 300));
@@ -339,25 +307,15 @@ test('I-OFF-15 works with LibreOffice installed in a path containing spaces', {
   const dir = await tempDir(t);
   const src = join(dir, 's.odt');
   copyFileSync(fixture('office/text.odt'), src);
-  const job = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: src, format: 'odt' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
+  const job = await runJob(spec(src, 'odt', 'pdf'), dir, {
+    libreoffice: {
+      available: async () => ({
+        soffice: spaced,
+        profileDir: join(tmpdir(), `duckvert-test-lo-spaced-${process.pid}`),
+      }),
+      requestInstall: () => {},
     },
-    dir,
-    {
-      libreoffice: {
-        available: async () => ({
-          soffice: spaced,
-          profileDir: join(tmpdir(), `duckvert-test-lo-spaced-${process.pid}`),
-        }),
-        requestInstall: () => {},
-      },
-    },
-  );
+  });
   ok(job);
 });
 
@@ -391,22 +349,7 @@ test('I-PIP-14 with LibreOffice missing, office jobs wait while image jobs finis
       },
     },
   });
-  const { ids } = await h.queue.enqueue([
-    {
-      op: 'convert',
-      inputs: [{ path: doc, format: 'docx' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
-    },
-    {
-      op: 'convert',
-      inputs: [{ path: img, format: 'png' }],
-      to: 'jpg',
-      options: {},
-      outputDir: null,
-    },
-  ]);
+  const { ids } = await h.queue.enqueue([spec(doc, 'docx', 'pdf'), spec(img, 'png', 'jpg')]);
   const [, image] = await Promise.all([
     new Promise((r) => setTimeout(r, 10)),
     h.waitFor([ids[1] as string]),

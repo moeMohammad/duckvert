@@ -20,28 +20,17 @@ import { writeZip } from '../../src/converters/lib/zip.ts';
 import { ffmpegLocation } from '../../src/main/engines/ffmpeg.ts';
 import { inspectPaths } from '../../src/main/inspect.ts';
 import { createWorkerPool } from '../../src/main/queue/worker-pool.ts';
-import type { ErrorCode, JobSpec } from '../../src/shared/jobs.ts';
+import type { ErrorCode } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { nodeWorkerFork } from '../helpers/node-worker.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 const linux = process.platform === 'linux';
 const canUnshare = linux && spawnSync('unshare', ['-rm', 'true']).status === 0;
 const NO_UNSHARE = linux ? 'unshare (user namespaces) is not available' : 'Linux only';
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
-
-function spec(path: string, from: string, to: string, extra: Partial<JobSpec> = {}): JobSpec {
-  return {
-    op: 'convert',
-    inputs: [{ path, format: from }],
-    to,
-    options: {},
-    outputDir: null,
-    ...extra,
-  };
-}
 
 /** Runs tests/helpers/ns-child.ts inside a new user, mount and network namespace. */
 function inNamespace(setup: string, args: string[]) {

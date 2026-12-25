@@ -8,22 +8,15 @@ import { inspectPaths } from '../../src/main/inspect.ts';
 import { hideFolder } from '../../src/main/platform-files.ts';
 import { createMacIntegration, workflowPath } from '../../src/main/shell-integration/macos.ts';
 import { createWindowsIntegration, VERB_KEY } from '../../src/main/shell-integration/windows.ts';
-import type { JobSpec } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 const win = process.platform === 'win32' ? false : 'Windows only';
 const mac = process.platform === 'darwin' ? false : 'macOS only';
 const system32 = (exe: string) => `${process.env.SystemRoot ?? 'C:\\Windows'}\\System32\\${exe}`;
 
-const toJpg = (path: string): JobSpec => ({
-  op: 'convert',
-  inputs: [{ path, format: 'png' }],
-  to: 'jpg',
-  options: {},
-  outputDir: null,
-});
+const toJpg = (path: string) => spec(path, 'png', 'jpg');
 
 test('X-WIN-01 drive letters, backslashes, UNC shares and paths over 260 characters convert', {
   skip: win,

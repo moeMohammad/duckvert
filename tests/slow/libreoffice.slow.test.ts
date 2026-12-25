@@ -8,7 +8,7 @@ import { test } from 'node:test';
 import { createInstaller } from '../../src/main/engines/libreoffice/install.ts';
 import { parseLibreOfficeLock } from '../../src/main/engines/lock.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 const platformKey = `${process.platform}-${process.arch}`;
@@ -40,22 +40,12 @@ test(`[slow] real LibreOffice download, verify, unpack and self-test on ${platfo
   const dir = await tempDir(t);
   const doc = join(dir, 'note.txt');
   writeFileSync(doc, 'Real LibreOffice conversion\n');
-  const job = await runJob(
-    {
-      op: 'convert',
-      inputs: [{ path: doc, format: 'txt' }],
-      to: 'pdf',
-      options: {},
-      outputDir: null,
+  const job = await runJob(spec(doc, 'txt', 'pdf'), dir, {
+    engines: { soffice: result.path, loProfileDir: join(dir, 'profile') },
+    libreoffice: {
+      available: async () => ({ soffice: result.path, profileDir: join(dir, 'profile') }),
+      requestInstall: () => {},
     },
-    dir,
-    {
-      engines: { soffice: result.path, loProfileDir: join(dir, 'profile') },
-      libreoffice: {
-        available: async () => ({ soffice: result.path, profileDir: join(dir, 'profile') }),
-        requestInstall: () => {},
-      },
-    },
-  );
+  });
   assert.equal(job.status, 'done', JSON.stringify(job.error));
 });

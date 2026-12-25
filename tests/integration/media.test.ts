@@ -5,14 +5,14 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
-import type { Job, JobSpec } from '../../src/shared/jobs.ts';
+import type { Job } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { listTree } from '../helpers/list-tree.ts';
 import { probeMedia } from '../helpers/probes.ts';
 import { processAlive } from '../helpers/process.ts';
-import { jobHarness, runJob } from '../helpers/run-job.ts';
+import { jobHarness, runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 import { EXPECTED_CODECS } from './fixture-map.ts';
 
@@ -288,15 +288,7 @@ test('I-VID-20 progress events increase and end at 1', async (t) => {
     src,
   ]);
   const h = jobHarness(dir);
-  const { ids } = await h.queue.enqueue([
-    {
-      op: 'convert',
-      inputs: [{ path: src, format: 'mp4' }],
-      to: 'webm',
-      options: {},
-      outputDir: null,
-    },
-  ]);
+  const { ids } = await h.queue.enqueue([spec(src, 'mp4', 'webm')]);
   const [job] = await h.waitFor(ids);
   ok(job as Job);
   const seen = h.events
@@ -324,14 +316,9 @@ test('I-VID-21 cancelling mid-encode stops within 2 s with no ffmpeg and no file
     src,
   ]);
   const h = jobHarness(dir);
-  const spec: JobSpec = {
-    op: 'convert',
-    inputs: [{ path: src, format: 'mp4' }],
-    to: 'webm',
-    options: { speed: 'slower' },
-    outputDir: null,
-  };
-  const { ids } = await h.queue.enqueue([spec]);
+  const { ids } = await h.queue.enqueue([
+    spec(src, 'mp4', 'webm', { options: { speed: 'slower' } }),
+  ]);
   while (h.queue.get(ids[0] as string)?.status !== 'running')
     await new Promise((r) => setTimeout(r, 10));
   await new Promise((r) => setTimeout(r, 700));
@@ -375,16 +362,7 @@ test('I-VID-23 a playlist never makes a network request or reads another file', 
     ['mp4', 'mkv'],
     ['ts', 'mp3'],
   ] as const) {
-    const job = await runJob(
-      {
-        op: 'convert',
-        inputs: [{ path: playlist, format: from }],
-        to,
-        options: {},
-        outputDir: null,
-      },
-      dir,
-    );
+    const job = await runJob(spec(playlist, from, to), dir);
     assert.equal(job.status, 'failed', `${from}→${to}`);
   }
   assert.equal(requests, 0);

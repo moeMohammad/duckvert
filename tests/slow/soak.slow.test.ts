@@ -11,7 +11,7 @@ import type { JobSpec } from '../../src/shared/jobs.ts';
 import { fixture } from '../helpers/fixtures.ts';
 import { nodeWorkerFork } from '../helpers/node-worker.ts';
 import { processAlive, waitFor } from '../helpers/process.ts';
-import { jobHarness } from '../helpers/run-job.ts';
+import { jobHarness, spec } from '../helpers/run-job.ts';
 import { seeded } from '../helpers/seeded.ts';
 import { tempDir } from '../helpers/temp.ts';
 
@@ -87,13 +87,7 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
       const [name, from, to] = rnd.pick(MIX);
       const src = join(dir, `${i}-${name}`);
       copyFileSync(fixture(name), src);
-      specs.push({
-        op: 'convert',
-        inputs: [{ path: src, format: from }],
-        to,
-        options: {},
-        outputDir: null,
-      });
+      specs.push(spec(src, from, to));
     }
     const r = await h.queue.enqueue(specs);
     assert.equal(r.rejected.length, 0);

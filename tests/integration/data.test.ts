@@ -9,11 +9,10 @@ import { tableToTree } from '../../src/converters/data/shapes.ts';
 import { readXlsx, writeXlsx } from '../../src/converters/data/xlsx.ts';
 import { readXml } from '../../src/converters/data/xml.ts';
 import { writeZip } from '../../src/converters/lib/zip.ts';
-import type { Job, JobSpec } from '../../src/shared/jobs.ts';
-import type { OptionValue } from '../../src/shared/options.ts';
+import type { Job } from '../../src/shared/jobs.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
-import { runJob } from '../helpers/run-job.ts';
+import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
 type Ctx = Parameters<typeof tempDir>[0];
@@ -85,15 +84,6 @@ async function readBack(path: string, format: string): Promise<unknown> {
   throw new Error(format);
 }
 
-function spec(
-  src: string,
-  from: string,
-  to: string,
-  options: Record<string, OptionValue> = {},
-): JobSpec {
-  return { op: 'convert', inputs: [{ path: src, format: from }], to, options, outputDir: null };
-}
-
 async function convert(t: Ctx, from: string, to: string, src?: string, options = {}) {
   const dir = await tempDir(t);
   let input = src;
@@ -102,7 +92,7 @@ async function convert(t: Ctx, from: string, to: string, src?: string, options =
     copyFileSync(input, copy);
     input = copy;
   } else input = await writeStandard(dir, from);
-  const job = await runJob(spec(input, from, to, options), await tempDir(t));
+  const job = await runJob(spec(input, from, to, { options }), await tempDir(t));
   return { dir, job, input };
 }
 

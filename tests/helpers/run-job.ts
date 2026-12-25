@@ -137,6 +137,23 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
   return { queue, events, pool, waitFor };
 }
 
+/** A convert job with default options, writing next to the source. */
+export function spec(
+  path: string,
+  from: string,
+  to: string,
+  extra: Partial<JobSpec> = {},
+): JobSpec {
+  return {
+    op: 'convert',
+    inputs: [{ path, format: from }],
+    to,
+    options: {},
+    outputDir: null,
+    ...extra,
+  };
+}
+
 export async function runJob(
   spec: JobSpec,
   dataDir: string,
