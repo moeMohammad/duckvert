@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import sharp from 'sharp';
+import { sofficeConvertArgs } from '../src/shared/soffice.ts';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'tests', 'fixtures', 'generated');
@@ -817,16 +818,13 @@ async function office() {
   mkdirSync(work, { recursive: true });
   const r = spawnSync(
     soffice,
-    [
-      '--headless',
-      '--norestore',
-      `-env:UserInstallation=${new URL(`file://${join(work, 'profile')}`).href}`,
-      '--convert-to',
-      'ppt:MS PowerPoint 97',
-      '--outdir',
-      work,
-      join(ROOT, 'tests', 'fixtures', 'office', 'slides.odp'),
-    ],
+    sofficeConvertArgs({
+      profileDir: join(work, 'profile'),
+      filter: 'ppt:MS PowerPoint 97',
+      outDir: work,
+      input: join(ROOT, 'tests', 'fixtures', 'office', 'slides.odp'),
+      platform: process.platform,
+    }),
     { encoding: 'utf8' },
   );
   if (r.status !== 0) throw new Error(`soffice failed: ${r.stderr}`);
