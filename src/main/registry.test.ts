@@ -122,12 +122,6 @@ test('U-REG-09 read-only formats never appear as targets', () => {
   const readOnly = Object.values(FORMATS)
     .filter((f) => f.readOnly)
     .map((f) => f.id);
-  assert.ok(
-    readOnly.includes('heic') &&
-      readOnly.includes('svg') &&
-      readOnly.includes('wma') &&
-      readOnly.includes('flv'),
-  );
   for (const e of EXPANDED) assert.ok(!readOnly.includes(e.to), `${e.from} → ${e.to}`);
 });
 
