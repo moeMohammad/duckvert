@@ -76,7 +76,8 @@ function updater(dir: string, r: Awaited<ReturnType<typeof releaseServer>>) {
 
 test('I-UPD-01 a signed update is found, downloaded, verified and handed to the installer', async (t) => {
   const r = await releaseServer(t);
-  const dir = await tempDir(t);
+  // Not created yet, as in a real user data folder: the downloader has to make it.
+  const dir = join(await tempDir(t), 'updates');
   const { u, applied } = updater(dir, r);
   const s = await u.check();
   assert.equal(s.state, 'available');

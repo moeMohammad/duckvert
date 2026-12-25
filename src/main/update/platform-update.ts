@@ -93,7 +93,7 @@ export interface ApplyDeps {
   quit(): void;
 }
 
-/** Replaces this copy with the verified file and restarts. Throws before anything is changed if it cannot. */
+/** Replaces this copy with the verified file and restarts. If it throws, the old copy is in place. */
 export async function applyUpdate(kind: InstallKind, file: string, d: ApplyDeps): Promise<void> {
   if (kind === 'nsis') {
     // The installer waits for this process to go, installs over it and starts the new version.
@@ -109,8 +109,14 @@ export async function applyUpdate(kind: InstallKind, file: string, d: ApplyDeps)
     // Duckvert.app; it takes the running bundle's name, so a renamed bundle stays renamed.
     const work = await d.mkdtemp(posix.join(posix.dirname(bundle), '.duckvert-update-'));
     await d.extractMac(file, work, posix.join(work, 'mnt'), DMG_APP);
-    await d.rename(bundle, posix.join(work, 'old.app'));
-    await d.rename(posix.join(work, DMG_APP), bundle);
+    const old = posix.join(work, 'old.app');
+    await d.rename(bundle, old);
+    try {
+      await d.rename(posix.join(work, DMG_APP), bundle);
+    } catch (err) {
+      await d.rename(old, bundle);
+      throw err;
+    }
     d.relaunch();
     d.quit();
     return;

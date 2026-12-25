@@ -54,6 +54,8 @@ export interface UpdaterDeps {
 
 export class UpdateRefusal extends Error {}
 
+export const UPDATE_BUSY = 'Finish or stop the running conversions before updating.';
+
 export function createUpdater(d: UpdaterDeps) {
   let status = initialUpdateStatus(d.current);
   let release: Release | null = null;
@@ -136,7 +138,8 @@ export function createUpdater(d: UpdaterDeps) {
       }
       if (status.state === 'downloading' || status.state === 'installing') return;
       if (d.busy()) {
-        throw new UpdateRefusal('Finish or stop the running conversions before updating.');
+        set({ detail: UPDATE_BUSY });
+        throw new UpdateRefusal(UPDATE_BUSY);
       }
       set({ state: 'downloading', progress: 0, detail: null });
       try {
@@ -173,10 +176,16 @@ export function createUpdater(d: UpdaterDeps) {
           signal: abort.signal,
           onProgress: (fraction) => set({ progress: fraction }),
         });
+        // The queue stays usable during the download, and applying the update quits the app.
+        if (d.busy()) throw new UpdateRefusal(UPDATE_BUSY);
         set({ state: 'installing', progress: 1 });
         d.log(`installing update ${r.version}`, { kind, file });
         await d.apply(kind, file);
       } catch (err) {
+        if (err instanceof UpdateRefusal) {
+          set({ state: 'available', progress: null, detail: err.message });
+          throw err;
+        }
         d.log('update failed', err);
         set({
           state: 'error',

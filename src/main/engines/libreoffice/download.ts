@@ -4,7 +4,8 @@
 // anywhere; no credentials or cookies are ever sent.
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { open, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 export type DownloadFailure =
@@ -28,7 +29,8 @@ export class DownloadError extends Error {
 
 export interface DownloadOptions {
   url: string;
-  /** Final path; data goes to `${dest}.part` until it is complete and verified. */
+  /** Final path, in a folder that is created if missing; data goes to `${dest}.part` until it is
+   *  complete and verified. */
   dest: string;
   size: number;
   sha256: string;
@@ -188,6 +190,7 @@ export async function download(o: DownloadOptions): Promise<void> {
   const part = `${o.dest}.part`;
   const signal = o.signal ?? new AbortController().signal;
   const retries = o.retries ?? 2;
+  await mkdir(dirname(o.dest), { recursive: true });
   for (let i = 0; ; i++) {
     try {
       await attempt(o, part, signal);

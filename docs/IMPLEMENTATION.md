@@ -1270,11 +1270,11 @@ once. A failed check is shown in Settings only, never as an alert.
 | Install | Detected by | Release file | How it is replaced |
 |---|---|---|---|
 | Windows, NSIS | `Uninstall Duckvert.exe` beside the program | `Duckvert-<v>-x64.exe` | Saved in `<userData>/updates/`, started detached with `/S --updated --force-run` (`spawnDetached` in `spawn.ts`); the app quits; the installer closes it if needed, installs per user and starts the new version |
-| macOS app bundle | `…/X.app/Contents/MacOS/…`, not under `/Volumes/` or App Translocation, parent folder writable | `Duckvert-<v>-arm64.dmg` | Saved in `<userData>/updates/`; the bundle is copied out of the mounted dmg (`extractMac` with the app's name) into `.duckvert-update-XXXX/` beside the running bundle; the running bundle is renamed into that folder and the new `Duckvert.app` renamed to the running bundle's path (so a renamed bundle keeps its name); `app.relaunch()` and quit. The next start removes `.duckvert-update-*` folders |
+| macOS app bundle | `…/X.app/Contents/MacOS/…`, not under `/Volumes/` or App Translocation, parent folder writable | `Duckvert-<v>-arm64.dmg` | Saved in `<userData>/updates/`; the bundle is copied out of the mounted dmg (`extractMac` with the app's name) into `.duckvert-update-XXXX/` beside the running bundle; the running bundle is renamed into that folder and the new `Duckvert.app` renamed to the running bundle's path (so a renamed bundle keeps its name); `app.relaunch()` and quit. If the second rename fails, the old bundle is renamed back. The next start removes `.duckvert-update-*` folders |
 | Linux AppImage | `APPIMAGE` set and its folder writable | `Duckvert-<v>-x86_64.AppImage` | Downloaded beside it as `.<name>`, made executable, renamed over the old file (the running copy keeps its mounted image); `app.relaunch({ execPath: APPIMAGE })` and quit |
 | Anything else | | | The alert offers the release page, with the reason (package manager, read-only folder, disk image, development build) |
 
-Files left in `<userData>/updates/` are removed at start-up.
+Files left in `<userData>/updates/` are removed at start-up; the downloader creates the folder.
 
 **Verifying.** The publish job of `release.yml` writes `SHA256SUMS` (`sha256sum` of the three
 installers) and signs it with Ed25519 into `SHA256SUMS.sig` (base64). Before downloading, the
@@ -1291,7 +1291,9 @@ install by hand.
 `up-to-date`, `available`, `downloading`, `installing`, `error`), `current`, `latest`, `pageUrl`,
 `progress`, `canInstall`, `detail`, `checkedAt`. Channels: `update:status`, `update:check`,
 `update:install` (refused with a message while conversions run, or when nothing can be
-installed), `update:openPage` (opens only this repository's release pages), and the event
+installed; `detail` holds the message, which the banner and Settings show. `busy()` is asked
+again after the download, and on macOS after the copy, because conversions can start meanwhile),
+`update:openPage` (opens only this repository's release pages), and the event
 `update:event`. The renderer shows the banner (`components/update-banner.tsx`) for `available`,
 `downloading`, `installing` and a failed install, and the Updates section in Settings.
 

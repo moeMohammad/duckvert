@@ -613,9 +613,9 @@ With a fake encoder whose output size is a known function of its settings.
 | U-UPD-03 | Only the release key's Ed25519 signature over the exact checksum text verifies: a changed list, another key, a malformed signature or key all fail; the embedded key is a valid Ed25519 key |
 | U-UPD-04 | Release JSON: drafts, pre-releases and non-version tags are ignored; assets with a non-HTTPS URL (unless a test allows `http:`) or no size are dropped |
 | U-UPD-05 | Install kind: NSIS when the uninstaller sits beside the program; a macOS bundle in a writable folder, not on a disk image or translocated; an AppImage in a writable folder; everything else (package, read-only, development build) has a reason. The AppImage update is saved beside it |
-| U-UPD-06 | Applying: NSIS starts the installer detached with `/S --updated --force-run` then quits; macOS copies the bundle out of the dmg beside the running one, renames old out and new in, relaunches and quits; AppImage is made executable, renamed over the old file, relaunched from that path; nothing happens when the AppImage path is unknown |
+| U-UPD-06 | Applying: NSIS starts the installer detached with `/S --updated --force-run` then quits; macOS copies the bundle out of the dmg beside the running one, renames old out and new in, relaunches and quits; AppImage is made executable, renamed over the old file, relaunched from that path; nothing happens when the AppImage path is unknown; when the new macOS bundle cannot be moved into place, the old one is put back and nothing restarts |
 | U-UPD-07 | A check reports up to date (same, older or no release), available with or without self-install, or a quiet error when GitHub cannot be reached |
-| U-UPD-08 | Install verifies the signed list before any download, downloads with the listed hash and the release size, then applies; a list signed by another key stops before downloading; refused while conversions run, without an update this copy can install, or before any check |
+| U-UPD-08 | Install verifies the signed list before any download, downloads with the listed hash and the release size, then applies; a list signed by another key stops before downloading; refused while conversions run (also when one starts during the download: nothing is applied and the update stays on offer with the reason), without an update this copy can install, or before any check |
 | U-UPD-09 | Automatic checks start 10 s after start-up and repeat every 6 hours; switching them off cancels the timer and no request is made; overlapping checks share one request |
 
 ### 6.26 Policy tests — `tests/policy/`
@@ -861,7 +861,7 @@ harness allows and `fakeWorker` otherwise.
 
 | ID | Test |
 |---|---|
-| I-UPD-01 | Against a local release server with a test key: the update is found, the installer downloaded with the real downloader, verified against the signed list and handed to the installer step; the API request carries no credentials or cookies |
+| I-UPD-01 | Against a local release server with a test key: the update is found, the installer downloaded with the real downloader into a folder that does not exist yet, verified against the signed list and handed to the installer step; the API request carries no credentials or cookies |
 | I-UPD-02 | An installer whose bytes do not match the signed checksum is never handed to the installer and is not left under its final name |
 
 

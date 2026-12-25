@@ -16,7 +16,7 @@ import {
   macBundle,
 } from './platform-update.ts';
 import { RELEASE_PAGE_PREFIX, UPDATE_API_URL, UPDATE_PUBLIC_KEY } from './release.ts';
-import { createUpdater, type Updater } from './updater.ts';
+import { createUpdater, UPDATE_BUSY, UpdateRefusal, type Updater } from './updater.ts';
 
 export interface UpdateServiceDeps {
   userData: string;
@@ -52,6 +52,7 @@ export function createUpdateService(d: UpdateServiceDeps) {
     writable,
   });
   d.log.info('update support', install);
+  let cleared: Promise<void> = Promise.resolve();
   const enabled = () => (app.isPackaged || d.testHook !== null) && d.autoCheck();
 
   const updater: Updater = createUpdater({
@@ -63,22 +64,20 @@ export function createUpdateService(d: UpdateServiceDeps) {
     allowHttp: d.testHook !== null,
     target: (kind, name) =>
       downloadTarget(kind, name, { updatesDir, appImage: process.env.APPIMAGE, join }),
-    download: (r) =>
-      download({
-        url: r.url,
-        dest: r.dest,
-        size: r.size,
-        sha256: r.sha256,
-        signal: r.signal,
-        onProgress: r.onProgress,
-      }),
+    download: async (r) => {
+      await cleared;
+      await download(r);
+    },
     apply: (kind, file) =>
       applyUpdate(kind, file, {
         execPath: process.execPath,
         env: process.env,
         spawnDetached: (command, args) => spawnDetached(command, args),
-        extractMac: (dmg, target, work, appName) =>
-          extractMac(dmg, target, work, new AbortController().signal, run, appName),
+        extractMac: async (dmg, target, work, appName) => {
+          await extractMac(dmg, target, work, new AbortController().signal, run, appName);
+          // Copying takes seconds, long enough for a conversion to start.
+          if (d.busy()) throw new UpdateRefusal(UPDATE_BUSY);
+        },
         mkdtemp: (prefix) => mkdtemp(prefix),
         rename: (from, to) => rename(from, to),
         chmod: (path, mode) => chmod(path, mode),
@@ -103,7 +102,7 @@ export function createUpdateService(d: UpdateServiceDeps) {
     updater,
     /** Starts the automatic checks if they are on, and clears what an earlier update left. */
     start(): void {
-      void rm(updatesDir, { recursive: true, force: true }).catch(() => {});
+      cleared = rm(updatesDir, { recursive: true, force: true }).catch(() => {});
       const bundle = process.platform === 'darwin' ? macBundle(process.execPath) : null;
       if (bundle && app.isPackaged) {
         const parent = posix.dirname(bundle);

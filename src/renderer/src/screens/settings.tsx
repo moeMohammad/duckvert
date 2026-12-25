@@ -85,9 +85,7 @@ function UpdatesSection({ autoCheck }: { autoCheck: boolean }) {
           </button>
         )}
       </div>
-      {status?.state === 'available' && !status.canInstall && status.detail && (
-        <p className="muted">{status.detail}</p>
-      )}
+      {status?.state === 'available' && status.detail && <p className="muted">{status.detail}</p>}
     </section>
   );
 }

@@ -237,6 +237,26 @@ test('U-UPD-06 each install kind swaps itself in the documented order', async ()
   ]);
   await assert.rejects(applyUpdate('appimage', '/x', deps('/x')));
   assert.deepEqual(calls, [], 'nothing happens when the AppImage path is unknown');
+
+  // The new bundle cannot be moved into place: the old one goes back, and nothing restarts.
+  const failing = deps('/Applications/Duckvert.app/Contents/MacOS/Duckvert');
+  await assert.rejects(
+    applyUpdate('mac-bundle', '/u/D.dmg', {
+      ...failing,
+      rename: async (from, to) => {
+        if (from.endsWith('/Duckvert.app') && from.includes('.duckvert-update-')) {
+          throw new Error('EPERM');
+        }
+        await failing.rename(from, to);
+      },
+    }),
+    /EPERM/,
+  );
+  assert.deepEqual(calls.splice(0), [
+    'extract /u/D.dmg /Applications/.duckvert-update-X Duckvert.app',
+    'rename /Applications/Duckvert.app /Applications/.duckvert-update-X/old.app',
+    'rename /Applications/.duckvert-update-X/old.app /Applications/Duckvert.app',
+  ]);
 });
 
 interface Harness {
@@ -389,6 +409,22 @@ test('U-UPD-08 install verifies the signed checksum, downloads with that hash, t
   const b = createUpdater(busy.deps);
   await b.check();
   await assert.rejects(b.install(), UpdateRefusal);
+
+  // Conversions that started during the download are not killed; the update stays on offer.
+  const late = harness({});
+  let running = false;
+  const l = createUpdater({
+    ...late.deps,
+    busy: () => running,
+    download: async () => {
+      running = true;
+    },
+  });
+  await l.check();
+  await assert.rejects(l.install(), UpdateRefusal);
+  assert.deepEqual(late.applied, []);
+  assert.equal(l.status().state, 'available');
+  assert.match(l.status().detail ?? '', /running conversions/);
   const manual = harness({ kind: null });
   const m = createUpdater(manual.deps);
   await m.check();
