@@ -220,15 +220,11 @@ test('U-QUE-07 each transition emits one updated event with only changed fields'
 });
 
 test('U-QUE-08 progress events are limited to 10 per second, final values never dropped', async () => {
-  let worker: { send(m: Record<string, unknown>): void } | null = null;
-  let jobId = '';
-  const h = harness((run, w) => {
-    worker = w;
-    jobId = run.jobId;
-  });
-  const { ids } = await h.queue.enqueue([spec()]);
+  const h = harness('hang');
+  const jobId = (await h.queue.enqueue([spec()])).ids[0] as string;
   await settle();
-  const w = worker as unknown as { send(m: Record<string, unknown>): void };
+  const w = h.workers[0];
+  assert.ok(w);
   for (let i = 1; i <= 100; i++) {
     w.send({ type: 'progress', jobId, fraction: i / 100 });
     mock.timers.tick(10);
@@ -239,25 +235,20 @@ test('U-QUE-08 progress events are limited to 10 per second, final values never 
   assert.ok(progressEvents.length <= 11, `${progressEvents.length} progress events in 1 s`);
   w.send({ type: 'result', jobId, ok: true, outputs: ['/stage/x.b'], warnings: [] });
   await settle();
-  const job = h.queue.get(ids[0] as string);
+  const job = h.queue.get(jobId);
   assert.equal(job?.status, 'done');
   assert.equal(job?.progress, 1);
 });
 
 test('U-QUE-09 progress never goes backwards and stays within 0–1', async () => {
-  let send: (m: Record<string, unknown>) => void = () => {};
-  let jobId = '';
-  const h = harness((run, w) => {
-    send = (m) => w.send(m);
-    jobId = run.jobId;
-  });
-  const { ids } = await h.queue.enqueue([spec()]);
+  const h = harness('hang');
+  const jobId = (await h.queue.enqueue([spec()])).ids[0] as string;
   await settle();
   const seen: number[] = [];
   for (const f of [0.5, 0.3, 7, -2, Number.NaN]) {
-    send({ type: 'progress', jobId, fraction: f });
+    h.workers[0]?.send({ type: 'progress', jobId, fraction: f });
     mock.timers.tick(200);
-    seen.push(h.queue.get(ids[0] as string)?.progress ?? -1);
+    seen.push(h.queue.get(jobId)?.progress ?? -1);
   }
   assert.deepEqual(seen, [0.5, 0.5, 1, 1, 1]);
 });
@@ -533,14 +524,10 @@ test('U-QUE-25 the queue reports one drain per batch', async () => {
 });
 
 test('U-QUE-26 taskbar progress is the mean of running jobs and is cleared when empty', async () => {
-  const sends: ((m: Record<string, unknown>) => void)[] = [];
-  const jobIds: string[] = [];
-  const h = harness((run, w) => {
-    sends.push((m) => w.send(m));
-    jobIds.push(run.jobId);
-  });
-  await h.queue.enqueue([spec('a', 'b', '1'), spec('a', 'b', '2')]);
+  const h = harness('hang');
+  const { ids: jobIds } = await h.queue.enqueue([spec('a', 'b', '1'), spec('a', 'b', '2')]);
   await settle();
+  const sends = h.workers.map((w) => w.send);
   sends[0]?.({ type: 'progress', jobId: jobIds[0], fraction: 0.2 });
   sends[1]?.({ type: 'progress', jobId: jobIds[1], fraction: 0.6 });
   assert.ok(Math.abs((h.bar.at(-1) ?? 0) - 0.4) < 1e-9);
