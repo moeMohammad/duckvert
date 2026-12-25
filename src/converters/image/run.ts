@@ -50,7 +50,6 @@ interface Plan {
   density: number | undefined;
   /** Scale from the resize option, before any size-target scaling. */
   baseScale: number;
-  pngEffort: 'normal' | 'max';
 }
 
 const str = (v: OptionValue | undefined, d: string) => (typeof v === 'string' ? v : d);
@@ -196,7 +195,6 @@ function encode(
           adaptiveFiltering: true,
           palette: plan.palette,
           ...(plan.palette ? { colours } : {}),
-          effort: plan.pngEffort === 'max' ? 10 : 7,
         })
         .toBuffer();
     case 'gif':
@@ -292,7 +290,6 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
     strip: bool(o.stripMetadata, compress),
     density,
     baseScale: compress ? 1 : resizeScale(src, o),
-    pngEffort: compress && level === 'light' ? 'max' : 'normal',
   };
 
   const inputBytes = (await stat(first.path)).size;
@@ -343,8 +340,7 @@ async function fitToSize(
         ? [
             {
               label: 'lossless',
-              encode: (s: number) =>
-                encode(base(src, plan, s), { ...plan, palette: false, pngEffort: 'max' }),
+              encode: (s: number) => encode(base(src, plan, s), { ...plan, palette: false }),
             },
             ...[256, 128, 64].map((c) => ({
               label: `palette ${c}`,
