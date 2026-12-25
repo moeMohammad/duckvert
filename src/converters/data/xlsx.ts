@@ -632,14 +632,14 @@ const NS_PKG_REL = 'http://schemas.openxmlformats.org/package/2006/relationships
 const CT_PREFIX = 'application/vnd.openxmlformats-officedocument.spreadsheetml';
 
 function sheetXml(rows: readonly Cell[][], truncated: { count: number }): string {
-  const lastRow = findLast(rows, (row) => row.some(isWritten));
+  const lastRow = rows.findLastIndex((row) => row.some(isWritten));
   if (lastRow >= XLSX_MAX_ROWS) {
     throw new ConvertError('too-large', `${MSG_TOO_LARGE} (more than ${XLSX_MAX_ROWS} rows)`);
   }
   const out: string[] = [XML_HEADER, `<worksheet xmlns="${NS_MAIN}"><sheetData>`];
   for (let r = 0; r <= lastRow; r++) {
     const row = rows[r] ?? [];
-    const lastCol = findLast(row, isWritten);
+    const lastCol = row.findLastIndex(isWritten);
     if (lastCol < 0) continue;
     if (lastCol >= XLSX_MAX_COLUMNS) {
       throw new ConvertError(
@@ -650,7 +650,7 @@ function sheetXml(rows: readonly Cell[][], truncated: { count: number }): string
     out.push(`<row r="${r + 1}">`);
     for (let c = 0; c <= lastCol; c++) {
       const value = row[c];
-      if (value === undefined || !isWritten(value)) continue;
+      if (!isWritten(value)) continue;
       const ref = `${columnLetters(c)}${r + 1}`;
       if (typeof value === 'number') {
         out.push(`<c r="${ref}"><v>${String(value)}</v></c>`);
@@ -676,14 +676,6 @@ function sheetXml(rows: readonly Cell[][], truncated: { count: number }): string
 function isWritten(value: Cell | undefined): value is string | number | boolean {
   if (value === null || value === undefined) return false;
   return typeof value !== 'number' || Number.isFinite(value);
-}
-
-function findLast<T>(items: readonly T[], pred: (item: T) => boolean): number {
-  for (let i = items.length - 1; i >= 0; i--) {
-    const item = items[i];
-    if (item !== undefined && pred(item)) return i;
-  }
-  return -1;
 }
 
 /**
