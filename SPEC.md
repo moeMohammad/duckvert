@@ -1,7 +1,5 @@
 # Duckvert — Product Spec
 
-Status: agreed, pre-implementation. Last updated 2026-11-27.
-
 Related documents:
 
 - [docs/CONVERSIONS.md](docs/CONVERSIONS.md) — every supported format pair, engine and option

@@ -392,11 +392,9 @@ the cell text is the visible text.
 
 Each fixture has an expected-values JSON file beside it. Integration test (skipped when
 LibreOffice is absent): a file from `writeXlsx` converts to CSV through LibreOffice and the
-values match. Manual check at M5: a written file opens in Excel without a repair prompt.
+values match.
 
-## 11. Not yet confirmed
-
-None. Every open point below has been confirmed against real applications:
+## 11. Confirmed with real applications
 
 - **Excel opens Duckvert's written XLSX without a repair prompt:** confirmed on Microsoft Excel
   for Mac 16.118 with `people.csv` → `people.xlsx` (no `styles.xml`, `t="inlineStr"` cells):

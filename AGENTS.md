@@ -35,8 +35,6 @@ same change and say why. Do not let them drift (see "After every change").
 
 ## Commands
 
-Available once M0 is complete:
-
 ```
 npm install               # also fetches ffmpeg/ffprobe for this platform
 npm run dev               # run the app with hot reload

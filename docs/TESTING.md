@@ -113,9 +113,7 @@ All in `tests/helpers/`, written in-house.
 | `processAlive(pid)` | Whether a process still exists, used after cancel |
 | `killTreeAndWait(child)` | Kills a child and everything it started (`taskkill /T /F` on Windows, the process group on POSIX) and waits for it to exit, so a test's temp folder can be removed |
 
-Helpers that drive modules which do not exist yet arrive with those modules: `fakeWorker`
-and `runJob` with the queue (M1), `probePdf` with the PDF converters (M4). The rest are in
-place from M0. `tests/helpers/fuses.ts` reads Electron's fuse wire back from a binary (K-05),
+`tests/helpers/fuses.ts` reads Electron's fuse wire back from a binary (K-05),
 and `tests/helpers/ipc-samples.ts` holds one valid request per IPC channel for U-VAL and U-IPC.
 
 ## 5. Fixtures
@@ -1063,8 +1061,7 @@ What automation cannot judge. Run on each OS before a release; record the result
 
 **Matrix.** The workflow runs on Linux, Windows and macOS (arm64): policy → unit →
 integration → build → end-to-end → packaged-app tests. It runs on pushes to `main`, on pull
-requests and by hand (`workflow_dispatch`). It has not run yet, so until it does every result in
-this plan comes from the development machines. Tests that need `tests/fixtures/local/` skip in
+requests and by hand (`workflow_dispatch`). Tests that need `tests/fixtures/local/` skip in
 CI, because those files are never committed.
 
 **What runs for a change.** The `scope` job (`scripts/ci-scope.mjs`) lists the changed files: for
@@ -1108,9 +1105,6 @@ file. The office fixtures are committed under `tests/fixtures/office/` and were 
 `scripts/make-office-fixtures.mjs` from hand-written flat ODF files; the legacy `.ppt` is over
 400 KB however small, so `npm run fixtures` makes it from `slides.odp` when LibreOffice is
 available. The engine-dialog tests (E-ENG) serve a fake package (`tests/helpers/fake-libreoffice.ts`: `.tar.gz` on Linux, `.dmg` on macOS) from the local server and skip on Windows.
-
-**Where platform tests live.** `tests/integration/platform.test.ts` holds X-LNX-01, X-WIN-02,
-X-MAC-02 and R-08 (ffmpeg); each X- test skips on the other operating systems.
 
 **Coverage.** Collected with Node's built-in coverage. Required line coverage:
 

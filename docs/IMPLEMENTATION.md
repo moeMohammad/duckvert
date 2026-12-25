@@ -64,8 +64,6 @@ electron-vite 6.0.0, vite 8.4.0, electron-builder 26.18.1, typescript 7.0.2, @bi
 
 Notes from scaffolding:
 
-- `markdown-it` ships no type declarations. Instead of adding `@types/markdown-it`, the few
-  functions used are declared in `src/types/markdown-it.d.ts`.
 - `@cantoo/pdf-lib` brings `tslib`, `culori`, `fflate` and `node-html-better-parser` with it.
 - Electron 45 no longer downloads its binary in its own install script, so `postinstall` runs
   `node node_modules/electron/install.js` before fetching ffmpeg.
@@ -1206,7 +1204,7 @@ Confirmed (removed from the table below):
 - M1, Linux: **refuted** — sharp's native build cannot run inside Electron on Linux. Any
   Electron process links the system GLib and leaks its symbols; sharp's prebuilt libvips
   carries its own GLib, and the worker segfaults on the first conversion (exit 139). This is
-  electron/electron#46323, open and unfixed as of Electron 45. Loading the module with
+  electron/electron#46323, closed as something Electron cannot fix on its side. Loading the module with
   `RTLD_DEEPBIND` turns the crash into an allocator clash (`free(): invalid size`), because
   Electron replaces `malloc`. **Fallback used:** `src/worker/native-hook.ts` makes the worker
   refuse `@img/sharp-linux-*`, and sharp falls back to its own WebAssembly build,
@@ -1236,17 +1234,9 @@ Confirmed (removed from the table below):
     `E-ENG-01..07`, `I-OFF-*`, `S-16`).
   - The generated `.workflow` Quick Action passes `plutil -lint` (`X-MAC-04`) and runs in macOS
     `automator`, delivering multiple paths (including spaces and `$`) via `"$@"`.
-  - `npm run dist` produces a 176 MB `.dmg` (under the 200 MB budget, `K-07`), and `K-01..07`,
-    `K-10`, `K-11`, `K-12`, `S-09`, `X-MAC-01..05` all pass.
-  - Real Microsoft Excel for Mac 16.118 (`excel-basic.xlsx`, `excel-1904.xlsx`,
-    `excel-strict.xlsx`) and Google Sheets (`gsheets-basic.xlsx`) workbooks pass `U-XLS-26..29`,
-    and Excel 16.118 opens Duckvert's written `people.xlsx` with no repair prompt.
 
 | Claim | Milestone |
 |---|---|
-| `utilityProcess` can load native sharp from `asarUnpack` in the packaged app on Windows (confirmed in CI `K-02` / `X-ALL-01`) | CI |
-| `msiexec /a … TARGETDIR=` unpacks LibreOffice without elevation, and the result runs headless (verified by CI `libreoffice-install` job and Windows `E-ENG-01..07`) | M3, CI |
-| LibreOffice unpacked from the deb archive runs headless on Ubuntu without extra packages (Fedora 45: confirmed; Ubuntu verified by CI `libreoffice-install` job) | CI |
 | `AppliesTo` and `MultiSelectModel=Player` behave as described for a `HKCU\…\*\shell` verb | M7 |
 | A generated `.workflow` bundle is picked up by Finder without opening Automator (confirmed with `plutil -lint` and `automator`; Finder UI click not yet tried by hand) | M7 |
 | KDE Plasma 6 and KF5 service-menu locations and the executable-bit requirement | M7 |
