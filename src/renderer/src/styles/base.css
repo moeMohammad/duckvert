@@ -443,8 +443,10 @@ textarea.log {
 }
 
 .segmented {
+  border: 0;
+  padding: 0;
+  margin: 0;
   display: flex;
-  gap: 0;
   /* At 200% zoom in a small window the tools do not fit on one line (E-A11Y-07). */
   flex-wrap: wrap;
   row-gap: var(--size-1);
@@ -502,12 +504,6 @@ textarea.log {
     cursor: pointer;
     font-weight: 600;
   }
-}
-
-fieldset.segmented {
-  border: 0;
-  padding: 0;
-  margin: 0;
 }
 
 .compress-settings {
