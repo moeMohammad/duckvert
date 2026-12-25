@@ -15,9 +15,7 @@ for (const channel of INVOKE_CHANNELS) {
   api[invokeApiName(channel)] = async (request?: unknown) => {
     const result = (await ipcRenderer.invoke(channel, request)) as IpcResult<unknown>;
     if (result.ok) return result.value;
-    const error = new Error(result.error.message);
-    error.name = result.error.code;
-    throw error;
+    throw new Error(result.error.message);
   };
 }
 

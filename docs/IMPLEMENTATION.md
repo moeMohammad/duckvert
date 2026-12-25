@@ -920,7 +920,7 @@ export interface FileInfo {
   event channel `jobs:event` → `onJobsEvent(listener)`, which returns an unsubscribe function.
 - Main answers every invoke with `IpcResult` (`{ ok: true, value }` or
   `{ ok: false, error: { code, message } }`); the preload unwraps it and rejects with an
-  `Error` whose `name` is the code. A handler that throws something other than a
+  `Error` carrying the message only: the context bridge does not pass a custom `name` on. A handler that throws something other than a
   `ConvertError` is logged and returned as `internal` with a generic message.
 - Handlers are built by `createHandlers(deps)` in `src/main/handlers.ts` from injected
   services, and dispatched by `createDispatcher` in `src/main/ipc.ts`, so both can be tested
