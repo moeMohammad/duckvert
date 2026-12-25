@@ -5,7 +5,6 @@ import { stat } from 'node:fs/promises';
 import { cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
-import { killTree } from '../../src/converters/lib/spawn.ts';
 import { RUNNERS } from '../../src/converters/runners.ts';
 import type { EnginePaths, RunMessage, WorkerResult } from '../../src/converters/types.ts';
 import { ensureOfflineProfile } from '../../src/main/engines/libreoffice/profile.ts';
@@ -75,8 +74,6 @@ export interface RunJobOptions {
   settings?: Partial<Settings>;
   engines?: Partial<EnginePaths>;
   libreoffice?: LibreOfficeGate;
-  /** Called once the job is running, e.g. to cancel it. */
-  onRunning?(queue: ReturnType<typeof createQueue>, id: string): void;
   /** Default true. Long runs (the soak) turn it off: every progress event would be kept. */
   keepEvents?: boolean;
 }
@@ -85,7 +82,6 @@ export interface Harness {
   queue: ReturnType<typeof createQueue>;
   events: JobEvent[];
   pool: PoolLike;
-  settings: Settings;
   waitFor(ids: string[]): Promise<Job[]>;
 }
 
@@ -123,7 +119,6 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
     },
     emit: (e) => {
       if (options.keepEvents !== false) events.push(e);
-      if (e.type === 'updated' && e.patch.status === 'running') options.onRunning?.(queue, e.id);
       for (const w of waiters.splice(0)) w();
     },
     cores: cpus().length,
@@ -139,7 +134,7 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
       await new Promise<void>((r) => waiters.push(r));
     }
   };
-  return { queue, events, pool, settings, waitFor };
+  return { queue, events, pool, waitFor };
 }
 
 /** Run one job to its end and return it. */
@@ -157,5 +152,3 @@ export async function runJob(
   const [job] = await h.waitFor(r.ids);
   return job as Job;
 }
-
-export { killTree };

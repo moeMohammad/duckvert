@@ -6,11 +6,9 @@
 //   --sleep <ms>           wait before continuing
 //   --spawn-child          start a grandchild that sleeps for a minute; prints "child-pid=<pid>"
 //   --ignore-term          ignore SIGTERM and SIGINT
-//   --write <file> <text>  write a file
 //   --read-stdin           read stdin to the end and print how many bytes arrived
 //   --exit <code>          exit with this code (default 0)
 import { spawn } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
 
 const args = process.argv.slice(2);
 let exitCode = 0;
@@ -51,10 +49,6 @@ for (let i = 0; i < args.length; i++) {
     case '--ignore-term':
       process.on('SIGTERM', () => {});
       process.on('SIGINT', () => {});
-      break;
-    case '--write':
-      writeFileSync(args[i + 1], args[i + 2]);
-      i += 2;
       break;
     case '--read-stdin': {
       let n = 0;

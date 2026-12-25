@@ -7,16 +7,9 @@ interface AsarNode {
   size?: number;
   offset?: string;
   unpacked?: boolean;
-  executable?: boolean;
 }
 
-export interface AsarEntry {
-  path: string;
-  size: number;
-  unpacked: boolean;
-}
-
-export function readAsarHeader(file: string): AsarNode {
+function readAsarHeader(file: string): AsarNode {
   const fd = openSync(file, 'r');
   try {
     const head = Buffer.alloc(16);
@@ -32,13 +25,13 @@ export function readAsarHeader(file: string): AsarNode {
   }
 }
 
-export function listAsar(file: string): AsarEntry[] {
-  const out: AsarEntry[] = [];
+export function listAsar(file: string): string[] {
+  const out: string[] = [];
   const walk = (node: AsarNode, prefix: string) => {
     for (const [name, child] of Object.entries(node.files ?? {})) {
       const path = prefix ? `${prefix}/${name}` : name;
       if (child.files) walk(child, path);
-      else out.push({ path, size: child.size ?? 0, unpacked: child.unpacked === true });
+      else out.push(path);
     }
   };
   walk(readAsarHeader(file), '');

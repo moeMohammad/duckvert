@@ -24,7 +24,7 @@ test('K-03 the app archive holds no tests, fixtures, source maps or other platfo
   skip: app ? false : NOT_BUILT,
 }, () => {
   if (!app) return;
-  const entries = listAsar(join(app.resources, 'app.asar')).map((e) => e.path);
+  const entries = listAsar(join(app.resources, 'app.asar'));
   assert.ok(entries.includes('out/main/index.js'));
   const bad = entries.filter(
     (p) =>
