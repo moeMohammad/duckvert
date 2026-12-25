@@ -475,7 +475,7 @@ export function buildAudioArgs(
   o: AudioOptions,
   output: string,
   sizedKbps?: number,
-): Plan {
+): string[] {
   const t = AUDIO_TARGETS[to];
   if (!t) throw new Error(`no audio target ${to}`);
   const copiesAudio = canCopyAudioStream(info, to, o, sizedKbps !== undefined);
@@ -516,7 +516,7 @@ export function buildAudioArgs(
   }
   if (to === 'm4a') args.push('-movflags', '+faststart');
   args.push('-f', t.muxer, output);
-  return { args, warnings: [], copiesVideo: false, copiesAudio };
+  return args;
 }
 
 // ---------- GIF ----------
@@ -530,7 +530,7 @@ export interface GifOptions {
 }
 
 /** Video (or GIF) → GIF with a generated palette, in one filter graph. */
-export function buildGifArgs(info: MediaInfo, o: GifOptions, output: string): Plan {
+export function buildGifArgs(info: MediaInfo, o: GifOptions, output: string): string[] {
   const srcW = info.video?.displayWidth ?? o.width;
   const width = Math.max(2, Math.min(o.width, srcW));
   const srcFps = info.video?.fps ?? o.fps;
@@ -540,22 +540,17 @@ export function buildGifArgs(info: MediaInfo, o: GifOptions, output: string): Pl
   // diff_mode=rectangle re-dithers only the part of each frame that changed, so the encoder
   // can reuse the rest of the previous frame.
   const graph = `fps=${fps},scale=${width}:-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff${palette}[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle`;
-  return {
-    args: [
-      '-map',
-      '0:v:0',
-      '-an',
-      '-sn',
-      '-vf',
-      graph,
-      '-loop',
-      o.loop ? '0' : '-1',
-      '-f',
-      'gif',
-      output,
-    ],
-    warnings: [],
-    copiesVideo: false,
-    copiesAudio: false,
-  };
+  return [
+    '-map',
+    '0:v:0',
+    '-an',
+    '-sn',
+    '-vf',
+    graph,
+    '-loop',
+    o.loop ? '0' : '-1',
+    '-f',
+    'gif',
+    output,
+  ];
 }

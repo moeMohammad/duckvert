@@ -56,7 +56,7 @@ async function toGif(
       ctx,
       first.path,
       first.format,
-      buildGifArgs(info, steps[i] as GifOptions, attempt).args,
+      buildGifArgs(info, steps[i] as GifOptions, attempt),
       info.duration,
     );
     const size = await sizeOf(attempt);

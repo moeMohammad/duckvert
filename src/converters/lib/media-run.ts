@@ -136,13 +136,7 @@ export async function runAudioJob(
   const out = outputPath(req, to);
   const warnings: Warning[] = [];
   if (maxBytes === null) {
-    await encode(
-      ctx,
-      first.path,
-      first.format,
-      buildAudioArgs(info, to, opts, out).args,
-      info.duration,
-    );
+    await encode(ctx, first.path, first.format, buildAudioArgs(info, to, opts, out), info.duration);
   } else {
     const duration = requireDuration(info);
     const floor = to === 'opus' ? 16 : 32;
@@ -153,7 +147,7 @@ export async function runAudioJob(
         ctx,
         first.path,
         first.format,
-        buildAudioArgs(info, to, opts, out, kbps).args,
+        buildAudioArgs(info, to, opts, out, kbps),
         duration,
       );
       const size = await sizeOf(out);

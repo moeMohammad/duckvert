@@ -486,23 +486,23 @@ test('U-FFM-19 stderr maps to error codes', () => {
 });
 
 test('U-FFM-20 GIF: palette filter graph, frame rate, width and loop', () => {
-  const a = buildGifArgs(info(), { fps: 12, width: 480, loop: true }, '/o.gif').args;
+  const a = buildGifArgs(info(), { fps: 12, width: 480, loop: true }, '/o.gif');
   const vf = after(a, '-vf') ?? '';
   assert.match(vf, /^fps=12,scale=480:-1:flags=lanczos,split\[a\]\[b\];\[a\]palettegen/);
   assert.match(vf, /paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle$/);
   assert.doesNotMatch(vf, /max_colors/);
   const fewer = buildGifArgs(info(), { fps: 12, width: 480, loop: true, colours: 64 }, '/o.gif');
-  assert.match(after(fewer.args, '-vf') ?? '', /palettegen=stats_mode=diff:max_colors=64\[p\]/);
+  assert.match(after(fewer, '-vf') ?? '', /palettegen=stats_mode=diff:max_colors=64\[p\]/);
   assert.equal(after(a, '-loop'), '0');
   assert.equal(
-    after(buildGifArgs(info(), { fps: 12, width: 480, loop: false }, '/o.gif').args, '-loop'),
+    after(buildGifArgs(info(), { fps: 12, width: 480, loop: false }, '/o.gif'), '-loop'),
     '-1',
   );
   const small = buildGifArgs(
     info({}, { displayWidth: 200, fps: 8 }),
     { fps: 12, width: 480, loop: true },
     '/o.gif',
-  ).args;
+  );
   assert.match(after(small, '-vf') ?? '', /^fps=8,scale=200:/);
 });
 
@@ -516,26 +516,23 @@ test('U-FFM-21 audio targets: encoder, default bitrate, rate, channels, bit dept
     channels: 'keep' as const,
     bitDepth: 16 as const,
   };
-  assert.deepEqual(after(buildAudioArgs(src, 'mp3', base, '/o.mp3').args, '-c:a'), 'libmp3lame');
-  assert.equal(after(buildAudioArgs(src, 'mp3', base, '/o.mp3').args, '-b:a'), '192k');
+  assert.deepEqual(after(buildAudioArgs(src, 'mp3', base, '/o.mp3'), '-c:a'), 'libmp3lame');
+  assert.equal(after(buildAudioArgs(src, 'mp3', base, '/o.mp3'), '-b:a'), '192k');
+  assert.equal(after(buildAudioArgs(src, 'm4a', { ...base, kbps: 160 }, '/o.m4a'), '-c:a'), 'aac');
   assert.equal(
-    after(buildAudioArgs(src, 'm4a', { ...base, kbps: 160 }, '/o.m4a').args, '-c:a'),
-    'aac',
-  );
-  assert.equal(
-    after(buildAudioArgs(src, 'opus', { ...base, kbps: 128 }, '/o.opus').args, '-c:a'),
+    after(buildAudioArgs(src, 'opus', { ...base, kbps: 128 }, '/o.opus'), '-c:a'),
     'libopus',
   );
   assert.equal(
-    after(buildAudioArgs(src, 'ogg', { ...base, kbps: 160 }, '/o.ogg').args, '-c:a'),
+    after(buildAudioArgs(src, 'ogg', { ...base, kbps: 160 }, '/o.ogg'), '-c:a'),
     'libvorbis',
   );
   assert.equal(
-    after(buildAudioArgs(src, 'wav', { ...base, bitDepth: 24 }, '/o.wav').args, '-c:a'),
+    after(buildAudioArgs(src, 'wav', { ...base, bitDepth: 24 }, '/o.wav'), '-c:a'),
     'pcm_s24le',
   );
-  assert.equal(after(buildAudioArgs(src, 'aiff', base, '/o.aiff').args, '-c:a'), 'pcm_s16be');
-  const flac = buildAudioArgs(src, 'flac', { ...base, bitDepth: 24 }, '/o.flac').args;
+  assert.equal(after(buildAudioArgs(src, 'aiff', base, '/o.aiff'), '-c:a'), 'pcm_s16be');
+  const flac = buildAudioArgs(src, 'flac', { ...base, bitDepth: 24 }, '/o.flac');
   assert.equal(after(flac, '-sample_fmt'), 's32');
   assert.equal(after(flac, '-bits_per_raw_sample'), '24');
   const resampled = buildAudioArgs(
@@ -543,18 +540,12 @@ test('U-FFM-21 audio targets: encoder, default bitrate, rate, channels, bit dept
     'mp3',
     { ...base, sampleRate: '22050', channels: 'mono' },
     '/o.mp3',
-  ).args;
+  );
   assert.equal(after(resampled, '-ar'), '22050');
   assert.equal(after(resampled, '-ac'), '1');
   const low = info({
     audio: [{ codec: 'pcm_s16le', channels: 1, sampleRate: 8000 }],
   });
-  assert.equal(
-    after(buildAudioArgs(low, 'ogg', { ...base, kbps: 256 }, '/o.ogg').args, '-ar'),
-    '44100',
-  );
-  assert.equal(
-    after(buildAudioArgs(low, 'ogg', { ...base, kbps: 256 }, '/o.ogg').args, '-b:a'),
-    '192k',
-  );
+  assert.equal(after(buildAudioArgs(low, 'ogg', { ...base, kbps: 256 }, '/o.ogg'), '-ar'), '44100');
+  assert.equal(after(buildAudioArgs(low, 'ogg', { ...base, kbps: 256 }, '/o.ogg'), '-b:a'), '192k');
 });
