@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import { availableParallelism, homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -23,7 +23,7 @@ import type { IpcEventMap } from '../shared/ipc.ts';
 import type { Lane } from '../shared/jobs.ts';
 import type { Settings } from '../shared/settings.ts';
 import { ffmpegLocation, ffmpegVersion } from './engines/ffmpeg.ts';
-import { createInstaller } from './engines/libreoffice/install.ts';
+import { createInstaller, syncList } from './engines/libreoffice/install.ts';
 import { createLocator, probeVersion as probeLibreOffice } from './engines/libreoffice/locate.ts';
 import { createLibreOfficeManager } from './engines/libreoffice/manager.ts';
 import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
@@ -203,23 +203,16 @@ async function start(): Promise<void> {
   } catch (err) {
     log.warn('could not read engines.lock.json', err);
   }
-  const listDir = (dir: string) => {
-    try {
-      return readdirSync(dir);
-    } catch {
-      return [];
-    }
-  };
   const winRegistry = process.platform === 'win32' ? await registryInstallPath() : null;
   const locator = createLocator({
     platform: process.platform,
     env: process.env,
     home: homedir(),
-    listDir,
+    listDir: syncList,
     registryInstallPath: winRegistry,
     customPath: () => settings.get().libreoffice.customPath,
     privateRoot: join(userData, 'engines', 'libreoffice'),
-    exists: (p) => listDir(dirname(p)).includes(basename(p)),
+    exists: (p) => syncList(dirname(p)).includes(basename(p)),
     testHook: hooks.libreoffice,
   });
   const installer = pinned
