@@ -59,3 +59,13 @@ test('P-CI-02 a failed scope job runs the tests instead of skipping them', () =>
     );
   }
 });
+
+test('P-CI-03 the workflows that install LibreOffice fail when the tests cannot find it', () => {
+  const read = (name: string) =>
+    parse(readFileSync(join(REPO_ROOT, '.github', 'workflows', name), 'utf8')) as {
+      jobs: Record<string, { env?: Record<string, string> }>;
+    };
+  const variable = 'DUCKVERT_REQUIRE_LIBREOFFICE';
+  assert.equal(read('ci.yml').jobs.test?.env?.[variable], '1');
+  assert.match(read('try.yml').jobs.try?.env?.[variable] ?? '', /inputs\.libreoffice && '1'/);
+});

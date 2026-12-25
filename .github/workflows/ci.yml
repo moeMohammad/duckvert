@@ -71,7 +71,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 90
     env:
-      DUCKVERT_CI: "1"
+      # A LibreOffice that cannot be found fails the tests instead of skipping them.
+      DUCKVERT_REQUIRE_LIBREOFFICE: "1"
       # electron-builder does not sign pull request builds by default, to protect certificates.
       # There are none here: the macOS signature is ad-hoc and needs no secret, and K-12 checks it.
       CSC_FOR_PULL_REQUEST: "true"

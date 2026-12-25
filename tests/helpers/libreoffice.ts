@@ -34,7 +34,18 @@ function works(soffice: string): boolean {
   }
 }
 
+/**
+ * Null when there is none, so the test skips. With DUCKVERT_REQUIRE_LIBREOFFICE (CI installs
+ * LibreOffice) that is an error instead: a run that skipped every Office test must not pass.
+ */
 export function testSoffice(): string | null {
+  const soffice = findSoffice();
+  if (!soffice && process.env.DUCKVERT_REQUIRE_LIBREOFFICE)
+    throw new Error('LibreOffice is required here, but none was found that can convert a file.');
+  return soffice;
+}
+
+function findSoffice(): string | null {
   if (cached !== undefined) return cached;
   const devCopy = join(REPO_ROOT, '.cache', 'lo', 'engines', 'libreoffice');
   const findPrivate = defaultBinaryIn(process.platform);

@@ -56,7 +56,7 @@ functions (unit), and rendered behaviour through the real app (end-to-end).
 6. **Platform-neutral.** Build paths with `node:path`. Compare paths after normalising.
    A test that only makes sense on one OS says so with `{ skip: process.platform !== '…' }`.
 7. **Skips are visible.** A test that cannot run (LibreOffice absent) is skipped with a
-   reason, never silently passed. CI fails if a test in the "must run in CI" set is skipped
+   reason, never silently passed. In CI a missing LibreOffice is a failure, not a skip
    (section 15).
 8. **One behaviour per test.** A failure message should say what broke without reading the test.
 9. **Time limits.** Unit test: 2 s. Integration: 60 s (video: 120 s). End-to-end: 90 s.
@@ -637,6 +637,7 @@ With a fake encoder whose output size is a known function of its settings.
 | P-SEC-07 | Every URL host in `engines.lock.json` is in the allow-list; every entry has a 64-hex-digit hash and a positive size |
 | P-CI-01 | `scripts/ci-scope.mjs`: only a change to prose (`docs/`, Markdown in the root) skips the test matrix; the LibreOffice download runs when its code, the lock file, `package.json` or the workflow changes; an unknown or very long file list runs everything |
 | P-CI-02 | In `ci.yml` the test matrix and the LibreOffice download still run when the scope job fails |
+| P-CI-03 | `ci` (and `try`, when it installs LibreOffice) sets `DUCKVERT_REQUIRE_LIBREOFFICE`, so a LibreOffice that cannot be found fails the tests |
 | P-HOOK-01 | Test-only environment variables are ignored when the app is packaged |
 | P-TS-01 | `src/shared` and `src/converters` contain no `enum`, no parameter properties, and only `.ts`-suffixed relative imports |
 | P-TRY-01 | The `try` workflow starts only by hand with a read-only token, passes its inputs through the environment, and `scripts/try-tests.mjs` accepts only test files of this repository |
@@ -740,8 +741,8 @@ every route's conversion five times instead of twice.
 | I-AUD-06 | Tags survive between formats that support them; cover art survives mp3 → m4a and mp3 → flac |
 | I-AUD-07 | An 8 kHz mono source to opus and mp3 works (resampled where the codec requires) |
 | I-AUD-08 | wma input converts |
-
 | I-AUD-09 | 5.1(side) sound (AC-3 films) → opus and webm keeps six channels |
+
 ### 7.5 PDF tools
 
 | ID | Test |
@@ -765,8 +766,8 @@ every route's conversion five times instead of twice.
 | I-PDF-17 | Compress, each level: output is smaller for the image-heavy fixtures (`images.pdf`, `photo-page.pdf`), page count and text are unchanged, the 1900 px image is capped at the level's DPI × the page's long side (at Light it may instead stay untouched, when the downsampled JPEG would be larger), the Flate image becomes JPEG; Strong ≤ Balanced ≤ Light; the name ends in `-compressed` |
 | I-PDF-18 | Compress leaves the CMYK image untouched and still produces a valid file |
 | I-PDF-19 | Compress on the text-only pdf reports `already-optimal` or a smaller file, never a larger one |
-| I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
 | I-PDF-23 | Split: a part holds no page content or form box of another page, although links, `/P` entries and a shared form field lead there; overlapping ranges still get whole pages |
+| I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 | I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
 
@@ -800,8 +801,8 @@ every route's conversion five times instead of twice.
 | I-MRK-04 | html → pdf with the hostile fixture: no request reaches the local server (stylesheet, `@import`, background, meta refresh, image, object, video); the script's marker text is absent; an outside `file:` frame and image are not loaded (checked by rendering: the solid-green outside image's colour is absent) |
 | I-MRK-05 | Page size, margin, landscape and background options change the output page geometry |
 | I-MRK-06 | md → docx and html → docx contain the text (LibreOffice) |
-| I-MRK-07 | A long document (at least 200 pages) prints within 120 s |
 | I-MRK-10 | md → docx and html → docx hold the pictures from the source's folder; missing ones and ones outside it are left out with a warning, and no link in the document names the folder (LibreOffice) |
+| I-MRK-07 | A long document (at least 200 pages) prints within 120 s |
 | I-MRK-08 | Two print jobs at once both succeed (serialised in main) |
 | I-MRK-09 | Non-ASCII text (Arabic, Chinese, emoji) appears in the pdf text layer |
 
@@ -826,20 +827,20 @@ every route's conversion five times instead of twice.
 | I-CMP-04 | Already-small inputs (a JPEG stored at quality 30, the text-only PDF) report `already-optimal` and write nothing |
 | I-CMP-05 | Output name ends in `-compressed` |
 | I-CMP-06 | Formats not offered in Compress (wav, aiff, bmp, tiff) are rejected with `unsupported-route` |
+| I-CMP-07 | Compressing a 24-bit FLAC keeps every sample |
 | I-SIZ-01 | Image, target 50% of original, for jpg, webp, avif, png: `bytes ≤ maxBytes`; for jpg, webp and avif at least 70% of the target is used (PNG has no quality to search: its ladder stops at the first step that fits, which for the fixture is a palette at about 60%) |
 | I-SIZ-02 | Image, tiny target forcing a resize: fits, aspect ratio kept |
 | I-SIZ-03 | Image, impossible target (100 bytes, JPEG, whose headers alone are larger): `target-size-missed`, output still opens |
-| I-CMP-07 | Compressing a 24-bit FLAC keeps every sample |
 | I-SIZ-04 | Video, target 50%: `bytes ≤ maxBytes`, duration unchanged, plays |
 | I-SIZ-05 | Video, target forcing a resolution drop (a 640×480 clip made by the test, 60 KB for 2 s): fits, height stepped down |
 | I-SIZ-06 | Video, impossible target: warning, playable file |
 | I-SIZ-07 | Audio, target 50% for mp3, m4a, ogg, opus: fits, duration unchanged |
 | I-SIZ-08 | PDF, target 50% on the image-heavy fixture: fits; on the text-only fixture: warning |
 | I-SIZ-09 | A size target combined with a manual quality option: the size target wins, as documented |
+| I-SIZ-12 | Two-pass H.265 works in a folder whose name has an apostrophe (and a colon, outside Windows) |
 | I-SIZ-10 | Percentage target in Compress behaves like the equivalent byte target |
 | I-SIZ-11 | GIF, target 50%: fits and is still animated (with I-SIZ-01, -04, -07 and -08, every Compress fixture type is covered) |
 
-| I-SIZ-12 | Two-pass H.265 works in a folder whose name has an apostrophe (and a colon, outside Windows) |
 ## 8. Integration tests: pipeline
 
 Queue, worker pool, staging and commit together, with real worker processes where the
@@ -889,8 +890,8 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-APP-05 | Closing the window during a batch asks for confirmation; confirming cancels jobs and leaves no staging folder |
 | E-APP-06 | Twenty second launches with one file each, started together (what Explorer does for a multi-selection), put all twenty files in the one window |
 | E-APP-07 | Starting the app with twenty files on the command line (what the Nautilus script, Dolphin and Nemo do) lists all twenty in Convert |
-| E-CNV-01 | Launch with a png: a row shows its name, size and "PNG"; choose JPEG; Start; the row reaches "done"; the file exists |
 | E-APP-08 | Launches that arrive while the first process is still starting (a multi-selection in Explorer with Duckvert closed) lose no file |
+| E-CNV-01 | Launch with a png: a row shows its name, size and "PNG"; choose JPEG; Start; the row reaches "done"; the file exists |
 | E-CNV-02 | The target list for a png contains every image target and PDF, and nothing else |
 | E-CNV-03 | An unsupported file appears in the excluded list with a reason and is not part of the batch |
 | E-CNV-04 | A png named `.jpg` shows the mismatch note |
@@ -910,9 +911,9 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-CMP-02 | Compress with a target size; with a percentage |
 | E-CMP-03 | An already-optimised file shows the "already optimised" state and no file is written |
 | E-CMP-04 | A format not offered in Compress shows the suggestion to convert instead |
+| E-CMP-05 | A number field takes digits one by one; its limits apply when it is left, and an empty field goes back to the last number |
 | E-PDF-01 | Merge three pdfs after reordering by keyboard: page order follows the list |
 | E-PDF-02 | Split with ranges; an invalid range shows an inline error and disables Start |
-| E-CMP-05 | A number field takes digits one by one; its limits apply when it is left, and an empty field goes back to the last number |
 | E-PDF-03 | Images to PDF with reordering and page size |
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
@@ -929,10 +930,10 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-SET-03 | Concurrency setting changes how many light jobs run at once |
 | E-SET-04 | Settings persist across restart; a corrupted settings file starts the app with defaults |
 | E-SET-05 | Right-click toggle calls install and uninstall and shows the resulting status |
+| E-SET-06 | A default output folder set before a restart is shown in Convert and used by Convert, Compress and PDF tools |
 | E-A11Y-01 | Every interactive element on each screen is reachable with Tab in a sensible order and has an accessible name |
 | E-A11Y-02 | The whole convert flow can be completed with the keyboard only |
 | E-A11Y-03 | Dialogs trap focus, close with Escape, and return focus to the control that opened them |
-| E-SET-06 | A default output folder set before a restart is shown in Convert and used by Convert, Compress and PDF tools |
 | E-A11Y-04 | Progress and completion are announced through a live region |
 | E-A11Y-05 | With reduced motion requested, no animation runs longer than a fade |
 | E-A11Y-06 | Text contrast meets 4.5:1 in light and dark themes (computed from the CSS variables) |
@@ -1085,8 +1086,9 @@ sandbox helper binary was found, but is not configured correctly". The Linux job
 block with `sysctl` first. Tests never pass `--no-sandbox`.
 
 **LibreOffice in CI.** Installed from the runner's package manager before integration
-tests. The set "must run in CI" is every test ID starting with `I-OFF`, `I-MRK-06`,
-`I-PDF-20` and `I-DAT-04`; a reporter step fails the run if any of them is skipped.
+tests. `DUCKVERT_REQUIRE_LIBREOFFICE=1` makes `testSoffice()` throw when it finds no LibreOffice
+that converts a file, so every test that needs it (`I-OFF`, `I-MRK`, `I-PDF-20`, `I-DAT-04`, the
+Office routes) fails instead of being skipped.
 
 **One OS, a few files.** The `try` workflow (`.github/workflows/try.yml`, by hand) runs named test
 files on one OS, optionally by name pattern, repeated, and with LibreOffice. Use it to reproduce
