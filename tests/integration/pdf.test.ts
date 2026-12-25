@@ -532,7 +532,6 @@ test('I-PDF-18 compress leaves the CMYK image untouched and still produces a val
     before.map((i) => Buffer.from(i.bytes).toString('base64')),
   );
   const dir = await tempDir(t);
-  const { writeFileSync } = await import('node:fs');
   writeFileSync(join(dir, 'out.pdf'), out);
   assert.equal((await probePdf(join(dir, 'out.pdf'))).pages, 1);
   // Through the queue the file does not get smaller, so nothing is written.

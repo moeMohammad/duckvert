@@ -89,7 +89,7 @@ test('S-11 a private copy changed after install is detected and a reinstall is o
     platform: 'linux',
     extract: async (_a, target) => {
       const program = join(target, 'opt', 'libreoffice26.8', 'program');
-      (await import('node:fs')).mkdirSync(program, { recursive: true });
+      mkdirSync(program, { recursive: true });
       writeFileSync(join(program, 'soffice'), FAKE_SOFFICE_SCRIPT);
       chmodSync(join(program, 'soffice'), 0o755);
     },

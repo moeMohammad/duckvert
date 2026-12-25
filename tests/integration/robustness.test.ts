@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, mkdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { mock, test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
@@ -63,7 +63,6 @@ const spec = (i: number): JobSpec => ({
 test('R-03 inspecting 5,000 files takes under 5 s', async (t) => {
   const dir = await tempDir(t);
   const png = readFileSync(fixture('pixel.png'));
-  const { writeFileSync } = await import('node:fs');
   for (let i = 0; i < 5000; i++) {
     const sub = join(dir, `d${i % 50}`);
     if (i < 50) mkdirSync(sub);
@@ -201,7 +200,6 @@ test('R-14 100 workers started and stopped in sequence leave no zombies', async 
   assert.equal(pids.length, 100);
   assert.deepEqual(alive, []);
   if (process.platform === 'linux') {
-    const { readdirSync } = await import('node:fs');
     const zombies = readdirSync('/proc')
       .filter((p) => /^\d+$/.test(p))
       .filter((p) => {

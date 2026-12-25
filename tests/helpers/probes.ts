@@ -189,11 +189,10 @@ let pdfium: Promise<import('@hyzyla/pdfium').PDFiumLibrary> | null = null;
 
 /** Page count, page sizes (points), text and image counts, via pdfium. */
 export async function probePdf(file: string): Promise<PdfProbe> {
-  const { readFileSync } = await import('node:fs');
   const { PDFiumLibrary } = await import('@hyzyla/pdfium');
   pdfium ??= PDFiumLibrary.init();
   const lib = await pdfium;
-  const bytes = readFileSync(file);
+  const bytes = await readFile(file);
   const doc = await lib.loadDocument(new Uint8Array(bytes));
   try {
     const pages = doc.getPageCount();

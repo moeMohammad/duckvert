@@ -1,6 +1,13 @@
 // I-ALL: generated coverage of every route in the descriptors.
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { DESCRIPTORS } from '../../src/converters/descriptors.ts';
@@ -141,7 +148,6 @@ for (const route of ROUTES) {
 
   if (route.from === 'png' && route.op === 'convert') {
     test(`I-ALL-05 ${label}: every name variant converts`, async (t) => {
-      const { readdirSync } = await import('node:fs');
       const variants = readdirSync(fixture(NAME_VARIANTS_DIR));
       assert.ok(variants.length >= 7);
       for (const v of variants) {
@@ -162,7 +168,6 @@ for (const route of ROUTES) {
       ['truncated', full.subarray(0, Math.floor(full.length / 2))],
     ] as const) {
       const sub = join(dir, kind);
-      const { mkdirSync } = await import('node:fs');
       mkdirSync(sub);
       const bad = join(sub, basename(src));
       writeFileSync(bad, data);

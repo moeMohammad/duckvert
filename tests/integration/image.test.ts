@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, readdirSync, readFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, join } from 'node:path';
@@ -235,7 +235,6 @@ test('I-IMG-18 ico output has the requested sizes; ico input picks the largest i
     ),
   );
   const dir = await tempDir(t);
-  const { writeFileSync } = await import('node:fs');
   const icoPath = join(dir, 'multi.ico');
   writeFileSync(icoPath, multi);
   const job = await runJob(
@@ -295,7 +294,6 @@ test('I-IMG-23 svg with an external entity and a remote image fetches neither', 
   t.after(() => server.close());
   const port = (server.address() as AddressInfo).port;
   const dir = await tempDir(t);
-  const { writeFileSync } = await import('node:fs');
   const remote = join(dir, 'remote.svg');
   writeFileSync(
     remote,
