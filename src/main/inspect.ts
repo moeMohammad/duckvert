@@ -44,7 +44,6 @@ function article(label: string): string {
   return /^[AEIOU]/.test(label) || spelledVowelSound ? 'an' : 'a';
 }
 
-// ---------------------------------------------------------------------------------------------
 // Byte helpers. Every read is bounds-checked: a short or truncated file must never throw.
 
 const byte = (b: Uint8Array, i: number): number => b[i] ?? -1;
@@ -85,9 +84,6 @@ function u32be(b: Uint8Array, i: number): number {
   if (i + 4 > b.length) return -1;
   return byte(b, i) * 0x1000000 + ((byte(b, i + 1) << 16) | (byte(b, i + 2) << 8) | byte(b, i + 3));
 }
-
-// ---------------------------------------------------------------------------------------------
-// ISO base media (ftyp brands)
 
 const ISO_FAMILY = new Set(['mp4', 'm4a', 'mov', '3gp', 'heic', 'avif']);
 const ISO_VIDEO_AUDIO = new Set(['mp4', 'm4a', 'mov', '3gp']);
@@ -143,9 +139,6 @@ function detectFtyp(b: Uint8Array, ext: Format | undefined): Match {
   return { format: null, reason: MSG.unknownType };
 }
 
-// ---------------------------------------------------------------------------------------------
-// EBML (Matroska / WebM)
-
 /** EBML variable-length integer. `keepMarker` for element IDs, which keep their length bits. */
 function readVint(
   b: Uint8Array,
@@ -183,9 +176,6 @@ function detectEbml(b: Uint8Array): Match {
   }
   return { format: 'mkv' };
 }
-
-// ---------------------------------------------------------------------------------------------
-// Audio
 
 function detectOgg(b: Uint8Array): Match {
   const segments = byte(b, 26);
@@ -232,9 +222,6 @@ function detectId3(b: Uint8Array, ext: Format | undefined): Match {
   return { format: 'mp3' };
 }
 
-// ---------------------------------------------------------------------------------------------
-// Containers for office documents
-
 const ODF_MIMETYPES: Record<string, string> = {
   'application/vnd.oasis.opendocument.text': 'odt',
   'application/vnd.oasis.opendocument.spreadsheet': 'ods',
@@ -263,9 +250,6 @@ function detectOle(ext: Format | undefined, extension: string): Match {
   if (ext && OLE.has(ext.id)) return { format: ext.id };
   return { format: null, reason: extension === '' ? MSG.oldOffice : MSG.unknownType };
 }
-
-// ---------------------------------------------------------------------------------------------
-// Signature table
 
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 const OLE2 = [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1];
@@ -361,9 +345,6 @@ export function detectFromBytes(head: Uint8Array, fileName: string): Detection {
   if (ext.signature || !looksLikeText(head)) return { format: null, reason: notLike(ext) };
   return { format: ext.id };
 }
-
-// ---------------------------------------------------------------------------------------------
-// File system
 
 /** Read at most HEAD_BYTES from the start of a file, never the whole file. */
 export async function readHead(path: string): Promise<Uint8Array> {

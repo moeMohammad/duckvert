@@ -61,7 +61,7 @@ log.info(`Duckvert ${app.getVersion()} starting`, {
 });
 
 let mainWindow: BrowserWindow | null = null;
-// The one external page the app opens: LibreOffice's own download page, for a manual install.
+// LibreOffice's own download page, for a manual install.
 const LIBREOFFICE_DOWNLOAD_PAGE = 'https://www.libreoffice.org/download/download-libreoffice/';
 let quitting = false;
 
@@ -189,7 +189,6 @@ async function start(): Promise<void> {
     host: printHost,
   });
 
-  // LibreOffice: pinned download, locator, installer and manager.
   const lockPath = hooks.lockFile ?? join(app.getAppPath(), 'engines.lock.json');
   const platformKey = `${process.platform}-${process.arch}`;
   let pinned = null;

@@ -3,7 +3,7 @@ import { afterEach, beforeEach, mock, test } from 'node:test';
 import { type Behaviour, fakeWorkers, settle } from '../../../tests/helpers/fake-worker.ts';
 import type { ConverterDescriptor } from '../../converters/types.ts';
 import type { JobEvent, JobSpec } from '../../shared/jobs.ts';
-import { defaultSettings, type Settings } from '../../shared/settings.ts';
+import { defaultSettings, lightLimit, type Settings } from '../../shared/settings.ts';
 import { createRegistry } from '../registry.ts';
 import {
   createQueue,
@@ -170,8 +170,7 @@ test('U-QUE-03 lanes are independent', async () => {
   assert.equal(list.filter((j) => j.lane === 'heavy' && j.status === 'running').length, 1);
 });
 
-test('U-QUE-04 light limit auto is clamp(floor(cores / 2), 1, 4)', async () => {
-  const { lightLimit } = await import('../../shared/settings.ts');
+test('U-QUE-04 light limit auto is clamp(floor(cores / 2), 1, 4)', () => {
   assert.deepEqual(
     [1, 2, 4, 8, 64].map((c) => lightLimit('auto', c)),
     [1, 1, 2, 4, 4],
