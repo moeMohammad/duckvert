@@ -67,6 +67,10 @@ textarea {
 }
 
 .screen {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   overflow: auto;
   padding: var(--size-5);
 
@@ -155,13 +159,6 @@ input[type="number"] {
 
 input[type="number"] {
   width: 7em;
-}
-
-.screen {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
 }
 
 .convert,
