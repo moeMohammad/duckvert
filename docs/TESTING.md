@@ -988,7 +988,7 @@ Run only on the named OS in the CI matrix.
 | X-WIN-06 | Windows | A file open in another program (locked) fails with a clear message |
 | X-WIN-07 | Windows | Case-insensitive name collision is detected |
 | X-MAC-01 | macOS | `open-file` delivers files while running (the event is emitted in the running app); at launch from Finder is a manual check |
-| X-MAC-02 | macOS | Bundled ffmpeg and ffprobe are signed (ad hoc) and run on arm64 |
+| X-MAC-02 | macOS | Bundled ffmpeg and ffprobe are signed (ad hoc) and built for arm64 (X-ALL-02 runs them) |
 | X-MAC-03 | macOS | Names in NFD form (as the file system returns them) match NFC names from the UI |
 | X-MAC-04 | macOS | The workflow bundle is written to `~/Library/Services` and removed |
 | X-MAC-05 | macOS | Closing the last window keeps or quits the app per the documented choice, and jobs are handled accordingly |
