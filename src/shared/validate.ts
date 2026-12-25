@@ -27,20 +27,6 @@ export const string: Guard<string> = (value, path = 'value') =>
 export const boolean: Guard<boolean> = (value, path = 'value') =>
   typeof value === 'boolean' ? pass(value) : fail(`${path} must be a boolean`);
 
-export function integer(min: number, max: number): Guard<number> {
-  return (value, path = 'value') =>
-    typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
-      ? pass(value)
-      : fail(`${path} must be an integer from ${min} to ${max}`);
-}
-
-export function finiteNumber(): Guard<number> {
-  return (value, path = 'value') =>
-    typeof value === 'number' && Number.isFinite(value)
-      ? pass(value)
-      : fail(`${path} must be a number`);
-}
-
 export function oneOf<const T extends readonly (string | number | boolean | null)[]>(
   choices: T,
 ): Guard<T[number]> {

@@ -12,7 +12,7 @@ import type {
   WorkerResult,
   WorkerToMain,
 } from '../converters/types.ts';
-import { ConvertError, isErrorCode } from '../shared/jobs.ts';
+import { ConvertError } from '../shared/jobs.ts';
 
 export interface LoopDeps {
   runners: readonly ConverterRunner[];
@@ -228,8 +228,6 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
     idle: () => active?.done ?? Promise.resolve(),
   };
 }
-
-export { isErrorCode };
 
 /** Whether process `pid` still exists (EPERM means it exists but belongs to someone else). */
 export function parentAlive(
