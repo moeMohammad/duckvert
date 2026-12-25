@@ -85,17 +85,12 @@ async function linux() {
     join(hicolor, 'scalable', 'apps', 'duckvert.svg'),
   ];
   const link = join(home, '.local', 'bin', 'duckvert');
-  const ourLink = () => {
-    try {
-      return lstatSync(link).isSymbolicLink() && readlinkSync(link) === exe;
-    } catch {
-      return false;
-    }
-  };
+  // Undefined when nothing is there; a link whose target is gone still counts.
+  const linkStat = lstatSync(link, { throwIfNoEntry: false });
 
   if (uninstall) {
     // unlinkSync, not rmSync: rmSync quietly leaves a symlink whose target is gone.
-    if (ourLink()) unlinkSync(link);
+    if (linkStat?.isSymbolicLink() && readlinkSync(link) === exe) unlinkSync(link);
     // The right-click entries this copy wrote on first start (Dolphin, Nautilus, Nemo). A
     // package-installed Duckvert's entries point elsewhere and are left alone.
     for (const f of Object.values(linuxPaths(data))) {
@@ -149,13 +144,7 @@ async function linux() {
     );
 
     // A command for the terminal too, unless ~/.local/bin already has something else there.
-    let taken = true;
-    try {
-      lstatSync(link);
-    } catch {
-      taken = false;
-    }
-    if (existsSync(dirname(link)) && !taken) symlinkSync(exe, link);
+    if (existsSync(dirname(link)) && !linkStat) symlinkSync(exe, link);
   }
 
   refresh('update-desktop-database', ['-q', join(data, 'applications')]);
