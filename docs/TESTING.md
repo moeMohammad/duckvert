@@ -25,7 +25,6 @@ Contents:
 13. [Packaged-app tests](#13-packaged-app-tests)
 14. [Manual checks](#14-manual-checks)
 15. [CI and flaky tests](#15-ci-and-flaky-tests)
-16. [Tests required per milestone](#16-tests-required-per-milestone)
 
 ## 1. Levels and tools
 
@@ -1109,24 +1108,8 @@ available. The engine-dialog tests (E-ENG) serve a fake package (`tests/helpers/
 **Options.** A converter's integration tests use every one of its options at least once.
 
 **Flaky tests.** A test that fails without a code change is a bug. It may be marked with a
-skip and an issue reference for at most one milestone; it is never retried automatically,
+skip and an issue reference for a short time; it is never retried automatically,
 and never deleted to make CI green.
 
 **Reporting.** A test run reports counts of passed, failed and skipped. An agent reporting
 results states all three and lists every skipped test with its reason.
-
-## 16. Tests required per milestone
-
-A milestone is not done until the tests listed for it exist and pass on all three OSes.
-
-| Milestone | Required |
-|---|---|
-| M0 | Helpers (section 4); P-DEP, P-IMP, P-SEC, P-TS, P-HOOK; U-VAL for the first channel; U-IPC-01, -02, -08; U-LOG; E-APP-01, -02; X-ALL-02; K-01, K-05 |
-| M1 | U-FMT, U-OPT, U-NAM, U-VAL, U-SET, U-REG, U-DET, U-QUE, U-WRK, U-STG, U-SPN, U-ICO, U-BRG, U-RND-01…-10, -14, -15; I-ALL for image routes; I-IMG; I-PIP-01…-13; E-CNV; E-APP; S-01…-06; R-01…-05, R-07, R-09, R-14; X-ALL-01 |
-| M2 | U-FFM; I-ALL for media routes; I-VID, I-GIF, I-AUD; R-08 (ffmpeg), R-11, R-12; X-WIN-02, X-LNX-01, X-MAC-02; U-QUE-25, -26 |
-| M3 | U-LO, U-AR; I-OFF; I-PIP-14; E-ENG; S-10, S-11; R-08 (LibreOffice); X-WIN-05; the real-download `[slow]` test on each OS |
-| M4 | I-PDF; U-RND-11…-13; E-PDF; R-06 |
-| M5 | U-CSV, U-ZIP, U-XLS, U-DAT, U-PRT; I-MRK, I-DAT; S-07 |
-| M6 | U-SIZ; I-CMP, I-SIZ; E-CMP; E-CNV-07 |
-| M7 | U-INT, U-SHL; E-APP-03; E-SET-05; X-WIN-04, X-MAC-01, X-MAC-04, X-LNX-03 |
-| M8 | Everything else: E-SET, E-A11Y, E-UI; S-08, S-09, S-12…-15; R-10, R-13; remaining X tests; K-02…-11; P-DOC-02 at zero missing; the manual checks |

@@ -27,7 +27,7 @@ line there and this paragraph.
 | `docs/IMPLEMENTATION.md` | Writing any code: it defines the contracts, file layout and algorithms |
 | `docs/CONVERSIONS.md` | Adding or changing a format, route or option |
 | `docs/XLSX-LIBRARY.md` | Touching the in-house ZIP or XLSX code |
-| `docs/TESTING.md` | Writing any code: it lists the tests each module and milestone must have |
+| `docs/TESTING.md` | Writing any code: it lists every test the app must have |
 | `docs/ROADMAP.md` | Choosing what to build next and what "done" means |
 
 The docs are the source of truth. If the code must differ from them, change the doc in the
@@ -191,8 +191,8 @@ The user wants as few third-party packages as possible. Treat every dependency a
 - The docs are updated and `npm run app:install` succeeds (see "After every change").
 - No dependency was added without the user's approval.
 - New behaviour has tests; a bug fix has a test that failed before the fix.
-- The tests `docs/TESTING.md` section 16 requires for the milestone exist and pass. Report
-  passed, failed and skipped counts, and name every skipped test with its reason.
+- Every test ID in `docs/TESTING.md` has a test, and it passes. Report passed, failed and
+  skipped counts, and name every skipped test with its reason.
 - The milestone's "done when" items you claim are actually checked, not assumed. If
   something could not be verified (for example, on an OS you cannot run), say so explicitly.
 

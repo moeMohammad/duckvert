@@ -11,93 +11,9 @@ in-app updates; `v0.1.4` is the latest.
 M8's "done when" (SPEC.md section 14) still needs the manual pass on each OS. The
 HEIC routes pass with a real phone photo on Linux.
 
-Every milestone also requires the tests listed for it in [TESTING.md](TESTING.md) section 16
-to exist and pass on all three platforms.
-
-## M0 — Scaffold
-
-- electron-vite project with main, preload, renderer and worker entries; TypeScript strict; Biome;
-  only the packages listed in IMPLEMENTATION.md section 1
-- Window with the security settings from IMPLEMENTATION.md section 19; fuses through `electronFuses`
-- Typed IPC skeleton (`shared/ipc.ts`, preload `window.api`, one working round trip)
-- `engines.lock.json`, `scripts/fetch-engines.mjs`, ffmpeg and ffprobe for all three platforms pinned
-- `node:test` and Playwright wired; CI workflow green on the three-OS matrix
-- `.gitignore` (`node_modules`, `out`, `dist`, `resources/bin`); the repository and its GitHub remote already exist
-
-Done when: `npm run dev` opens the window on Linux; CI passes lint, typecheck, one unit
-test and one e2e launch test on all three OSes; `ffmpeg -version` runs from the fetched binary in CI.
-
-## M1 — Core pipeline with images
-
-- Format catalogue, detection, `files:inspect`
-- Converter contract, registry, option validation
-- Queue with lanes, worker pool, worker protocol, cancel sequence
-- Staging, commit, naming, collision rules, start-up cleanup
-- Converter `image` (sharp routes; HEIC, BMP and ICO bridges)
-- Convert screen: drop zone, file rows, target select, generated option form, job rows
-
-Done when: every image route in CONVERSIONS.md section 2 has a passing integration test;
-1,000 small PNGs convert to WebP with the UI responsive; cancelling removes the staging
-folder; killing the app mid-batch leaves no staging folders after the next start.
-
-## M2 — Video, audio, GIF
-
-- ffmpeg argument builders, probe, progress parser
-- Converters `video`, `audio`, `gif`; stream-copy path
-- Taskbar progress, finish notification
-
-Done when: every route in sections 3 and 5 passes; MKV (H.264/AAC) → MP4 uses stream copy;
-progress moves smoothly; cancelling a running encode leaves no ffmpeg process within 2 seconds.
-
-## M3 — LibreOffice
-
-- Locate, run with private profile, time limit
-- Converter `office`
-- `waiting-engine` state, engine dialog, download with resume, verify, per-platform extract, self-test
-- Settings → Engines page
-
-Done when: every route in section 7 passes where LibreOffice is installed; on a clean VM
-of each OS, DOCX → PDF goes through the dialog, downloads, installs and converts; a
-corrupted download is rejected; cancel during download leaves nothing behind; conversion
-works while the user's own LibreOffice is open.
-
-## M4 — PDF tools
-
-- Converters `pdf-from-images`, `pdf-merge`, `pdf-split`, `pdf-to-images`, `pdf-to-text`; PDF → DOCX route in `office`
-- PDF tools screen with reorderable lists and page-range input
-
-Done when: every route in section 6 passes; a 300-page PDF renders to images without
-exhausting memory (pages are processed one at a time); a PDF that needs a password fails with `encrypted-pdf`.
-
-## M5 — Markup and data
-
-- Print-to-PDF host service and locked-down window
-- Converter `markup`; converter `data` with the shape rules, own CSV parser, own ZIP and XLSX library (build from XLSX-LIBRARY.md)
-
-Done when: every route in sections 8 and 9 passes; an HTML file with a `<script>` and a
-remote image produces a PDF with neither executed nor fetched (asserted in a test);
-round trips CSV → JSON → CSV and JSON → YAML → JSON are lossless for the fixtures; XLSX
-fixtures saved by Excel, LibreOffice and Google Sheets all read correctly; an XLSX the app
-writes opens in LibreOffice (and in Excel, checked by hand).
-
-## M6 — Compress and max file size
-
-- `size-target` library; `maxBytes` option on all lossy routes
-- Compress routes on `image`, `video`, `audio`, `gif`; converter `pdf-compress`
-- Compress screen; "already optimised" handling
-
-Done when: for each fixture type, a target of 50% of the original yields a file at or
-under the target; an impossible target yields the `target-size-missed` warning and a
-playable/openable file; compressing an already-compressed file writes nothing.
-
-## M7 — Right-click integration
-
-- Intake from arguments, second instance and `open-file`, with batching
-- Shell integration for Windows, macOS, Linux; Settings toggle
-- `fileAssociations` for "Open With"
-
-Done when: on each OS, selecting 20 files and choosing "Convert with Duckvert" adds all
-20 to one window, whether or not the app was running; turning the setting off removes the entry.
+M0 (scaffold), M1 (core pipeline with images), M2 (video, audio, GIF), M3 (LibreOffice), M4 (PDF
+tools), M5 (markup and data), M6 (Compress and max file size) and M7 (right-click integration) are
+finished; their task lists are in the git history.
 
 ## M8 — Polish and release
 
