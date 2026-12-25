@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
-import type { AboutInfo, InspectResult, IntegrationStatus, IpcEventMap } from '../shared/ipc.ts';
+import type { AboutInfo, InspectResult, IntegrationStatus } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { UpdateStatus } from '../shared/update.ts';
 import { type Handlers, IpcRefusal } from './ipc.ts';
@@ -49,7 +49,6 @@ export interface HandlerDeps {
   };
   /** Paths the user gave the app; shared with intake, which adds to it too. */
   received: ReceivedPaths;
-  broadcast<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]): void;
 }
 
 export interface ReceivedPaths {
@@ -106,7 +105,6 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     'settings:set': async (patch) => {
       const r = await deps.settings.set(patch);
       if (!r.ok) throw new IpcRefusal('invalid-settings', r.error);
-      deps.broadcast('settings:changed', r.value);
       return r.value;
     },
     'shell:showInFolder': ({ path }) => {

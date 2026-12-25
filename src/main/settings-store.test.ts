@@ -4,7 +4,7 @@ import * as fsp from 'node:fs/promises';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { tempDir } from '../../tests/helpers/temp.ts';
-import { DEFAULT_SETTINGS, LAST_OPTIONS_CAP, routeKey } from '../shared/settings.ts';
+import { DEFAULT_SETTINGS, LAST_OPTIONS_CAP, routeKey, type Settings } from '../shared/settings.ts';
 import { openSettingsStore, type SettingsFs } from './settings-store.ts';
 
 test('U-SET-01 a missing file gives defaults', async (t) => {
@@ -135,4 +135,16 @@ test('U-SET-11 at quit, a save still on its way to disk is written at once; noth
     [],
     'the synchronous save leaves no temporary file',
   );
+});
+
+test('U-SET-12 every change is announced once with the new settings; a refused one is not', async (t) => {
+  const seen: Settings[] = [];
+  const store = await openSettingsStore({ dir: await tempDir(t), onChange: (s) => seen.push(s) });
+  await store.set({ theme: 'dark' });
+  assert.deepEqual(seen, [{ ...DEFAULT_SETTINGS, theme: 'dark' }]);
+  await store.rememberOptions(routeKey('convert', 'png', 'jpg'), { quality: 5 });
+  assert.equal(seen.length, 2);
+  assert.deepEqual(seen[1], store.get());
+  assert.equal((await store.set({ output: { mode: 'folder' } })).ok, false);
+  assert.equal(seen.length, 2);
 });

@@ -210,6 +210,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | U-SET-09 | `lastOptions` is stored per route key and capped at 200 entries |
 | U-SET-10 | Two saves in quick succession end with the second value on disk |
 | U-SET-11 | At quit, a settings save that has not reached the disk is written synchronously (no temporary file left); with nothing pending nothing is written |
+| U-SET-12 | Every change (`set` and remembered options) is announced once with the new settings, which main sends as `settings:changed`; a refused change is not |
 
 ### 6.6 Registry — `src/main/registry.ts`
 
@@ -561,7 +562,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-IPC-02 | Every handler rejects an invalid payload without calling its implementation |
 | U-IPC-03 | `shell:openPath` and `shell:showInFolder` refuse a path that is not a known input or output |
 | U-IPC-04 | `engines:libreoffice:setPath` refuses a path that is not an existing file |
-| U-IPC-05 | `settings:set` broadcasts `settings:changed` |
+| U-IPC-05 | `settings:set` refuses invalid settings with `invalid-settings` and the reason |
 | U-IPC-06 | A handler that throws returns a structured error to the renderer and logs it; main keeps running |
 | U-IPC-07 | Requests from a frame other than the app's main frame are refused |
 | U-IPC-08 | The preload exposes exactly the functions in the channel map plus `getPathForFile`, and nothing else on `window`. Runs in the end-to-end suite (`tests/e2e/app.spec.ts`), because the preload only exists inside a real renderer |

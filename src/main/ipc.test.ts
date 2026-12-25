@@ -70,7 +70,6 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       openPage: async () => {},
     },
     received: createReceivedPaths(),
-    broadcast: () => {},
     ...overrides,
   };
 }
@@ -173,21 +172,14 @@ test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs'
   assert.deepEqual(opened, [given]);
 });
 
-test('U-IPC-05 settings:set broadcasts settings:changed', async () => {
-  const sent: [string, unknown][] = [];
-  const handlers = createHandlers(fakeDeps({ broadcast: (c, p) => sent.push([c, p]) }));
-  const r = await createDispatcher(handlers, quietLog)('settings:set', { theme: 'dark' }, true);
-  assert.ok(r.ok);
-  assert.equal(sent[0]?.[0], 'settings:changed');
-  const refused = createHandlers(
+test('U-IPC-05 settings:set refuses invalid settings with the reason', async () => {
+  const handlers = createHandlers(
     fakeDeps({
       settings: { get: defaultSettings, set: async () => ({ ok: false, error: 'bad theme' }) },
-      broadcast: (c, p) => sent.push([c, p]),
     }),
   );
-  const r2 = await createDispatcher(refused, quietLog)('settings:set', { theme: 'x' }, true);
-  assert.equal(r2.ok, false);
-  assert.equal(sent.length, 1);
+  const r = await createDispatcher(handlers, quietLog)('settings:set', { theme: 'dark' }, true);
+  assert.deepEqual(r, { ok: false, error: { code: 'invalid-settings', message: 'bad theme' } });
 });
 
 test('U-IPC-04 engines:libreoffice:setPath refuses a path that is not an existing file', async (t) => {

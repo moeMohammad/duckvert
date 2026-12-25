@@ -371,7 +371,6 @@ async function start(): Promise<void> {
       openPage: () => updateService.openPage(),
     },
     received,
-    broadcast: send,
   });
   registerIpc(ipcMain, createDispatcher(handlers, log), isTrustedSender);
   void integration.sync();
