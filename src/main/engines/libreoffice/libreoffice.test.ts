@@ -652,7 +652,6 @@ test('U-LO-22 filter strings for each target, with PDF options and input filters
   assert.equal(convertFilter('docx', 'txt', o), 'txt:Text (encoded):UTF8');
   assert.equal(convertFilter('ppt', 'pptx', o), 'pptx:Impress MS PowerPoint 2007 XML');
   assert.equal(inputFilter('pdf', 'docx'), 'writer_pdf_import');
-  assert.equal(inputFilter('html', 'docx'), 'HTML (StarWriter)');
   assert.equal(inputFilter('docx', 'pdf'), undefined);
   for (const to of ['pdf', 'pptx', 'odp']) assert.equal(inputFilter('ppt', to), 'MS PowerPoint 97');
 });

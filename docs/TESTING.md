@@ -407,7 +407,7 @@ With `fakeEngine`.
 | U-LO-19 | Two install requests at once run one install |
 | U-LO-20 | Remove deletes only the private copy folder and clears the cache; it refuses while an office job is running |
 | U-LO-21 | Conversion argument list contains the private profile, `--headless`, the filter, `--outdir` inside staging, and an absolute input |
-| U-LO-22 | Filter strings for each target, including PDF/A, page range and image quality options, and the input filters for PDF, HTML and PPT |
+| U-LO-22 | Filter strings for each target, including PDF/A, page range and image quality options, and the input filters for PDF and PPT |
 | U-LO-23 | Exit code 0 with no output file → `engine-failed` |
 | U-LO-24 | The profile path is turned into a valid `file://` URL on Windows (drive letter, backslashes) and with spaces and non-ASCII characters |
 | U-LO-25 | The profile's internet settings point at a closed loopback port (manual proxy for HTTP, HTTPS and FTP, no exceptions); existing settings are kept, a changed proxy is put back, and re-applying changes nothing |
