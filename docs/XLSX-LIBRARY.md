@@ -169,7 +169,7 @@ All parts are parsed with `fast-xml-parser` using one shared configuration:
 | `removeNSPrefix` | `true` | Accepts both the transitional and the strict OOXML namespaces |
 | `parseTagValue`, `parseAttributeValue` | `false` | Keep everything as text; `007` must not become `7` |
 | `trimValues` | `false` | Leading and trailing spaces in cells are data |
-| `isArray` | always-array for `sheet`, `Relationship`, `si`, `r`, `row`, `c`, `xf`, `numFmt`, `mergeCell` | One-element lists must not collapse into an object |
+| `isArray` | always-array for `sheet`, `Relationship`, `si`, `r`, `row`, `c`, `xf`, `numFmt` | One-element lists must not collapse into an object |
 | `processEntities` | `false` | The parser does not decode numeric references (`&#10;`); the library decodes the five XML entities and numeric references itself, in one place, so `&amp;#10;` also comes out right |
 
 Before parsing, reject any part that contains `<!DOCTYPE` (`input-corrupt`). Workbooks never

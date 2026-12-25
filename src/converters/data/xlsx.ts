@@ -183,17 +183,7 @@ function cut(text: string, max: number): string {
 
 type Node = Record<string, unknown>;
 
-const ARRAY_TAGS = new Set([
-  'sheet',
-  'Relationship',
-  'si',
-  'r',
-  'row',
-  'c',
-  'xf',
-  'numFmt',
-  'mergeCell',
-]);
+const ARRAY_TAGS = new Set(['sheet', 'Relationship', 'si', 'r', 'row', 'c', 'xf', 'numFmt']);
 
 // Entities are decoded by us (decodeXml) because the parser leaves numeric references such as
 // `&#10;` undecoded; decoding everything in one place keeps `&amp;#10;` correct too.
