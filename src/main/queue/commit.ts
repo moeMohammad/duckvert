@@ -89,13 +89,8 @@ async function exists(dir: string, name: string, rules: NameRules): Promise<bool
 }
 
 /** Place one file. Returns its final path, or null when skipped. */
-async function placeFile(
-  src: string,
-  dir: string,
-  desired: string,
-  rule: ConflictRule,
-  req: CommitRequest,
-): Promise<string | null> {
+async function placeFile(src: string, desired: string, req: CommitRequest): Promise<string | null> {
+  const { destDir: dir, onConflict: rule } = req;
   const name = sanitizeSegment(desired, req.rules);
   const direct = join(dir, name);
   if (rule === 'overwrite' && !req.inputs.some((i) => samePath(i.path, direct, req.rules))) {
@@ -120,12 +115,8 @@ async function placeFile(
   return target;
 }
 
-async function placeFolder(
-  dir: string,
-  stem: string,
-  rule: ConflictRule,
-  req: CommitRequest,
-): Promise<string | null> {
+async function placeFolder(stem: string, req: CommitRequest): Promise<string | null> {
+  const { destDir: dir, onConflict: rule } = req;
   const name = sanitizeSegment(stem, req.rules);
   if (rule === 'overwrite') {
     const target = join(dir, name);
@@ -156,7 +147,7 @@ export async function commitOutputs(req: CommitRequest): Promise<CommitResult> {
     if (req.outputs.length === 1) {
       const src = req.outputs[0] as string;
       const desired = singleOutputName(req.op, firstName, extOf(src), req.rules);
-      const placed = await placeFile(src, req.destDir, desired, req.onConflict, req);
+      const placed = await placeFile(src, desired, req);
       if (placed === null) {
         warnings.push({
           code: 'skipped-existing',
@@ -168,7 +159,7 @@ export async function commitOutputs(req: CommitRequest): Promise<CommitResult> {
       return { outputs, warnings };
     }
     const stem = outputStem(req.op, firstName);
-    const folder = await placeFolder(req.destDir, stem, req.onConflict, req);
+    const folder = await placeFolder(stem, req);
     if (folder === null) {
       warnings.push({
         code: 'skipped-existing',
