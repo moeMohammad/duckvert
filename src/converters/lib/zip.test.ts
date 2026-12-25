@@ -19,7 +19,6 @@ interface RawEntry {
   flags?: number;
   crc?: number;
   size?: number;
-  compressedSize?: number;
   /** Write a data descriptor and zero the local header's CRC and sizes (flag bit 3). */
   descriptor?: boolean;
   localExtra?: Buffer;
@@ -34,13 +33,9 @@ interface RawOptions {
   eocd?: Partial<{
     disk: number;
     dirDisk: number;
-    onDisk: number;
     total: number;
     dirSize: number;
-    dirOffset: number;
   }>;
-  /** Extra bytes inserted between the last entry and the directory. */
-  gap?: Buffer;
 }
 
 function deflated(data: Buffer): RawEntry['body'] {
@@ -65,7 +60,7 @@ function buildZip(entries: RawEntry[], opts: RawOptions = {}): Buffer {
     const flags = (e.flags ?? 0x0800) | (e.descriptor ? 0x0008 : 0);
     const crc = e.crc ?? crc32(e.body);
     const size = e.size ?? e.body.length;
-    const csize = e.compressedSize ?? e.body.length;
+    const csize = e.body.length;
     const localExtra = e.localExtra ?? Buffer.alloc(0);
     const centralExtra = e.centralExtra ?? Buffer.alloc(0);
     const local = Buffer.alloc(30);
@@ -105,10 +100,6 @@ function buildZip(entries: RawEntry[], opts: RawOptions = {}): Buffer {
       offset += p.length;
     }
   }
-  if (opts.gap) {
-    chunks.push(opts.gap);
-    offset += opts.gap.length;
-  }
   const dir = Buffer.concat(centrals);
   chunks.push(dir);
   if (opts.zip64Locator) {
@@ -122,10 +113,10 @@ function buildZip(entries: RawEntry[], opts: RawOptions = {}): Buffer {
   eocd.writeUInt32LE(0x06054b50, 0);
   eocd.writeUInt16LE(o.disk ?? 0, 4);
   eocd.writeUInt16LE(o.dirDisk ?? 0, 6);
-  eocd.writeUInt16LE(o.onDisk ?? o.total ?? entries.length, 8);
+  eocd.writeUInt16LE(o.total ?? entries.length, 8);
   eocd.writeUInt16LE(o.total ?? entries.length, 10);
   eocd.writeUInt32LE(o.dirSize ?? dir.length, 12);
-  eocd.writeUInt32LE(o.dirOffset ?? offset, 16);
+  eocd.writeUInt32LE(offset, 16);
   eocd.writeUInt16LE(comment.length, 20);
   chunks.push(eocd, comment);
   return Buffer.concat(chunks);
@@ -279,7 +270,7 @@ test('U-ZIP-10 a declared size over the limit is refused as too-large before inf
   // Default limit (64 MB): an entry that claims 65 MB is refused without being inflated.
   const big = await saved(
     t,
-    buildZip([{ ...compressed('b', TEXT), size: 65 * 1024 * 1024, compressedSize: undefined }]),
+    buildZip([{ ...compressed('b', TEXT), size: 65 * 1024 * 1024 }]),
     'b.zip',
   );
   await rejectsWith(readAll(big), 'too-large');
