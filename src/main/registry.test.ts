@@ -1,12 +1,17 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DESCRIPTORS } from '../converters/descriptors.ts';
+import { expandRoute } from '../converters/types.ts';
 import { FORMATS } from '../shared/formats.ts';
 import { ConvertError, type Op } from '../shared/jobs.ts';
 import { validateOptions } from '../shared/options.ts';
 import { createRegistry } from './registry.ts';
 
 const registry = createRegistry(DESCRIPTORS);
+/** Every (op, from, to, converter) covered by the descriptors. */
+const EXPANDED = DESCRIPTORS.flatMap((d) =>
+  d.routes.flatMap((r) => expandRoute(r).map((e) => ({ ...e, converterId: d.id }))),
+);
 /** A valid input list for an expanded route: merge routes take at least two files. */
 const inputsFor = (e: { op: Op; from: string }) => (e.op === 'merge' ? [e.from, e.from] : [e.from]);
 const registered = new Set(DESCRIPTORS.map((d) => d.id));
@@ -50,7 +55,7 @@ const SAMPLES: [Op, string[], string, string, string][] = [
 
 test('U-REG-01 no duplicate (op, from, to) across all descriptors', () => {
   const seen = new Map<string, string>();
-  for (const e of registry.expand()) {
+  for (const e of EXPANDED) {
     const key = `${e.op}:${e.from}>${e.to}`;
     assert.ok(!seen.has(key), `${key} claimed by ${seen.get(key)} and ${e.converterId}`);
     seen.set(key, e.converterId);
@@ -105,7 +110,7 @@ test('U-REG-07 lane: markup → docx is office, markup → pdf is light', {
 });
 
 test('U-REG-08 needsEngine is true exactly for LibreOffice routes', () => {
-  for (const e of registry.expand()) {
+  for (const e of EXPANDED) {
     const r = registry.resolve(e.op, inputsFor(e), e.to);
     const expected = e.converterId === 'office' || (e.converterId === 'markup' && e.to === 'docx');
     assert.equal(r.needsEngine, expected, `${e.op} ${e.from}>${e.to}`);
@@ -123,7 +128,7 @@ test('U-REG-09 read-only formats never appear as targets', () => {
       readOnly.includes('wma') &&
       readOnly.includes('flv'),
   );
-  for (const e of registry.expand()) assert.ok(!readOnly.includes(e.to), `${e.from} → ${e.to}`);
+  for (const e of EXPANDED) assert.ok(!readOnly.includes(e.to), `${e.from} → ${e.to}`);
 });
 
 test('U-FMT-06 every format id used by a descriptor exists in the catalogue', () => {
@@ -135,7 +140,7 @@ test('U-FMT-06 every format id used by a descriptor exists in the catalogue', ()
 });
 
 test('U-OPT-10 every route: unique keys, defaults valid, showIf refers to existing keys', () => {
-  for (const e of registry.expand()) {
+  for (const e of EXPANDED) {
     const r = registry.resolve(e.op, inputsFor(e), e.to);
     const fields = r.descriptor.options(r.resolved);
     const keys = fields.map((f) => f.key);
@@ -155,7 +160,7 @@ const SIZE_TARGETS: Record<string, string[]> = {
 };
 
 test('U-OPT-11 lossy routes expose maxBytes of kind size; lossless-only routes do not', () => {
-  for (const e of registry.expand()) {
+  for (const e of EXPANDED) {
     const r = registry.resolve(e.op, inputsFor(e), e.to);
     const field = r.descriptor.options(r.resolved).find((f) => f.key === 'maxBytes');
     const expected =
