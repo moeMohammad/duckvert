@@ -724,9 +724,6 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
   Without this, LibreOffice 26.8 fetched an HTML file's remote stylesheet and background image
   during HTML → DOCX (S-16); `BlockUntrustedRefererLinks` also blocks external file and Windows
   `\\server\share` links from documents outside trusted locations.
-- `--convert-to` values: `pdf`, `docx`, `odt`, `rtf`, `txt:Text`, `xlsx`, `ods`, `csv`,
-  `pptx`, `odp`. PDF options go in the filter string, for example
-  `pdf:writer_pdf_Export:{"SelectPdfVersion":{"type":"long","value":"2"}}` for PDF/A-2b.
 - PDF → DOCX adds `--infilter=writer_pdf_import`. HTML → DOCX adds
   `--infilter="HTML (StarWriter)"` so the document opens in Writer rather than Writer/Web.
   Every `.ppt` input adds `--infilter="MS PowerPoint 97"`: left to guess, LibreOffice opens a
@@ -740,7 +737,8 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
 - Filters: `txt` is written as `txt:Text (encoded):UTF8` (UTF-8, not the legacy code page);
   `csv` as `csv:Text - txt - csv (StarCalc):44,34,76,1,,0,false,true,true` (comma, double
   quote, UTF-8, quoting only where needed); the PDF export filter follows the document type
-  (`writer_pdf_Export`, `calc_pdf_Export`, `impress_pdf_Export`), always with `Quality`.
+  (`writer_pdf_Export`, `calc_pdf_Export`, `impress_pdf_Export`), always with `Quality`, and with
+  `SelectPdfVersion` = 2 for PDF/A-2b.
 - Time limit per file from settings (default 300 s); on expiry kill the process tree and fail with `timeout`.
 
 ## 12. Print to PDF — `src/main/host/print-to-pdf.ts`
@@ -754,8 +752,6 @@ soffice --headless --norestore --nolockcheck --nodefault --nofirststartwizard \
   (`preparePrintRenderer()`, called before ready; the test print helper does the same). The
   window also holds `powerSaveBlocker.start('prevent-app-suspension')` from load until the PDF
   is written, so App Nap cannot suspend a print while Duckvert is in the background.
-- `session.webRequest.onBeforeRequest` cancels everything except `file:` URLs inside the
-  source file's folder.
 - Load the HTML file, wait for `did-finish-load`, call `webContents.printToPDF({ pageSize, landscape, margins, printBackground })`, write the buffer to `outPath`.
 - Calls are serialised. Markdown is rendered to a temporary HTML file in the staging folder
   first, with a `<base href>` pointing at the source folder so relative images resolve.
@@ -851,19 +847,16 @@ not `PDFDocument.load`. pdfium's own render scaling floors the
 page size before scaling, so PDF → images passes the exact pixel size instead. Page ranges
 (`1-3, 7, 10-`) are parsed by `src/shared/pages.ts`, shared with the PDF tools screen.
 
-**PDF image recompression — `pdf-compress/run.ts`.** Walk the document's indirect objects.
-For each image XObject whose filter is `DCTDecode`, or `FlateDecode` with 8 bits per
-component in `DeviceRGB` or `DeviceGray` and no predictor: decode with sharp, cap the long
-edge at `dpi × (longest page side in inches)`, re-encode as JPEG at the level's quality,
-and replace the stream only if it is smaller. Skip CMYK, indexed, masked-with-predictor,
-JBIG2, CCITT and JPX images. Save with object streams.
-
-Settled at M6 (`src/converters/pdf-compress/run.ts`):
+**PDF image recompression — `pdf-compress/run.ts`.** Walk the document's indirect objects. Decode
+each image listed below with sharp, cap the long edge at `dpi × (longest page side in inches)`,
+re-encode it as JPEG at the level's quality, and replace the stream only if it is smaller. Save
+with object streams.
 
 - Recompressed: one filter (`DCTDecode`, or `FlateDecode` without `DecodeParms`), 8 bits per
   component, `DeviceRGB`, `DeviceGray` or `ICCBased` with 1 or 3 components (the colour space
-  entry is kept), at least 2 KB. Skipped as well: image masks, images with `Decode` or `Mask`,
-  and JPEGs that sharp reports as CMYK or with a different channel count from the dictionary.
+  entry is kept), at least 2 KB. Everything else is skipped (indexed, CMYK, JBIG2, CCITT, JPX), as
+  are image masks, images with `Decode` or `Mask`, and JPEGs that sharp reports as CMYK or with a
+  different channel count from the dictionary.
 - Grey images stay grey (`toColourspace('b-w')`). Soft masks (`SMask`) are kept as they are;
   a PDF viewer scales them to the image.
 - Because a stream is replaced only when smaller, a JPEG already stored at a lower quality
@@ -983,8 +976,7 @@ broadcasts `settings:changed`. At `will-quit`, a save that has not finished is w
 - Collect paths from `process.argv` (skip flags and the app path), from `second-instance` (registered
   before the lock is requested, because other launches hand over while the first is starting),
   and from macOS `open-file` (register in `will-finish-launching`).
-- Buffer for 300 ms, then inspect and send `intake:files`. If the window is not ready,
-  hold the batch until the renderer signals it is. Focus the window.
+- Focus the window with each batch of files.
 
 ### Shell integration — `src/main/shell-integration/`
 
@@ -1002,7 +994,7 @@ the executable path changes, removed when the setting is turned off.
 | OS | Install writes | Remove |
 |---|---|---|
 | Windows | `HKCU\Software\Classes\*\shell\Duckvert`: default value "Convert with Duckvert", `Icon`, `MultiSelectModel=Player`, `AppliesTo` = `System.FileExtension:=.png OR …` for every supported extension; sub-key `command` = `"<exe>" "%1"`. Written with `reg.exe` and argument arrays | Delete the key; the NSIS uninstaller deletes it too |
-| macOS | `~/Library/Services/Convert with Duckvert.workflow` (an Automator Quick Action that receives files in Finder and runs `open -a Duckvert "$@"`), generated from a template in `resources/` | Delete the bundle |
+| macOS | `~/Library/Services/Convert with Duckvert.workflow` (an Automator Quick Action that receives files in Finder and runs `open -a '<Duckvert.app>' "$@"`, so a moved app is detected), generated in `shell-integration/macos.ts` | Delete the bundle |
 | Linux | `~/.local/share/kio/servicemenus/duckvert.desktop` (Dolphin, KDE 6) and `~/.local/share/kservices5/ServiceMenus/duckvert.desktop` (Dolphin, KDE Frameworks 5), executable bit set; `~/.local/share/nautilus/scripts/Convert with Duckvert` (shell script reading `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS`); `~/.local/share/nemo/actions/duckvert.nemo_action`. Each only if that file manager's folder exists | Delete the files |
 
 "Open With" comes from `fileAssociations` in `electron-builder.yml` on macOS and Linux
@@ -1027,8 +1019,6 @@ Settled at M7:
   `<data>/kservices5` (Dolphin, writing the KF6 and/or KF5 service menu), `<data>/nautilus` or
   `<data>/nemo` exists. The Nautilus script disables globbing and splits
   the selection on newlines only. Exec lines follow the desktop-entry quoting rules.
-- macOS: the workflow is generated in code (`shell-integration/macos.ts`) rather than from a
-  template file, and runs `open -a '<Duckvert.app>' "$@"`, so a moved app is detected.
 - Windows: `reg.exe` by full path; the NSIS uninstaller deletes the key
   (`resources/build/installer.nsh`). Windows gets no `fileAssociations`: electron-builder's
   NSIS association code writes the extension's default handler, which would make Duckvert the
