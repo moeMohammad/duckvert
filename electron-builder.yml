@@ -1,11 +1,9 @@
 appId: app.duckvert.desktop
 productName: Duckvert
-asar: true
 # The AppImage came out at 231 MB with the default; maximum (xz) keeps installers under the
 # 200 MB budget (K-07). Builds take longer.
 compression: maximum
 directories:
-  output: dist
   buildResources: resources/build
 files:
   - out/**
@@ -32,7 +30,6 @@ extraResources:
   - from: resources/bin/${platform}-${arch}
     to: ffmpeg
     filter:
-      - "**/*"
       - "!.lock-stamp"
 electronFuses:
   runAsNode: false
@@ -315,7 +312,6 @@ win:
 nsis:
   artifactName: ${productName}-${version}-${arch}.${ext}
   oneClick: false
-  perMachine: false
   allowToChangeInstallationDirectory: true
   # Removes the right-click entry (HKCU\Software\Classes\*\shell\Duckvert) on uninstall.
   # Windows gets no fileAssociations: electron-builder's NSIS association sets the extension's
@@ -330,6 +326,5 @@ mac:
   category: public.app-category.utilities
   identity: "-"
   hardenedRuntime: false
-  gatekeeperAssess: false
   fileAssociations: *fileAssociations
 publish: null

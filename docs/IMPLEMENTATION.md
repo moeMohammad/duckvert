@@ -1126,7 +1126,7 @@ files committed to the repository.
 
 `electron-builder.yml`:
 
-- `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, `asar: true`
+- `appId: app.duckvert.desktop`, `productName: Duckvert`, package name `duckvert`, packed in an asar (the default)
 - `asarUnpack`: `node_modules/sharp/**`, `node_modules/@img/**`
 - `extraResources`: `resources/bin/${platform}-${arch}` → `ffmpeg` (the stamp file is excluded).
   Linux also ships sharp's WebAssembly build: `out/sharp-wasm` (staged by
@@ -1152,7 +1152,7 @@ files committed to the repository.
   (`app:about`).
 - Linux: `executableName: duckvert`, `AppImage`, `rpm`, `deb`, category `Utility`. `ci` packages only the AppImage, the one Linux file a release publishes; `npm run dist` and the `release` workflow build all three
 - Release file names (`artifactName`): `Duckvert-<version>-x64.exe`, `Duckvert-<version>-x86_64.AppImage` (electron-builder writes `x86_64` for an AppImage's x64), `Duckvert-<version>-arm64.dmg`; the rpm and deb keep electron-builder's defaults. P-PKG-03 checks that the release workflow publishes these names
-- Windows: `nsis` for `x64` only, `perMachine: false`, `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
+- Windows: `nsis` for `x64` only, per-user (the default), `oneClick: false`; `installer.nsh` removes the context-menu key on uninstall
 - macOS: `dmg`, `arm64`, `Duckvert.app` (`Contents/MacOS/Duckvert`), ad-hoc signature (`identity: "-"`), hardened runtime off (176 MB `.dmg`). electron-builder skips signing in pull request builds unless `CSC_FOR_PULL_REQUEST` is set; `ci` sets it, because this signature needs no secret and `K-12` checks it
 - `electronFuses` set to the values in section 19
 
