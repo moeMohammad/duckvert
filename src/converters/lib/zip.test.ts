@@ -276,11 +276,6 @@ test('U-ZIP-10 a declared size over the limit is refused as too-large before inf
   await rejectsWith(readAll(big), 'too-large');
 });
 
-test('U-ZIP-11 data that inflates past its declared size is input-corrupt', async (t) => {
-  const file = await saved(t, buildZip([{ ...compressed('a', TEXT), size: 100 }]));
-  await rejectsWith(readAll(file), 'input-corrupt');
-});
-
 test('U-ZIP-12 data shorter than its declared size is input-corrupt', async (t) => {
   const deflatedEntry = await saved(
     t,

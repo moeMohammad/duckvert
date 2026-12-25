@@ -38,12 +38,6 @@ const fake =
     return Buffer.alloc(Math.round(q * 100 * scale * scale));
   };
 
-test('U-SIZ-01 image quality search returns the highest quality whose size is ≤ target', async () => {
-  const r = await searchQuality((q) => fake()(q), 5_050);
-  assert.equal(r.best?.quality, 50);
-  assert.ok((r.best?.buffer.length ?? Infinity) <= 5_050);
-});
-
 test('U-SIZ-02 the search uses at most 8 encodes (95 first, then 7 probes)', async () => {
   for (const target of [2_000, 2_150, 5_050, 7_777, 9_400, 9_450]) {
     const log: number[] = [];

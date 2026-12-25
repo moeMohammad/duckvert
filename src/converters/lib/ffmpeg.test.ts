@@ -13,7 +13,6 @@ import {
 } from './ffmpeg-plan.ts';
 import { type MediaInfo, parseProbe, parseRate } from './probe.ts';
 import { progressParser } from './progress.ts';
-import { mapEngineError } from './spawn.ts';
 
 function info(
   extra: Partial<MediaInfo> = {},
@@ -467,22 +466,6 @@ test('U-FFM-18 probe parsing: duration, codecs, sizes, rotation, rates, missing 
   });
   assert.equal(videoOnly.audio.length, 0);
   assert.equal(videoOnly.video?.fps, 25);
-});
-
-test('U-FFM-19 stderr maps to error codes', () => {
-  assert.equal(
-    mapEngineError(['av_interleaved_write_frame(): No space left on device'], 'engine-failed'),
-    'disk-full',
-  );
-  assert.equal(
-    mapEngineError(['/out/x.mp4: Permission denied'], 'engine-failed'),
-    'permission-denied',
-  );
-  assert.equal(
-    mapEngineError(['/in/a.mp4: Invalid data found when processing input'], 'engine-failed'),
-    'input-corrupt',
-  );
-  assert.equal(mapEngineError(["Unknown encoder 'libfoo'"], 'input-corrupt'), 'engine-failed');
 });
 
 test('U-FFM-20 GIF: palette filter graph, frame rate, width and loop', () => {

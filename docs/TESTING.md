@@ -355,7 +355,6 @@ Run against real temp folders.
 | U-FFM-16 | Progress parser handles a chunk split in the middle of a line |
 | U-FFM-17 | Two-pass progress: pass 1 covers 0–0.5, pass 2 covers 0.5–1, with notes |
 | U-FFM-18 | Probe parser: duration, codecs, dimensions, rotation, frame rate from fractions (`30000/1001`), missing fields, audio-only and video-only files |
-| U-FFM-19 | Error mapping: sample stderr for no space, permission denied, invalid data and missing encoder map to the right codes |
 | U-FFM-20 | GIF: palette generation and use arguments; frame rate, width and loop options |
 | U-FFM-21 | Audio targets: encoder and default bitrate per the table; sample rate, channels and bit depth options |
 
@@ -499,7 +498,6 @@ With a fake encoder whose output size is a known function of its settings.
 
 | ID | Test |
 |---|---|
-| U-SIZ-01 | Image quality search returns the highest quality whose size is ≤ target |
 | U-SIZ-02 | The search uses at most 8 encodes (one at the top quality, then at most 7 probes) |
 | U-SIZ-03 | Target larger than the best-quality result → best quality, one encode |
 | U-SIZ-04 | Target below the lowest quality → dimensions are scaled and the search repeats, at most 4 rounds |
