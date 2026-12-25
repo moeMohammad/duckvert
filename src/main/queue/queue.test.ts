@@ -566,9 +566,7 @@ test('U-QUE-28 shutdown cancels running jobs and removes their staging before re
   const h = harness('hang');
   await h.queue.enqueue([spec('a', 'b', '1'), spec('v', 'w', '2')]);
   await settle();
-  const done = h.queue.shutdown();
-  await settle();
-  await done;
+  await h.queue.shutdown();
   assert.equal(h.queue.activeCount(), 0);
   assert.deepEqual([...h.removed].sort(), [...h.staged].sort());
 });

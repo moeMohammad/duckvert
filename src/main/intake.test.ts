@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
+import { flush } from '../../tests/helpers/fake-worker.ts';
 import { tempDir } from '../../tests/helpers/temp.ts';
 import type { InspectResult } from '../shared/ipc.ts';
 import { inspectPaths } from './inspect.ts';
@@ -72,15 +73,14 @@ test('U-INT-05 launches 400 ms apart make two batches', async (t) => {
     deliver: (r) => batches.push(r.files.map((f) => f.path)),
   });
   intake.ready();
+  // Not settled(): that would make the batch even if the timer never fired.
   intake.add(['/a.png']);
   t.mock.timers.tick(400);
-  t.mock.timers.reset();
-  await intake.settled();
-  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  await flush();
+  assert.deepEqual(batches, [['/a.png']]);
   intake.add(['/b.png']);
   t.mock.timers.tick(400);
-  t.mock.timers.reset();
-  await intake.settled();
+  await flush();
   assert.deepEqual(batches, [['/a.png'], ['/b.png']]);
 });
 

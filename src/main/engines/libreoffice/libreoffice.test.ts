@@ -78,7 +78,7 @@ test('U-LO-02 a candidate that fails --version or times out is skipped', {
   writeFileSync(bad, '#!/bin/sh\nexit 3\n');
   const slow = join(dir, 'slow');
   writeFileSync(slow, '#!/bin/sh\nsleep 10\n');
-  const good = join(dir, 'good');
+  const good = join(dir, 'soffice');
   writeFileSync(good, '#!/bin/sh\necho "LibreOffice 26.8.3.1 680(Build:1)"\n');
   for (const f of [bad, slow, good]) chmodSync(f, 0o755);
   assert.equal(await probeVersion(bad), null);
@@ -90,13 +90,12 @@ test('U-LO-02 a candidate that fails --version or times out is skipped', {
     locateDeps({
       customPath: () => bad,
       exists: () => true,
-      probe: (p) => probeVersion(p, 300),
+      probe: (p) => probeVersion(p),
       env: { PATH: dir },
       listDir: () => [],
     }),
   );
-  const found = await l.locate();
-  assert.equal(found?.path, join(dir, 'soffice') === found?.path ? found?.path : found?.path);
+  assert.equal((await l.locate())?.path, good);
 });
 
 test('U-LO-03 candidate lists for Linux, Windows and macOS', () => {
