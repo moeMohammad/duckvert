@@ -154,42 +154,35 @@ function FileRowView({
       </div>
       {job ? (
         <JobState row={row} job={job} actions={actions} />
-      ) : compress ? (
-        <div className="row-controls">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`${UI.remove} ${name}`}
-            onClick={() => actions.remove(row)}
-          >
-            <Icon name="x" />
-          </button>
-        </div>
       ) : (
         <div className="row-controls">
-          <select
-            aria-label={`Target format for ${name}`}
-            value={row.target ?? ''}
-            onChange={(e) => actions.setTarget(row, e.target.value)}
-          >
-            <option value="" disabled>
-              {UI.chooseTarget}
-            </option>
-            {targets.map((t) => (
-              <option key={t} value={t}>
-                {formatLabel(t)}
-              </option>
-            ))}
-          </select>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`${UI.options} for ${name}`}
-            disabled={!row.target}
-            onClick={() => setOptionsOpen(true)}
-          >
-            <Icon name="gear" />
-          </button>
+          {!compress && (
+            <>
+              <select
+                aria-label={`Target format for ${name}`}
+                value={row.target ?? ''}
+                onChange={(e) => actions.setTarget(row, e.target.value)}
+              >
+                <option value="" disabled>
+                  {UI.chooseTarget}
+                </option>
+                {targets.map((t) => (
+                  <option key={t} value={t}>
+                    {formatLabel(t)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={`${UI.options} for ${name}`}
+                disabled={!row.target}
+                onClick={() => setOptionsOpen(true)}
+              >
+                <Icon name="gear" />
+              </button>
+            </>
+          )}
           <button
             type="button"
             className="icon-button"
