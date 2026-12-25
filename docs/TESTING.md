@@ -125,7 +125,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 
 | Group | Fixtures |
 |---|---|
-| Images | 64×48 photo-like gradient in png, jpg, webp, avif, tiff, gif, bmp, ico; png with transparency; 16-bit png; CMYK jpg; jpg with EXIF orientation 6 and GPS tags; jpg with embedded Display P3 profile; animated gif (5 frames); animated webp; multi-page tiff; svg with and without `width`/`height`; heic from a phone (committed); 1×1 png; 8000×8000 solid png |
+| Images | 64×48 photo-like gradient in png, jpg, webp, avif, tiff, gif, bmp, ico; png with transparency; 16-bit png; CMYK jpg; jpg with EXIF orientation 6 and GPS tags; jpg with embedded Display P3 profile; animated gif (5 frames); animated webp; multi-page tiff; svg with and without `width`/`height`; heic laid out as phones save it (`phone.heic`, committed: a synthetic gradient in 512 px tiles with a 90° rotation, 7 KB, made on macOS by running `sips -s format heic -s formatOptions 40` on a 1400×1000 JPEG with EXIF orientation 6); 1×1 png; 8000×8000 solid png |
 | Video | 2 s 320×240 clips: mp4 (H.264 + AAC), mkv (H.264 + AAC), mkv (VP9 + Opus), webm, mov, avi, flv, wmv, mpeg, 3gp, ts; mp4 with no audio; mp4 with two audio tracks; mkv with a text subtitle track; mkv with chapters and title metadata; 10-bit HEVC clip tagged HDR; variable-frame-rate clip; portrait clip with rotation metadata; odd dimensions (321×241) |
 | Audio | 2 s tone in mp3, wav, flac, m4a, aac, ogg, opus, aiff, wma; mp3 with ID3 tags and cover art; mono 8 kHz wav; 24-bit 96 kHz flac; 5.1 flac |
 | PDF | 1 page text; 5 pages mixed sizes (A4 and Letter, portrait and landscape); 300 blank numbered pages; image-heavy (4 JPEGs at 300 DPI); scanned (image only, no text); with a CMYK image; with form fields; password-protected; restricted (encrypted with an empty open password); truncated file; PDF 2.0 file |
@@ -681,7 +681,7 @@ every route's conversion five times instead of twice.
 | I-IMG-13 | Animated source to a still target takes the first frame and adds a warning |
 | I-IMG-14 | Multi-page tiff takes the first page and adds a warning |
 | I-IMG-15 | svg rasterises at the DPI option; an svg without dimensions uses its `viewBox` |
-| I-IMG-16 | heic from a phone decodes to the correct dimensions (tiled image: the 512 px tiles are joined, not just the first one returned) |
+| I-IMG-16 | A tiled, rotated heic, as phones save them, decodes whole and upright (`pixelDiff` against the source picture: the 512 px tiles are joined, not just the first one returned) |
 | I-IMG-18 | ico output contains the requested sizes; ico input picks the largest image |
 | I-IMG-19 | PNG palette option reduces the colour count to ≤ 256 |
 | I-IMG-20 | 1×1 image converts in every pair |
@@ -1054,10 +1054,9 @@ it depends on changed; that includes `package.json`, so it runs before every rel
 started by hand, and any doubt about the file list, runs everything.
 
 **Local fixtures.** `tests/fixtures/local/` (git-ignored) holds real files that carry personal
-data and so are never committed: `phone.heic` (a phone photo; it has GPS coordinates) and
-`excel-ios.xlsx` (a workbook saved by Excel for iOS; it has names). `fixture()` looks there
-after the committed and generated folders, and the tests that need them skip with a reason
-when they are absent.
+data and so are never committed: `excel-ios.xlsx` (a workbook saved by Excel for iOS; it has
+names). `fixture()` looks there after the committed and generated folders, and the tests that
+need them skip with a reason when they are absent.
 
 **Electron on Ubuntu CI.** Ubuntu 24.04 blocks unprivileged user namespaces, so Electron cannot
 start its sandbox from `node_modules` and the Markdown/HTML → PDF tests fail with "The SUID

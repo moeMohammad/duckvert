@@ -89,10 +89,8 @@ export const EXPECTED_CODECS: Record<string, string[]> = {
   aiff: ['pcm_s16be'],
 };
 
-/** Fixtures the generator cannot make: committed by hand, or local and git-ignored. */
+/** Why a fixture can be missing after `npm run fixtures`. */
 export const MISSING_REASON: Record<string, string> = {
-  'phone.heic':
-    'needs tests/fixtures/local/phone.heic, a photo taken on a phone (git-ignored: it has GPS data)',
   'slides.ppt':
     'made by the office tests from slides.odp with LibreOffice; run npm run fixtures with LibreOffice available',
 };

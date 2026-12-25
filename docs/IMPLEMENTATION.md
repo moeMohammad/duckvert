@@ -1208,7 +1208,7 @@ Confirmed (removed from the table below):
   `-map 0:v:0` it returned the first 512 × 512 tile, and mapping the group (`-map 0:g:0`)
   selects the tiles as separate streams. The HEIC bridge (`src/converters/lib/bridge.ts`)
   therefore leaves out `-map` for HEIC and drops audio, subtitle and data streams instead.
-  No decoder package is needed. The photo is a local fixture (TESTING.md section 15).
+  No decoder package is needed. I-IMG-16 repeats the check with a synthetic tiled HEIC.
 
 - M8, macOS arm64 (Apple Silicon):
   - Native `sharp` works inside `utilityProcess` in both development and packaged (`asarUnpack`)

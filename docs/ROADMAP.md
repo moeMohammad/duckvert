@@ -9,7 +9,7 @@ and macOS (arm64) (2026-12-25), including installers, in-app updates (`K-12`), W
 Google Sheets XLSX fixtures (`U-XLS-26..29`); `v0.1.0` was the first release on GitHub, with
 in-app updates; `v0.1.4` is the latest.
 M8's "done when" (SPEC.md section 14) still needs the manual pass on each OS. The
-HEIC routes pass with a real phone photo on Linux.
+HEIC routes pass with a real phone photo on Linux, and in the test suite with a synthetic one.
 
 M0 (scaffold), M1 (core pipeline with images), M2 (video, audio, GIF), M3 (LibreOffice), M4 (PDF
 tools), M5 (markup and data), M6 (Compress and max file size) and M7 (right-click integration) are

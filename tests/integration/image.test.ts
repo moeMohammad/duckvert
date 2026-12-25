@@ -11,7 +11,7 @@ import type { RunContext } from '../../src/converters/types.ts';
 import type { Job, JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { FFMPEG } from '../helpers/engines.ts';
-import { fixture, hasFixture } from '../helpers/fixtures.ts';
+import { fixture } from '../helpers/fixtures.ts';
 import { pixelDiff, probeImage } from '../helpers/probes.ts';
 import { runJob } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
@@ -203,15 +203,23 @@ test('I-IMG-15 svg rasterises at the DPI option; viewBox-only svg uses its viewB
   assert.deepEqual([(await probeImage(c.out)).width, (await probeImage(c.out)).height], [120, 90]);
 });
 
-test('I-IMG-16 a heic from a phone decodes to the right dimensions', {
-  skip: hasFixture('phone.heic')
-    ? false
-    : 'needs tests/fixtures/local/phone.heic, a photo taken on a phone (git-ignored: it has GPS data)',
-}, async (t) => {
+test('I-IMG-16 a tiled, rotated heic, as phones save them, decodes whole and upright', async (t) => {
   const { job, out } = await convert(t, 'phone.heic', 'heic', 'jpg');
   assert.equal(job.status, 'done', JSON.stringify(job.error));
-  const p = await probeImage(out);
-  assert.ok(p.width >= 1000 && p.height >= 1000, `${p.width}×${p.height}`);
+  // Stored as 1400 × 1000 with red growing to the right and green downwards, and turned a
+  // quarter clockwise for display: red then grows downwards and green to the left.
+  const [width, height] = [1000, 1400];
+  const raw = Buffer.alloc(width * height * 3, 64);
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      raw[(y * width + x) * 3] = Math.round((y / (height - 1)) * 255);
+      raw[(y * width + x) * 3 + 1] = Math.round((1 - x / (width - 1)) * 255);
+    }
+  const expected = await sharp(raw, { raw: { width, height, channels: 3 } })
+    .png()
+    .toBuffer();
+  const d = await pixelDiff(expected, out);
+  assert.ok(d < 5, `differs by ${d}`);
 });
 
 test('I-IMG-18 ico output has the requested sizes; ico input picks the largest image', async (t) => {
