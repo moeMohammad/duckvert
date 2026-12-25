@@ -7,7 +7,7 @@ export interface EnginesState {
   dialog: 'closed' | 'needed' | 'installing' | 'failed' | 'installed';
   download: { version: string; size: number; host: string } | null;
   progress: InstallProgress | null;
-  error: { reason: string; message: string } | null;
+  error: string | null;
 }
 
 export function applyEngineEvent(state: EnginesState, event: EngineEvent): EnginesState {
@@ -39,8 +39,7 @@ export function applyEngineEvent(state: EnginesState, event: EngineEvent): Engin
         progress: null,
         dialog:
           state.dialog === 'closed' ? 'closed' : event.reason === 'cancelled' ? 'needed' : 'failed',
-        error:
-          event.reason === 'cancelled' ? null : { reason: event.reason, message: event.message },
+        error: event.reason === 'cancelled' ? null : event.message,
       };
   }
 }

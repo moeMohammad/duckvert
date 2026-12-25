@@ -84,7 +84,7 @@ export function EngineDialog() {
         {state.dialog === 'failed' && (
           <>
             <p className="field-error" role="alert">
-              {UI.engines.failed} {state.error?.message}
+              {UI.engines.failed} {state.error}
             </p>
             <button type="button" onClick={() => void api.enginesLibreofficeOpenDownloadPage()}>
               {UI.engines.manualPage}
