@@ -15,7 +15,8 @@ import { moveItem } from '../lib/reorder.ts';
 import { fieldsFor, initialOptions } from '../lib/routes.ts';
 import { createStore } from '../lib/store.ts';
 import { useStore } from '../lib/use-store.ts';
-import { jobs } from '../stores/index.ts';
+import { jobs, settings } from '../stores/index.ts';
+import { defaultOutputDir } from '../stores/settings.ts';
 
 type Tool = 'merge' | 'split' | 'images' | 'pdf-images';
 
@@ -225,6 +226,7 @@ export function PdfToolsScreen() {
   const start = async () => {
     setError(null);
     const options = visibleValues(fields, current);
+    const outputDir = defaultOutputDir(settings.get());
     const specs: JobSpec[] =
       tool === 'merge' || tool === 'images'
         ? [
@@ -233,7 +235,7 @@ export function PdfToolsScreen() {
               inputs: files.map((f) => ({ path: f.path, format: f.format ?? '' })),
               to: 'pdf',
               options,
-              outputDir: null,
+              outputDir,
             },
           ]
         : files.map((f) => ({
@@ -241,7 +243,7 @@ export function PdfToolsScreen() {
             inputs: [{ path: f.path, format: f.format ?? '' }],
             to: route.to,
             options,
-            outputDir: null,
+            outputDir,
           }));
     const res = await api.jobsEnqueue({ specs });
     if (res.rejected.length > 0) setError(res.rejected.map((r) => r.message).join(' '));

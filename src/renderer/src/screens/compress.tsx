@@ -16,7 +16,8 @@ import { fieldsFor, formatLabel, initialOptions, targetsFor } from '../lib/route
 import { createStore } from '../lib/store.ts';
 import { useStore } from '../lib/use-store.ts';
 import type { FileRow } from '../stores/files.ts';
-import { compressFiles, files, jobs } from '../stores/index.ts';
+import { compressFiles, files, jobs, settings } from '../stores/index.ts';
+import { defaultOutputDir } from '../stores/settings.ts';
 
 const selectRows = (s: ReturnType<typeof compressFiles.get>) => s;
 const selectJobs = (s: ReturnType<typeof jobs.get>) => s;
@@ -108,7 +109,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
           inputs: [{ path: r.file.path, format }],
           to: format,
           options: compressOptions(format, values),
-          outputDir: null,
+          outputDir: defaultOutputDir(settings.get()),
         };
       });
       const res = await api.jobsEnqueue({ specs });

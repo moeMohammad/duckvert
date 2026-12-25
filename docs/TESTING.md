@@ -930,6 +930,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-A11Y-01 | Every interactive element on each screen is reachable with Tab in a sensible order and has an accessible name |
 | E-A11Y-02 | The whole convert flow can be completed with the keyboard only |
 | E-A11Y-03 | Dialogs trap focus, close with Escape, and return focus to the control that opened them |
+| E-SET-06 | A default output folder set before a restart is shown in Convert and used by Convert, Compress and PDF tools |
 | E-A11Y-04 | Progress and completion are announced through a live region |
 | E-A11Y-05 | With reduced motion requested, no animation runs longer than a fade |
 | E-A11Y-06 | Text contrast meets 4.5:1 in light and dark themes (computed from the CSS variables) |

@@ -90,7 +90,7 @@ Compressing a PDF lives in Compress. PDF → Word and PDF → text live in Conve
 
 ### 4.4 Settings
 
-- General: theme (system, light, dark), default output location, name-conflict rule, notify when a batch finishes
+- General: theme (system, light, dark), default output location (for Convert, Compress and PDF tools; Convert can change it for a batch), name-conflict rule, notify when a batch finishes
 - Performance: how many light jobs and heavy jobs run at once
 - Engines: ffmpeg version; LibreOffice status, path, install, remove, choose an existing install
 - Integration: turn the right-click entry on or off

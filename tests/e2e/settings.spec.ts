@@ -1,9 +1,18 @@
-import { copyFileSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
-import { addFiles, type Launched, launch } from './app.ts';
+import { addFiles, type Launched, launch, stubOpenDialog } from './app.ts';
 
 let dir: string;
 let userData: string;
@@ -140,4 +149,39 @@ test('E-SET-04 settings survive a restart; a corrupted settings file starts with
   await expect(p3.getByLabel('When a file with the same name exists')).toHaveValue('rename');
   await expect(p3.getByLabel('Theme')).toHaveValue('system');
   expect(third.consoleErrors).toEqual([]);
+});
+
+test('E-SET-06 the default output folder is used after a restart by Convert, Compress and PDF tools', async () => {
+  const out = join(dir, 'out');
+  mkdirSync(out);
+  const first = await open();
+  const page = await settingsScreen(first);
+  await stubOpenDialog(first.app, [out]);
+  await page.getByRole('radio', { name: /Always in this folder/ }).click();
+  await expect(page.getByRole('radio', { name: /Always in this folder/ })).toBeChecked();
+  await first.close();
+  runs.length = 0;
+
+  const run = await open();
+  const copy = (name: string, as: string) => {
+    copyFileSync(join(GENERATED_FIXTURES_DIR, name), join(dir, as));
+    return join(dir, as);
+  };
+  const start = () => run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(run.page.locator('.output-path')).toHaveText(out);
+  await addFiles(run, [copy('gradient.png', 'a.png')]);
+  await run.page.getByLabel('Target format for a.png').selectOption('jpg');
+  await start();
+  await expect.poll(() => existsSync(join(out, 'a.jpg'))).toBe(true);
+
+  await run.page.getByRole('button', { name: 'Compress' }).click();
+  await addFiles(run, [copy('photo.jpg', 'c.jpg')]);
+  await start();
+  await expect.poll(() => existsSync(join(out, 'c-compressed.jpg'))).toBe(true);
+
+  await run.page.getByRole('button', { name: 'PDF tools' }).click();
+  await addFiles(run, [copy('text.pdf', 'm.pdf'), copy('mixed.pdf', 'n.pdf')]);
+  await start();
+  await expect.poll(() => existsSync(join(out, 'm-merged.pdf'))).toBe(true);
+  expect(readdirSync(dir).sort()).toEqual(['a.png', 'c.jpg', 'm.pdf', 'n.pdf', 'out']);
 });

@@ -20,6 +20,7 @@ import {
 import { useStore } from '../lib/use-store.ts';
 import type { FileRow } from '../stores/files.ts';
 import { files, jobs, settings } from '../stores/index.ts';
+import { defaultOutputDir } from '../stores/settings.ts';
 
 const selectRows = (s: ReturnType<typeof files.get>) => s;
 const selectJobs = (s: ReturnType<typeof jobs.get>) => s;
@@ -41,15 +42,10 @@ export function ConvertScreen() {
   const jobMap = useStore(jobs, selectJobs);
   const prefs = useStore(settings, selectSettings);
   const [starting, setStarting] = useState(false);
-  const [outputDir, setOutputDir] = useState<string | null>(null);
+  // Undefined until the user chooses something for this batch: Settings decides.
+  const [chosenDir, setOutputDir] = useState<string | null | undefined>(undefined);
+  const outputDir = chosenDir === undefined ? defaultOutputDir(prefs) : chosenDir;
   const [rejections, setRejections] = useState<Record<string, string>>({});
-  const outputInit = useRef(false);
-
-  useEffect(() => {
-    if (outputInit.current) return;
-    outputInit.current = true;
-    if (prefs.output.mode === 'folder') setOutputDir(prefs.output.folder);
-  }, [prefs]);
 
   const pending = state.rows.filter((r) => !r.jobId);
   const formatsKey = pending.map((r) => r.file.format ?? '').join('|');
