@@ -105,7 +105,7 @@ All in `tests/helpers/`, written in-house.
 | `seeded(seed)` | Small deterministic random generator (integers, strings, picks) |
 | `fakeEngine` | A Node script that plays an engine: prints given progress lines, sleeps, exits with a given code, spawns a grandchild, or ignores termination signals. Driven by its arguments |
 | `httpFixtureServer()` | Local `node:http` server with switches: honour or ignore `Range`, redirect chain, stall after N bytes, drop the connection, wrong `Content-Length`, HTTP 404/500 |
-| `fakeWorker()` | An in-process stand-in for a worker process that speaks the worker protocol, with scripted behaviour (succeed, fail, hang, exit, never reply) |
+| `fakeWorker()` | An in-process stand-in for a worker process that speaks the worker protocol, with scripted behaviour (succeed, fail, hang, never reply) |
 | `runJob(spec)` | Integration helper: runs one job through the real registry, runner and commit code without Electron, returning the finished `Job` |
 | `listAsar(file)`, `readAsarFile(file, path)` | Packaging helper (`tests/helpers/asar.ts`): reads the file list and packed files of `app.asar` without a package |
 | `testPrintHost()` | Integration helper (`tests/helpers/print-host.ts`): starts Electron once per test process on `print-host-main.mjs`, which runs the app's real print host and window. `runJob` sends print calls there after the same checks main makes, so markup → PDF integration tests print for real. Requests travel over a local socket (a named pipe on Windows) named in `DUCKVERT_PRINT_SOCKET`, because Electron's main process cannot read stdin on Windows. It needs a display (`xvfb-run` on Linux CI), and on Linux CI the Noto CJK and colour-emoji fonts for I-MRK-09 |

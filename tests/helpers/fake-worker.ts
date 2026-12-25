@@ -6,14 +6,11 @@ export type Behaviour =
   | 'succeed'
   | 'fail'
   | 'hang'
-  | 'exit'
   | 'never-ready'
   | 'ignore-cancel'
-  | 'skip'
   | ((run: RunMessage, worker: FakeWorker) => void);
 
 export interface FakeWorker extends WorkerProcess {
-  readonly id: number;
   readonly received: unknown[];
   killed: boolean;
   send(message: WorkerToMain | Record<string, unknown>): void;
@@ -28,7 +25,6 @@ export function fakeWorkers(behaviour: Behaviour) {
     const exitListeners: ((c: number) => void)[] = [];
     let exited = false;
     const w: FakeWorker = {
-      id: workers.length,
       received: [],
       killed: false,
       postMessage(message) {
@@ -83,16 +79,6 @@ export function fakeWorkers(behaviour: Behaviour) {
             warnings: [],
           });
           return;
-        case 'skip':
-          w.send({
-            type: 'result',
-            jobId: run.jobId,
-            ok: true,
-            outputs: [],
-            warnings: [],
-            skipped: 'already-optimal',
-          });
-          return;
         case 'fail':
           w.send({
             type: 'result',
@@ -100,9 +86,6 @@ export function fakeWorkers(behaviour: Behaviour) {
             ok: false,
             error: { code: 'engine-failed', message: 'boom' },
           });
-          return;
-        case 'exit':
-          w.exit(3);
           return;
         default:
           return;
