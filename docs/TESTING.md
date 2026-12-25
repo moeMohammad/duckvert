@@ -463,7 +463,7 @@ assigned in that order, plus:
 | U-XLS-21 | Strict Open XML namespaces read the same as transitional |
 | U-XLS-22 | The 1904 date system |
 | U-XLS-23 | Parts are found through the relationship files |
-| U-XLS-25…29 | One test per fixture in XLSX-LIBRARY.md section 10 (Excel and Google Sheets ones skip until the files exist) |
+| U-XLS-25…29 | One test per fixture in XLSX-LIBRARY.md section 10 |
 | U-XLS-30 | A sheet part with a `<!DOCTYPE` is rejected |
 | U-XLS-31 | A cell at `XFD1048576` in an otherwise small sheet fails with `too-large` instead of allocating |
 | U-XLS-32 | Seeded fuzz, 200 sheets of random strings, numbers, booleans and nulls: `readXlsx(writeXlsx(s))` equals `s` after trimming trailing nulls |

@@ -641,61 +641,21 @@ async function checkFixture(name: string) {
   return warnings;
 }
 
-function needs(name: string, app: string) {
-  return hasFixture(`xlsx/${name}.xlsx`)
-    ? {}
-    : { skip: `needs a workbook saved by ${app} (see tests/fixtures/xlsx/README.md)` };
+for (const [id, name, codes] of [
+  ['U-XLS-25', 'libreoffice-basic', ['cell-errors']],
+  ['U-XLS-26', 'excel-basic', ['cell-errors']],
+  ['U-XLS-27', 'excel-1904', []],
+  ['U-XLS-28', 'excel-strict', ['cell-errors']],
+  ['U-XLS-29', 'gsheets-basic', []],
+] as const) {
+  test(`${id} ${name}.xlsx reads to its expected values`, async () => {
+    const warnings = await checkFixture(name);
+    assert.deepEqual(
+      warnings.map((w) => w.code),
+      codes,
+    );
+  });
 }
-
-test('U-XLS-25 libreoffice-basic.xlsx reads to its expected values', async () => {
-  const warnings = await checkFixture('libreoffice-basic');
-  assert.deepEqual(
-    warnings.map((w) => w.code),
-    ['cell-errors'],
-  );
-});
-
-test(
-  'U-XLS-26 excel-basic.xlsx reads to its expected values',
-  needs('excel-basic', 'Excel'),
-  async () => {
-    const warnings = await checkFixture('excel-basic');
-    assert.deepEqual(
-      warnings.map((w) => w.code),
-      ['cell-errors'],
-    );
-  },
-);
-
-test(
-  'U-XLS-27 excel-1904.xlsx reads to its expected values',
-  needs('excel-1904', 'Excel for Mac using the 1904 date system'),
-  async () => {
-    const warnings = await checkFixture('excel-1904');
-    assert.deepEqual(warnings, []);
-  },
-);
-
-test(
-  'U-XLS-28 excel-strict.xlsx reads to its expected values',
-  needs('excel-strict', 'Excel as Strict Open XML'),
-  async () => {
-    const warnings = await checkFixture('excel-strict');
-    assert.deepEqual(
-      warnings.map((w) => w.code),
-      ['cell-errors'],
-    );
-  },
-);
-
-test(
-  'U-XLS-29 gsheets-basic.xlsx reads to its expected values',
-  needs('gsheets-basic', 'Google Sheets'),
-  async () => {
-    const warnings = await checkFixture('gsheets-basic');
-    assert.deepEqual(warnings, []);
-  },
-);
 
 // A real workbook saved by Excel. It holds personal data, so it lives in the git-ignored
 // tests/fixtures/local folder and the test skips without it. The expected values come from the
