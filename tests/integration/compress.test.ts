@@ -173,8 +173,6 @@ test('I-CMP-06 wav, aiff, bmp and tiff are not offered in Compress', async (t) =
   }
 });
 
-// ---------- max file size ----------
-
 for (const format of IMAGE) {
   test(`I-SIZ-01 image ${format}, target 50%: fits (and jpg, webp, avif use at least 70% of it)`, async (t) => {
     const src = fixture(COMPRESS_FIXTURE[format] ?? '');

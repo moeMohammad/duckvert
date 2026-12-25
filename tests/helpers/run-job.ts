@@ -137,7 +137,6 @@ export function jobHarness(dataDir: string, options: RunJobOptions = {}): Harnes
   return { queue, events, pool, waitFor };
 }
 
-/** Run one job to its end and return it. */
 export async function runJob(
   spec: JobSpec,
   dataDir: string,

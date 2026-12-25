@@ -22,7 +22,6 @@ export interface RecordedRequest {
 export interface FixtureServer {
   url(path: string): string;
   readonly requests: RecordedRequest[];
-  /** Serve `body` at `path`. */
   file(path: string, body: Buffer): void;
   set(switches: Partial<ServerSwitches>): void;
   close(): Promise<void>;
