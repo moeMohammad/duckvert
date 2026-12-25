@@ -1,6 +1,6 @@
 // Checks a worker's printToPdf call against the job it is running. The worker is not trusted
 // to choose what the print window may read: main derives the allowed folders from the job.
-import { dirname, extname, isAbsolute, relative, resolve } from 'node:path';
+import { dirname, extname, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { PageSetup, RunRequest } from '../../converters/types.ts';
 
 export const PAGE_SIZES: readonly PageSetup['pageSize'][] = ['A4', 'Letter', 'Legal', 'A3', 'A5'];
@@ -10,9 +10,10 @@ export type PrintCall =
   | { ok: true; htmlPath: string; outPath: string; page: PageSetup; folders: string[] }
   | { ok: false; error: string };
 
-function inside(folder: string, path: string): boolean {
+/** Whether `path` is below `folder`. A name that only starts with two dots is not a way out. */
+export function inside(folder: string, path: string): boolean {
   const rel = relative(resolve(folder), resolve(path));
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
 }
 
 function pageSetup(v: unknown): PageSetup | null {

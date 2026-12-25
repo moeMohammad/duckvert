@@ -522,11 +522,11 @@ With a fake encoder whose output size is a known function of its settings.
 | ID | Test |
 |---|---|
 | U-PRT-01 | Window options: sandbox on, scripts off, no preload, separate session |
-| U-PRT-02 | Request filter: allows `file:` URLs inside the source folder; blocks `http:`, `https:`, `ws:`, `ftp:`, `data:` navigation, and `file:` URLs outside the folder, including `..` and symlink escapes |
+| U-PRT-02 | Request filter: allows `file:` URLs inside the source folder; blocks `http:`, `https:`, `ws:`, `ftp:`, `data:` navigation, and `file:` URLs outside the folder, including `..` and symlink escapes; a name that only starts with two dots is inside |
 | U-PRT-03 | Calls are serialised: two requests never load at the same time |
 | U-PRT-04 | A page that never finishes loading times out and fails the call |
 | U-PRT-05 | Page setup options map to `printToPDF` arguments |
-| U-PRT-06 | Main checks each print call against the running job (`src/main/host/print-call.ts`): the page must be the job's input or a file in staging, the PDF must be a `.pdf` in staging, the page setup must be valid; the allowed folders are the page's folder plus, for a staged page, the source's folder. Anything else is refused |
+| U-PRT-06 | Main checks each print call against the running job (`src/main/host/print-call.ts`): the page must be the job's input or a file in staging, the PDF must be a `.pdf` in staging, the page setup must be valid; the allowed folders are the page's folder plus, for a staged page, the source's folder. A name that only starts with two dots is inside. Anything else is refused |
 
 ### 6.21 Markup rendering — `src/converters/markup/render.ts`
 

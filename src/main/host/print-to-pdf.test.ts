@@ -44,6 +44,9 @@ test('U-PRT-02 request filter: only file: URLs inside the allowed folders, after
     isAllowedPrintRequest({ url: u, resourceType: type }, [src]);
   assert.equal(ok(url(join(src, 'page.html')), 'mainFrame'), true);
   assert.equal(ok(url(join(src, 'img', 'a.png'))), true);
+  assert.equal(ok(url(src)), true, 'the folder itself');
+  assert.equal(ok(url(join(src, '..a.png'))), true, 'a name that starts with two dots');
+  assert.equal(ok(url(dir)), false, 'the parent folder');
   assert.equal(ok(url(join(outside, 'secret.txt'))), false);
   assert.equal(ok(`${url(src)}/../outside/secret.txt`), false);
   for (const u of [
@@ -171,6 +174,8 @@ test('U-PRT-06 main checks print calls against the job: page and PDF paths, page
   const direct = checkPrintCall([resolve('/docs/a.html'), join(staging, 'a.pdf'), PAGE], html);
   assert.ok(direct.ok);
   if (direct.ok) assert.deepEqual(direct.folders, [resolve('/docs')]);
+  const dotted = [join(staging, '..page.html'), join(staging, '..a.pdf'), PAGE];
+  assert.equal(checkPrintCall(dotted, r).ok, true, 'names that start with two dots');
   const bad: [unknown[], RegExp][] = [
     [[resolve('/etc/passwd'), join(staging, 'a.pdf'), PAGE], /neither/],
     [[join(staging, 'page.html'), resolve('/dest/a.pdf'), PAGE], /staging/],

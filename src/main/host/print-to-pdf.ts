@@ -2,9 +2,10 @@
 // preload, its own in-memory session, and every request blocked except local files inside the
 // source's own folder. Calls are serialised: one page loads at a time.
 import { realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { PageSetup } from '../../converters/types.ts';
+import { inside } from './print-call.ts';
 
 export const PRINT_PARTITION = 'print';
 
@@ -73,8 +74,8 @@ export function isAllowedPrintRequest(req: RequestInfo, folders: readonly string
   if (/^[\\/]{2}/.test(path)) return false;
   const target = realOrResolved(path);
   return folders.some((folder) => {
-    const rel = relative(realOrResolved(folder), target);
-    return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
+    const real = realOrResolved(folder);
+    return relative(real, target) === '' || inside(real, target);
   });
 }
 
