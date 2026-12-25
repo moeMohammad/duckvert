@@ -5,7 +5,6 @@ import { REPO_ROOT } from '../helpers/paths.ts';
 export interface SourceFile {
   /** Repository-relative path with forward slashes. */
   rel: string;
-  abs: string;
   text: string;
   isTest: boolean;
 }
@@ -20,7 +19,6 @@ export function sourceFiles(root = 'src'): SourceFile[] {
         const rel = relative(REPO_ROOT, abs).split('\\').join('/');
         out.push({
           rel,
-          abs,
           text: readFileSync(abs, 'utf8'),
           isTest: /\.test\.tsx?$/.test(e.name),
         });
