@@ -72,9 +72,8 @@ for (const format of [...IMAGE, 'gif', ...VIDEO, ...AUDIO, 'pdf']) {
     const inBytes = statSync(src).size;
     sizes[format] = {};
     for (const level of ['light', 'balanced', 'strong']) {
-      // FLAC's Compress form has only the level (every level is lossless level 8).
       const options: Record<string, OptionValue> =
-        format === 'flac' ? { level } : { mode: 'level', level };
+        format === 'flac' ? {} : { mode: 'level', level };
       const { job } = await compress(t, format, options);
       const out = output(job);
       assert.equal(extname(out), `.${format}`);
@@ -85,7 +84,7 @@ for (const format of [...IMAGE, 'gif', ...VIDEO, ...AUDIO, 'pdf']) {
       (sizes[format] as Record<string, number>)[level] = bytes;
     }
     const s = sizes[format] as Record<string, number>;
-    // FLAC is lossless: every level uses the same setting.
+    // FLAC has no levels: it is lossless, and always uses the strongest compression.
     assert.ok(
       (s.strong ?? 0) <= (s.balanced ?? 0) && (s.balanced ?? 0) <= (s.light ?? 0),
       JSON.stringify(s),
@@ -132,7 +131,7 @@ test('I-CMP-07 a 24-bit FLAC stays bit for bit the same', async (t) => {
   const noise = ['-f', 'lavfi', '-i', 'anoisesrc=d=1:a=0.3', '-sample_fmt', 's32'];
   ff([...noise, '-c:a', 'flac', '-compression_level', '0', src]);
   const pcm = (path: string) => ff(['-i', path, '-c:a', 'pcm_s24le', '-f', 'md5', '-']);
-  const { job } = await compress(t, 'flac', { level: 'balanced' }, src);
+  const { job } = await compress(t, 'flac', {}, src);
   assert.equal(pcm(output(job)), pcm(src));
 });
 

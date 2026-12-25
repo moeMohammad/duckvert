@@ -1,5 +1,5 @@
 import { AUDIO_READ, AUDIO_WRITE, audioFields, LOSSY_AUDIO } from '../../shared/media-options.ts';
-import { compressFields, LEVELS } from '../../shared/option-presets.ts';
+import { compressFields } from '../../shared/option-presets.ts';
 import type { OptionField } from '../../shared/options.ts';
 import type { ConverterDescriptor } from '../types.ts';
 
@@ -14,18 +14,7 @@ export const audioDescriptor: ConverterDescriptor = {
   ],
   options(route): OptionField[] {
     if (route.op === 'compress') {
-      if (route.to === 'flac') {
-        return [
-          {
-            key: 'level',
-            label: 'Level',
-            kind: 'enum',
-            choices: LEVELS,
-            default: 'balanced',
-            help: 'FLAC is lossless: every level uses the strongest compression.',
-          },
-        ];
-      }
+      if (route.to === 'flac') return [];
       return compressFields();
     }
     return audioFields(route.to);

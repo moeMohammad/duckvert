@@ -216,8 +216,8 @@ and flac.
   rates), with the bitrate clamped to mono 32–192 kbps and stereo 48–320 kbps.
 - 5.1 sources become stereo for mp3, aac and m4a. Opus (also in WebM) keeps the channels; a
   layout it does not have, such as 5.1(side), becomes the nearest one it has.
-- Compress for FLAC has only the level control; every level uses compression level 8 and keeps
-  the bit depth of the source.
+- Compress for FLAC has no options: it always uses compression level 8 and keeps the bit depth
+  of the source.
 
 ## 6. PDF
 
