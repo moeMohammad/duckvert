@@ -183,7 +183,7 @@ Output format equals input format.
 Instead of a level, the user can set a max file size or a percentage of the original. In
 the descriptors this is one set of fields shared by every Compress route: `mode` (level,
 size, percent), `level`, `maxBytes`, `percent` (5–95, step 5, default 50).
-Compress removes metadata from images by default (orientation is applied first).
+Compress removes metadata from images (orientation is applied first).
 WAV, AIFF, BMP and TIFF are not offered in Compress; the app suggests converting them instead.
 
 PDF compression recompresses embedded JPEG and simple 8-bit RGB/grey images and repacks

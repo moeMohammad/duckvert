@@ -150,15 +150,7 @@ export const imageDescriptor: ConverterDescriptor = {
   options(route: ResolvedRoute): OptionField[] {
     const from = route.from[0] ?? '';
     if (route.op === 'compress') {
-      return [
-        ...compressFields(),
-        {
-          key: 'stripMetadata',
-          label: 'Remove metadata (EXIF, GPS, XMP)',
-          kind: 'boolean',
-          default: true,
-        },
-      ];
+      return compressFields();
     }
     return convertOptions(from, route.to);
   },
