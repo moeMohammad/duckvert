@@ -40,7 +40,6 @@ export const WARNING_CODES = [
   'skipped-non-worksheet',
   'text-truncated',
   'no-text-layer',
-  'audio-dropped',
 ] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 

@@ -41,7 +41,6 @@ export const WARNING_MESSAGES: Record<WarningCode, string> = {
   'skipped-non-worksheet': 'Chart and macro sheets were skipped.',
   'text-truncated': 'Some very long text was shortened to fit.',
   'no-text-layer': 'This PDF has no text layer (it may be scanned), so the text file is empty.',
-  'audio-dropped': 'The audio was left out.',
 };
 
 export const UI = {
