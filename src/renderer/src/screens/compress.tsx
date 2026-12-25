@@ -2,9 +2,10 @@
 // of settings (a level, a target size or a percentage) applies to the whole batch.
 import { useCallback, useMemo, useState } from 'react';
 import type { FileInfo } from '../../../shared/files.ts';
-import { FINISHED_STATUSES, type Job, type JobSpec } from '../../../shared/jobs.ts';
+import type { JobSpec } from '../../../shared/jobs.ts';
 import { compressFields } from '../../../shared/option-presets.ts';
 import { type OptionValues, visibleValues } from '../../../shared/options.ts';
+import { BatchActions, enqueueRows, jobsOf, UnsupportedFiles } from '../components/batch.tsx';
 import { DropZone } from '../components/drop-zone.tsx';
 import { FileRowItem, ROW_HEIGHT, type RowActions } from '../components/file-row.tsx';
 import { Icon } from '../components/icons.tsx';
@@ -67,13 +68,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
   }, []);
 
   const pending = state.rows.filter((r) => !r.jobId);
-  const rowJobs = state.rows.map((r) => (r.jobId ? jobMap.get(r.jobId) : undefined));
-  const active = rowJobs.filter(
-    (j): j is Job => j !== undefined && !FINISHED_STATUSES.includes(j.status),
-  );
-  const finished = rowJobs.filter(
-    (j): j is Job => j !== undefined && FINISHED_STATUSES.includes(j.status),
-  );
+  const { active, finished } = jobsOf(state.rows, jobMap);
   const targetMissing = values.mode === 'size' && typeof values.maxBytes !== 'number';
   const canStart = !starting && pending.length > 0 && !targetMissing;
 
@@ -110,21 +105,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
           outputDir: defaultOutputDir(settings.get()),
         };
       });
-      const res = await api.jobsEnqueue({ specs });
-      const rejected = new Map(res.rejected.map((x) => [x.index, x.message]));
-      const patches = new Map<string, { jobId: string }>();
-      const errors: Record<string, string> = {};
-      let k = 0;
-      rows.forEach((r, i) => {
-        const message = rejected.get(i);
-        if (message !== undefined) errors[r.id] = message;
-        else {
-          const id = res.ids[k++];
-          if (id) patches.set(r.id, { jobId: id });
-        }
-      });
-      compressFiles.updateMany(patches);
-      setRejections(errors);
+      setRejections(await enqueueRows(compressFiles, rows, specs));
     } finally {
       setStarting(false);
     }
@@ -193,24 +174,11 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
             </button>
           </details>
         )}
-        {state.unsupported.length > 0 && (
-          <details className="unsupported" open>
-            <summary>
-              {UI.unsupportedTitle} ({state.unsupported.length})
-            </summary>
-            <ul aria-label="Files that cannot be read">
-              {state.unsupported.map((f) => (
-                <li key={f.path}>
-                  <span className="file-name">{f.name}</span> —{' '}
-                  <span className="muted">{f.reason}</span>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={() => compressFiles.dismissUnsupported()}>
-              {UI.close}
-            </button>
-          </details>
-        )}
+        <UnsupportedFiles
+          files={state.unsupported}
+          label="Files that cannot be read"
+          onDismiss={compressFiles.dismissUnsupported}
+        />
         {state.rows.length > 0 && (
           <VirtualList
             items={state.rows}
@@ -221,35 +189,19 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
         )}
       </DropZone>
 
-      <div className="actions">
-        <button type="button" className="primary" disabled={!canStart} onClick={() => void start()}>
-          <Icon name="play" /> {UI.start}
-        </button>
-        <button
-          type="button"
-          disabled={active.length === 0}
-          onClick={() => void api.jobsCancel({ ids: active.map((j) => j.id) })}
-        >
-          {UI.cancelAll}
-        </button>
-        <button
-          type="button"
-          disabled={finished.length === 0}
-          onClick={() => {
-            const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
-            compressFiles.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
-          }}
-        >
-          {UI.clearFinished}
-        </button>
-        <button
-          type="button"
-          disabled={state.rows.length === 0 || active.length > 0}
-          onClick={() => compressFiles.clear()}
-        >
-          {UI.clearList}
-        </button>
-      </div>
+      <BatchActions
+        rows={state.rows}
+        active={active}
+        finished={finished}
+        canStart={canStart}
+        onStart={() => void start()}
+        onCancelAll={() => void api.jobsCancel({ ids: active.map((j) => j.id) })}
+        onClearFinished={() => {
+          const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
+          compressFiles.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
+        }}
+        onClearList={compressFiles.clear}
+      />
     </div>
   );
 }

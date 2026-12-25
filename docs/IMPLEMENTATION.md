@@ -1028,7 +1028,7 @@ Settled at M7:
 ```
 app.tsx                  layout: sidebar, screen, engine dialog host
 screens/                 convert.tsx, compress.tsx, pdf-tools.tsx, settings.tsx
-components/              drop-zone, file-row, target-select, option-form, job-row,
+components/              batch (shared by Convert and Compress), drop-zone, file-row, target-select, option-form, job-row,
                          size-input, engine-dialog, reorder-list, virtual-list, icons
 stores/                  files.ts, jobs.ts, settings.ts, engines.ts   (built on lib/store.ts)
 lib/                     api.ts (typed window.api), store.ts, messages.ts, routes.ts, format.ts

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FINISHED_STATUSES, type Job, type JobSpec } from '../../../shared/jobs.ts';
+import { FINISHED_STATUSES, type JobSpec } from '../../../shared/jobs.ts';
 import type { OptionValues } from '../../../shared/options.ts';
 import { visibleValues } from '../../../shared/options.ts';
 import { routeKey } from '../../../shared/settings.ts';
+import { BatchActions, enqueueRows, jobsOf, UnsupportedFiles } from '../components/batch.tsx';
 import { DropZone } from '../components/drop-zone.tsx';
 import { FileRowItem, ROW_HEIGHT, type RowActions } from '../components/file-row.tsx';
 import { Icon } from '../components/icons.tsx';
@@ -53,13 +54,7 @@ export function ConvertScreen() {
     () => commonTargets('convert', formatsKey === '' ? [] : formatsKey.split('|')),
     [formatsKey],
   );
-  const rowJobs = state.rows.map((r) => (r.jobId ? jobMap.get(r.jobId) : undefined));
-  const active = rowJobs.filter(
-    (j): j is Job => j !== undefined && !FINISHED_STATUSES.includes(j.status),
-  );
-  const finished = rowJobs.filter(
-    (j): j is Job => j !== undefined && FINISHED_STATUSES.includes(j.status),
-  );
+  const { active, finished } = jobsOf(state.rows, jobMap);
   const canStart = !starting && pending.length > 0 && pending.every((r) => r.target !== null);
 
   // Announce when a batch finishes. Jobs are noted when they are enqueued, not when they are seen
@@ -119,24 +114,7 @@ export function ConvertScreen() {
           outputDir,
         };
       });
-      const res = await api.jobsEnqueue({ specs });
-      const rejected = new Map(res.rejected.map((x) => [x.index, x.message]));
-      const patches = new Map<string, { jobId: string }>();
-      const errors: Record<string, string> = {};
-      let k = 0;
-      rows.forEach((r, i) => {
-        const message = rejected.get(i);
-        if (message !== undefined) errors[r.id] = message;
-        else {
-          const id = res.ids[k++];
-          if (id) {
-            unannounced.current.add(id);
-            patches.set(r.id, { jobId: id });
-          }
-        }
-      });
-      files.updateMany(patches);
-      setRejections(errors);
+      setRejections(await enqueueRows(files, rows, specs, (id) => unannounced.current.add(id)));
     } finally {
       setStarting(false);
     }
@@ -231,24 +209,11 @@ export function ConvertScreen() {
         compact={state.rows.length > 0 || state.unsupported.length > 0}
       >
         {state.truncated && <p className="warning">{UI.truncated(5000)}</p>}
-        {state.unsupported.length > 0 && (
-          <details className="unsupported" open>
-            <summary>
-              {UI.unsupportedTitle} ({state.unsupported.length})
-            </summary>
-            <ul aria-label="Files that cannot be converted">
-              {state.unsupported.map((f) => (
-                <li key={f.path}>
-                  <span className="file-name">{f.name}</span> —{' '}
-                  <span className="muted">{f.reason}</span>
-                </li>
-              ))}
-            </ul>
-            <button type="button" onClick={() => files.dismissUnsupported()}>
-              {UI.close}
-            </button>
-          </details>
-        )}
+        <UnsupportedFiles
+          files={state.unsupported}
+          label="Files that cannot be converted"
+          onDismiss={files.dismissUnsupported}
+        />
         {state.rows.length > 0 && (
           <VirtualList
             items={state.rows}
@@ -259,41 +224,20 @@ export function ConvertScreen() {
         )}
       </DropZone>
 
-      <div className="actions">
-        <button type="button" className="primary" disabled={!canStart} onClick={() => void start()}>
-          <Icon name="play" /> {UI.start}
-        </button>
-        <button
-          type="button"
-          disabled={active.length === 0}
-          onClick={() => void api.jobsCancel({ ids: 'all' })}
-        >
-          {UI.cancelAll}
-        </button>
-        <button
-          type="button"
-          disabled={finished.length === 0}
-          onClick={() => {
-            const finishedIds = new Set(finished.map((j) => j.id));
-            files.removeWhere(
-              (r) =>
-                r.jobId !== null &&
-                finishedIds.has(r.jobId) &&
-                jobMap.get(r.jobId)?.status === 'done',
-            );
-            void api.jobsClearFinished();
-          }}
-        >
-          {UI.clearFinished}
-        </button>
-        <button
-          type="button"
-          disabled={state.rows.length === 0 || active.length > 0}
-          onClick={() => files.clear()}
-        >
-          {UI.clearList}
-        </button>
-      </div>
+      <BatchActions
+        rows={state.rows}
+        active={active}
+        finished={finished}
+        canStart={canStart}
+        onStart={() => void start()}
+        onCancelAll={() => void api.jobsCancel({ ids: 'all' })}
+        onClearFinished={() => {
+          const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
+          files.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
+          void api.jobsClearFinished();
+        }}
+        onClearList={files.clear}
+      />
     </div>
   );
 }
