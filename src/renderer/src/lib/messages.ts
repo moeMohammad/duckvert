@@ -35,6 +35,7 @@ export const WARNING_MESSAGES: Record<WarningCode, string> = {
   'large-integer-as-text': 'Very large numbers were kept as text so no digits are lost.',
   'encoding-not-utf8': 'The file does not look like UTF-8 text; some characters may be wrong.',
   'xml-names-sanitised': 'Some field names were changed to be valid XML.',
+  'images-left-out': 'Some pictures could not be put in the document.',
   'cell-errors': 'Cells with spreadsheet errors were left empty.',
   'formulas-not-calculated': 'Some formulas had no saved result and were left empty.',
   'skipped-non-worksheet': 'Chart and macro sheets were skipped.',

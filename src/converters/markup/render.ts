@@ -97,7 +97,7 @@ function neutralise(text: string): string {
   return text.replace(REMOTE, (m) => (/^file:\/\/\//i.test(m) ? m : 'about:blank'));
 }
 
-function decodeCharRefs(tag: string): string {
+export function decodeCharRefs(tag: string): string {
   return tag
     .replace(/&#x([0-9a-f]+);?/gi, (_, h: string) => String.fromCodePoint(Number.parseInt(h, 16)))
     .replace(/&#(\d+);?/g, (_, d: string) => String.fromCodePoint(Number(d)))

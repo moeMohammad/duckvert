@@ -34,6 +34,7 @@ export const WARNING_CODES = [
   'large-integer-as-text',
   'encoding-not-utf8',
   'xml-names-sanitised',
+  'images-left-out',
   'cell-errors',
   'formulas-not-calculated',
   'skipped-non-worksheet',

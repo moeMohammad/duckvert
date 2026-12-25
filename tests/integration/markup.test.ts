@@ -224,6 +224,38 @@ test('I-MRK-06 md → docx and html → docx contain the text (LibreOffice)', as
   assert.match(html, /A paragraph in a box/);
 });
 
+test('I-MRK-10 pictures are inside the docx; nothing in it points at the source folder', async (t) => {
+  if (!testSoffice()) {
+    t.skip(NO_LIBREOFFICE);
+    return;
+  }
+  const root = await tempDir(t);
+  const dir = join(root, "Bob's & co");
+  mkdirSync(join(dir, 'img'), { recursive: true });
+  copyFileSync(fixture('markup/pic.png'), join(dir, 'img', 'duck 1.png'));
+  copyFileSync(fixture('markup/pic.png'), join(root, 'outside.png'));
+  const md = join(dir, 'notes.md');
+  writeFileSync(md, '![a](<img/duck 1.png>)\n\n![b](../outside.png)\n\n![c](missing.png)\n');
+  const page = join(dir, 'page.html');
+  writeFileSync(
+    page,
+    `<img alt="a > b" src='img/duck&#32;1.png'><img src="../outside.png"><img src=missing.png>`,
+  );
+  for (const src of [md, page]) {
+    const job = await runJob(spec(src, 'docx'), await tempDir(t));
+    const zip = await openZip(done(job));
+    try {
+      const names = zip.entries.map((e) => e.name);
+      assert.equal(names.filter((n) => n.startsWith('word/media/')).length, 1, names.join());
+      const rels = (await zip.read('word/_rels/document.xml.rels')).toString();
+      assert.doesNotMatch(rels, /file:|outside|missing/);
+    } finally {
+      await zip.close();
+    }
+    assert.match(job.warnings.find((w) => w.code === 'images-left-out')?.message ?? '', /^2 pic/);
+  }
+});
+
 test('I-MRK-07 a 200-page document prints within the time limit', async (t) => {
   const dir = await tempDir(t);
   const src = join(dir, 'long.md');

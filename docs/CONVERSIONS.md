@@ -323,6 +323,8 @@ Details:
 - → pdf prints in a hidden window with scripts off. It may read files in the source's folder
   and nothing else: no network, no other folders, no network shares. A page that has not
   finished loading after 120 s fails with `timeout`.
+- → docx puts pictures from the source's folder (or below it) into the document, 100 MB in all;
+  other pictures are left out with a warning.
 - → docx goes through LibreOffice (HTML (StarWriter) import). Before LibreOffice sees the
   page, every URL that names another machine is removed from tags and style sheets (links
   stay, so the document keeps its hyperlinks), and LibreOffice's own network access is

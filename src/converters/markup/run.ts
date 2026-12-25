@@ -7,6 +7,7 @@ import { runSoffice } from '../lib/office-run.ts';
 import { decodeText } from '../lib/text.ts';
 import type { ConverterRunner, PageSetup, RunContext, RunRequest, RunResult } from '../types.ts';
 import { MARGINS_MM } from './descriptor.ts';
+import { inlineImages } from './inline-images.ts';
 import { htmlDocument, offlineHtml, renderMarkdown } from './render.ts';
 
 export const MAX_MARKUP_BYTES = 50 * 1024 * 1024;
@@ -41,9 +42,17 @@ async function readText(path: string, warnings: Warning[]): Promise<string> {
   return decodeText(await readFile(path), warnings);
 }
 
-async function toDocx(req: RunRequest, ctx: RunContext, html: string, src: string, out: string) {
+async function toDocx(
+  req: RunRequest,
+  ctx: RunContext,
+  html: string,
+  src: string,
+  out: string,
+  warnings: Warning[],
+) {
   const page = join(req.stagingDir, PAGE_FILE);
-  await writeFile(page, offlineHtml(html, folderUrl(src)));
+  const folder = folderUrl(src);
+  await writeFile(page, offlineHtml(await inlineImages(html, folder, warnings), folder));
   try {
     await runSoffice(ctx, {
       input: page,
@@ -84,11 +93,11 @@ async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
       } finally {
         await rm(page, { force: true });
       }
-    } else if (req.to === 'docx') await toDocx(req, ctx, doc(), first.path, out);
+    } else if (req.to === 'docx') await toDocx(req, ctx, doc(), first.path, out, warnings);
     else throw new ConvertError('unsupported-route', `Cannot write ${req.to}.`);
   } else if (first.format === 'html') {
     if (req.to === 'pdf') await ctx.host.printToPdf(first.path, out, pageSetup(o));
-    else if (req.to === 'docx') await toDocx(req, ctx, text, first.path, out);
+    else if (req.to === 'docx') await toDocx(req, ctx, text, first.path, out, warnings);
     else throw new ConvertError('unsupported-route', `Cannot write ${req.to}.`);
   } else throw new ConvertError('unsupported-route', `Cannot read ${first.format}.`);
 

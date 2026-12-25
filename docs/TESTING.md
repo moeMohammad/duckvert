@@ -801,6 +801,7 @@ every route's conversion five times instead of twice.
 | I-MRK-05 | Page size, margin, landscape and background options change the output page geometry |
 | I-MRK-06 | md → docx and html → docx contain the text (LibreOffice) |
 | I-MRK-07 | A long document (at least 200 pages) prints within 120 s |
+| I-MRK-10 | md → docx and html → docx hold the pictures from the source's folder; missing ones and ones outside it are left out with a warning, and no link in the document names the folder (LibreOffice) |
 | I-MRK-08 | Two print jobs at once both succeed (serialised in main) |
 | I-MRK-09 | Non-ASCII text (Arabic, Chinese, emoji) appears in the pdf text layer |
 
