@@ -43,17 +43,12 @@ function spec(path: string, from: string, to: string, extra: Partial<JobSpec> = 
   };
 }
 
-/** Runs tests/helpers/ns-child.ts inside a new user + mount (and optionally network) namespace. */
-function inNamespace(
-  setup: string,
-  args: string[],
-  opts: { network?: boolean; timeoutMs?: number } = {},
-): { status: number | null; stdout: string; stderr: string } {
-  const flags = opts.network === false ? '-rmn' : '-rm';
-  const r = spawnSync(
+/** Runs tests/helpers/ns-child.ts inside a new user, mount and network namespace. */
+function inNamespace(setup: string, args: string[]) {
+  return spawnSync(
     'unshare',
     [
-      flags,
+      '-rmn',
       'sh',
       '-ec',
       `${setup}\nexec "$0" "$@"`,
@@ -61,9 +56,8 @@ function inNamespace(
       join(REPO_ROOT, 'tests', 'helpers', 'ns-child.ts'),
       ...args,
     ],
-    { encoding: 'utf8', timeout: opts.timeoutMs ?? 300_000, cwd: REPO_ROOT },
+    { encoding: 'utf8', timeout: 300_000, cwd: REPO_ROOT },
   );
-  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
 }
 
 test('S-08 with no network at all, a route of every converter still works', {
@@ -80,7 +74,7 @@ test('S-08 with no network at all, a route of every converter still works', {
     ['people.csv', 'csv', 'xlsx'],
     ['markup/doc.md', 'md', 'html'],
   ];
-  const r = inNamespace('', ['convert', dir, JSON.stringify(cases)], { network: false });
+  const r = inNamespace('', ['convert', dir, JSON.stringify(cases)]);
   assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
   const results = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '[]') as {
     name: string;
