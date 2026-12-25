@@ -2,7 +2,7 @@
 // Electron, tests/helpers/print-host.ts) and converting to DOCX with real LibreOffice.
 import assert from 'node:assert/strict';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import sharp from 'sharp';
@@ -281,10 +281,6 @@ test('I-MRK-08 two print jobs at once both succeed', async (t) => {
   ]);
   assert.equal(r.rejected.length, 0);
   const jobs = await h.waitFor(r.ids);
-  for (const j of jobs) {
-    const pdf = await probePdf(done(j));
-    assert.ok(pdf.pages >= 1, basename(j.spec.inputs[0]?.path ?? ''));
-  }
   assert.match((await probePdf(done(jobs[0] as Job))).allText(), /Duck report/);
   assert.match((await probePdf(done(jobs[1] as Job))).allText(), /Page heading/);
 });

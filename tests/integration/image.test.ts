@@ -48,8 +48,6 @@ test('I-IMG-02 lossless pairs reproduce pixels exactly', async (t) => {
     const { job, out } = await convert(t, 'gradient.png', 'png', to, opts);
     assert.equal(job.status, 'done');
     assert.equal(await pixelDiff(png, out), 0, `png→${to}`);
-    const back = await convert(t, 'gradient.png', 'png', to, opts);
-    assert.equal(await pixelDiff(png, back.out), 0);
   }
   const tiff = await convert(t, 'gradient.tiff', 'tiff', 'png');
   assert.equal(await pixelDiff(fixture('gradient.tiff'), tiff.out), 0);
