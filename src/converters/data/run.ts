@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { parseAllDocuments, stringify } from 'yaml';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { sanitizeSegment } from '../../shared/naming.ts';
+import { str } from '../lib/media-run.ts';
 import { decodeText } from '../lib/text.ts';
 import type { ConverterRunner, RunRequest } from '../types.ts';
 import { type CsvDelimiter, parseCsv, writeCsv } from './csv.ts';
@@ -27,8 +28,6 @@ export const MAX_DATA_BYTES = 200 * 1024 * 1024;
 type Source =
   | { kind: 'tables'; tables: NamedTable[]; many: boolean }
   | { kind: 'tree'; value: unknown };
-
-const str = (v: unknown, d: string) => (typeof v === 'string' ? v : d);
 
 /** JSON with line and column in errors, and integers beyond 2^53 kept as text. */
 export function parseJson(text: string, warnings: Warning[]): unknown {

@@ -3,12 +3,11 @@ import { readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import sharp, { type Metadata, type Sharp } from 'sharp';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
-import type { OptionValue } from '../../shared/options.ts';
 import { decodeToPng, encodeBmp } from '../lib/bridge.ts';
 import { IMAGE_QUALITY, levelOf, PNG_LEVELS } from '../lib/compress-levels.ts';
 import { largestEntry, parseIcoSizes, readIcoDirectory, writeIco } from '../lib/ico.ts';
-import { targetBytes } from '../lib/media-run.ts';
-import { fitLadder, fitLossy, formatBytes } from '../lib/size-target.ts';
+import { bool, missedWarning, num, str, targetBytes } from '../lib/media-run.ts';
+import { fitLadder, fitLossy } from '../lib/size-target.ts';
 import type { ConverterRunner, RunContext, RunRequest, RunResult } from '../types.ts';
 import { DEFAULT_ICO_SIZES } from './descriptor.ts';
 
@@ -52,10 +51,6 @@ interface Plan {
   /** Scale from the resize option, before any size-target scaling. */
   baseScale: number;
 }
-
-const str = (v: OptionValue | undefined, d: string) => (typeof v === 'string' ? v : d);
-const num = (v: OptionValue | undefined, d: number) => (typeof v === 'number' ? v : d);
-const bool = (v: OptionValue | undefined, d: boolean) => (typeof v === 'boolean' ? v : d);
 
 function warn(code: Warning['code'], message: string): Warning {
   return { code, message };
@@ -368,12 +363,7 @@ async function fitToSize(
     fits = r.fits;
   }
   if (!fits) {
-    warnings.push(
-      warn(
-        'target-size-missed',
-        `Could not get under ${formatBytes(maxBytes)}; the smallest result is ${formatBytes(buffer.length)}.`,
-      ),
-    );
+    warnings.push(missedWarning(maxBytes, buffer.length));
   }
   return buffer;
 }
