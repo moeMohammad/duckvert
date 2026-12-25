@@ -439,7 +439,7 @@ With `fakeEngine`.
 | U-CSV-08 | Unterminated quote → `input-corrupt` with the line number |
 | U-CSV-09 | Type detection: integers, decimals, negatives, exponents, `true`/`false`; leading zeros, 16+ digit numbers, `+1`, `1,5`, empty strings, `NaN`, `Infinity`, and values with surrounding spaces stay text |
 | U-CSV-10 | Writer quotes fields containing the delimiter, a quote, a newline, or leading/trailing spaces, and nothing else |
-| U-CSV-11 | Writer options: delimiter, byte-order mark, line ending |
+| U-CSV-11 | Writer options: delimiter and byte-order mark |
 | U-CSV-12 | Values that spreadsheet programs treat as formulas (`=`, `+`, `-`, `@` at the start) are written unchanged, and the route documents that no escaping is applied |
 | U-CSV-13 | Seeded fuzz, 500 tables with random text including delimiters, quotes and newlines: `parse(write(t))` equals `t` |
 | U-CSV-14 | A 50 MB file parses within the memory budget in section 11 |

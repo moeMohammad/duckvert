@@ -63,7 +63,7 @@ test('U-CSV-04 delimiter detection for comma, semicolon, tab and pipe', () => {
   ];
   for (const [text, delimiter] of cases) {
     assert.equal(detectDelimiter(text), delimiter, JSON.stringify(text));
-    assert.equal(parseCsv(text).delimiter, delimiter);
+    assert.equal(parseCsv(text).table.header?.length, 3);
   }
 });
 
@@ -84,7 +84,6 @@ test('U-CSV-04 a delimiter that appears only inside quotes is not chosen', () =>
 
 test('U-CSV-04 an explicit delimiter overrides detection', () => {
   const result = parseCsv('a;b,c\n1;2,3\n', { delimiter: ',', header: false, detectTypes: false });
-  assert.equal(result.delimiter, ',');
   assert.deepEqual(result.table.rows[0], ['a;b', 'c']);
 });
 
@@ -251,14 +250,14 @@ test('U-CSV-10 writer leaves every other field unquoted', () => {
   assert.equal(writeCsv([['a;b', 'c,d']], { delimiter: ';' }), '"a;b";c,d\r\n');
 });
 
-test('U-CSV-11 writer options: delimiter, byte-order mark, line ending', () => {
+test('U-CSV-11 writer options: delimiter and byte-order mark', () => {
   const rows: CsvCell[][] = [
     ['a', 'b'],
     [1, 2],
   ];
   assert.equal(writeCsv(rows), 'a,b\r\n1,2\r\n');
   assert.equal(writeCsv(rows, { delimiter: '\t' }), 'a\tb\r\n1\t2\r\n');
-  assert.equal(writeCsv(rows, { delimiter: '|', lineEnding: '\n' }), 'a|b\n1|2\n');
+  assert.equal(writeCsv(rows, { delimiter: '|' }), 'a|b\r\n1|2\r\n');
   assert.equal(writeCsv(rows, { bom: true }), '﻿a,b\r\n1,2\r\n');
   assert.equal(writeCsv([]), '');
   assert.throws(() => writeCsv(rows, { delimiter: '"' }), TypeError);
@@ -278,7 +277,6 @@ test('U-CSV-13 seeded fuzz (seed 4180): parse(write(t)) equals t for 500 tables'
   const alphabet = 'ab ,;|\t"\r\n\'é漢🦆=-';
   for (let n = 0; n < 500; n++) {
     const delimiter = rand.pick(delimiters);
-    const lineEnding = rand.bool() ? '\n' : '\r\n';
     const columns = rand.int(1, 6);
     const rows: CsvCell[][] = [];
     for (let r = rand.int(0, 8); r > 0; r--) {
@@ -291,7 +289,7 @@ test('U-CSV-13 seeded fuzz (seed 4180): parse(write(t)) equals t for 500 tables'
       }
       rows.push(row);
     }
-    const text = writeCsv(rows, { delimiter, lineEnding, bom: rand.bool() });
+    const text = writeCsv(rows, { delimiter, bom: rand.bool() });
     const result = parseCsv(text, { delimiter, header: false, detectTypes: false });
     assert.deepEqual(result.table.rows, rows, `table ${n}: ${JSON.stringify(text)}`);
     assert.deepEqual(result.warnings, []);

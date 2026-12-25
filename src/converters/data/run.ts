@@ -268,10 +268,7 @@ async function run(
     const d = str(o.delimiterOut, ',');
     const delimiter = to === 'tsv' ? '\t' : d === 'tab' ? '\t' : d;
     const write = async (t: Table, path: string) =>
-      writeFile(
-        path,
-        writeCsv(tableRows(t), { delimiter, bom: o.bom === true, lineEnding: '\r\n' }),
-      );
+      writeFile(path, writeCsv(tableRows(t), { delimiter, bom: o.bom === true }));
     if (src.kind === 'tables' && src.many && src.tables.length > 1) {
       const outputs: string[] = [];
       const used = new Set<string>();

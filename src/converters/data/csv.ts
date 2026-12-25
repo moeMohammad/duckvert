@@ -23,7 +23,6 @@ export interface ParseOptions {
 
 export interface ParseResult {
   table: CsvTable;
-  delimiter: string;
   warnings: Warning[];
 }
 
@@ -32,8 +31,6 @@ export interface WriteOptions {
   delimiter?: string;
   /** Default false. A UTF-8 byte-order mark makes Excel read the file as UTF-8. */
   bom?: boolean;
-  /** Default '\r\n', the RFC 4180 line ending. */
-  lineEnding?: '\n' | '\r\n';
 }
 
 const LF = 10;
@@ -326,7 +323,7 @@ export function parseCsv(text: string, options: ParseOptions = {}): ParseResult 
           : `${longRows} ${rowWord} more values than the first row. Shorter rows were filled with empty values.`,
     });
   }
-  return { table: { header, rows }, delimiter, warnings };
+  return { table: { header, rows }, warnings };
 }
 
 function needsQuotes(value: string, delimiter: string): boolean {
@@ -348,7 +345,7 @@ function formatCell(cell: CsvCell, delimiter: string): string {
 }
 
 /**
- * Writes rows (the header, if any, is the first row). Every row ends with the line ending.
+ * Writes rows (the header, if any, is the first row). Every row ends with CRLF, as in RFC 4180.
  *
  * Values that start with `=`, `+`, `-` or `@` are written unchanged: Duckvert converts data and
  * does not rewrite it. A spreadsheet program may treat such a cell as a formula when the file is
@@ -357,7 +354,6 @@ function formatCell(cell: CsvCell, delimiter: string): string {
  */
 export function writeCsv(rows: CsvCell[][], options: WriteOptions = {}): string {
   const delimiter = options.delimiter ?? ',';
-  const eol = options.lineEnding ?? '\r\n';
   if (delimiter === '' || /["\r\n]/.test(delimiter)) {
     throw new TypeError('A CSV delimiter must be non-empty and contain no quote or line break.');
   }
@@ -366,7 +362,7 @@ export function writeCsv(rows: CsvCell[][], options: WriteOptions = {}): string 
     const row = rows[r] ?? [];
     const cells: string[] = new Array(row.length);
     for (let c = 0; c < row.length; c++) cells[c] = formatCell(row[c] ?? null, delimiter);
-    lines[r] = cells.join(delimiter) + eol;
+    lines[r] = `${cells.join(delimiter)}\r\n`;
   }
   return (options.bom ? BOM : '') + lines.join('');
 }
