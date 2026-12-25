@@ -3,7 +3,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { expect, test } from '@playwright/test';
-import { processAlive } from '../helpers/process.ts';
+import { processAlive, waitFor } from '../helpers/process.ts';
 import { addFiles, copies, launch } from './app.ts';
 
 /**
@@ -45,11 +45,8 @@ async function killMainOnly(pid: number | undefined): Promise<void> {
   } else {
     process.kill(pid, 'SIGKILL');
   }
-  const deadline = Date.now() + 10_000;
-  while (processAlive(pid)) {
-    if (Date.now() > deadline) throw new Error(`the app (pid ${pid}) did not die`);
-    await new Promise((r) => setTimeout(r, 100));
-  }
+  if (!(await waitFor(() => !processAlive(pid), 10_000)))
+    throw new Error(`the app (pid ${pid}) did not die`);
 }
 
 /** Windows: how many processes have the folder at `path` on their command line. */
@@ -106,11 +103,7 @@ test('I-PIP-04 killing the app mid-batch leaves no staging folders after the nex
       // On Windows the dead app's child processes (workers finishing a large image, the crash
       // handler) can hold its single-instance lock for a while, and a new start would hand over
       // to them and exit. "The next start" here is one after they are gone.
-      const deadline = Date.now() + 15_000;
-      while (countProcessesMentioning(userData) > 0 && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 500));
-      }
-      if (countProcessesMentioning(userData) > 0) {
+      if (!(await waitFor(() => countProcessesMentioning(userData) === 0, 15_000, 500))) {
         test.info().annotations.push({
           type: 'warning',
           description: 'processes of the killed app were still running after 15 s; stopped them',
