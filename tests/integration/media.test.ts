@@ -48,7 +48,7 @@ const vstream = (file: string) =>
   probeMedia(file).streams.find((s) => s.type === 'video' && !s.disposition.attached_pic);
 const astreams = (file: string) => probeMedia(file).streams.filter((s) => s.type === 'audio');
 
-test('I-VID-02 mkv (H.264 + AAC) → mp4 copies both streams', async (t) => {
+test('I-VID-02/04 mkv (H.264 + AAC) → mp4 copies both streams; copy off re-encodes', async (t) => {
   const src = probeMedia(fixture('clip-h264.mkv'));
   const { job, out } = await convert(t, 'clip-h264.mkv', 'mkv', 'mp4');
   ok(job);
@@ -58,6 +58,7 @@ test('I-VID-02 mkv (H.264 + AAC) → mp4 copies both streams', async (t) => {
   assert.deepEqual([ov?.codec, ov?.width, ov?.height], [sv?.codec, sv?.width, sv?.height]);
   assert.equal(o.streams.find((s) => s.type === 'audio')?.codec, 'aac');
   const re = await convert(t, 'clip-h264.mkv', 'mkv', 'mp4', { copy: false });
+  ok(re.job);
   assert.notEqual(re.job.outputs[0]?.bytes, job.outputs[0]?.bytes);
 });
 
@@ -66,13 +67,6 @@ test('I-VID-03 mkv (VP9 + Opus) → mp4 re-encodes the video and the audio', asy
   ok(job);
   assert.equal(vstream(out)?.codec, 'h264');
   assert.equal(astreams(out)[0]?.codec, 'aac');
-});
-
-test('I-VID-04 copy off forces a re-encode', async (t) => {
-  const copied = await convert(t, 'clip.mp4', 'mp4', 'mkv');
-  const encoded = await convert(t, 'clip.mp4', 'mp4', 'mkv', { copy: false });
-  ok(encoded.job);
-  assert.notEqual(copied.job.outputs[0]?.bytes, encoded.job.outputs[0]?.bytes);
 });
 
 test('I-VID-05 each alternative codec is produced', async (t) => {
@@ -243,13 +237,7 @@ test('I-VID-15 title metadata and chapters survive', async (t) => {
 
 test('I-VID-16 mp4 output has its index at the start', async (t) => {
   for (const options of [{}, { copy: false }] as Record<string, OptionValue>[]) {
-    const { out } = await convert(
-      t,
-      'clip.mkv'.replace('clip.mkv', 'clip-h264.mkv'),
-      'mkv',
-      'mp4',
-      options,
-    );
+    const { out } = await convert(t, 'clip-h264.mkv', 'mkv', 'mp4', options);
     const bytes = readFileSync(out);
     assert.ok(bytes.indexOf('moov') < bytes.indexOf('mdat'));
   }
@@ -437,19 +425,13 @@ test('I-GIF-02 gif → video keeps the duration with even dimensions', async (t)
 });
 
 test('I-AUD-02 the bitrate option shows in the output (within 15%)', async (t) => {
-  for (const [to, kbps] of [
-    ['mp3', 128],
-    ['m4a', 96],
-    ['ogg', 128],
-    ['opus', 64],
+  for (const [name, from, to, kbps] of [
+    ['hq.m4a', 'm4a', 'mp3', 128],
+    ['hq.mp3', 'mp3', 'm4a', 96],
+    ['hq.mp3', 'mp3', 'ogg', 128],
+    ['hq.mp3', 'mp3', 'opus', 64],
   ] as const) {
-    const { job, out } = await convert(
-      t,
-      'hq.flac'.replace('hq.flac', 'hq.mp3'),
-      'mp3',
-      to === 'mp3' ? 'm4a' : to,
-      { bitrate: kbps },
-    );
+    const { job, out } = await convert(t, name, from, to, { bitrate: kbps });
     ok(job);
     const measured = (readFileSync(out).length * 8) / probeMedia(out).duration / 1000;
     assert.ok(
