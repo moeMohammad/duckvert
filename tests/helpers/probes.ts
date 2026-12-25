@@ -11,14 +11,12 @@ export interface ImageProbe {
   format: string | undefined;
   width: number;
   height: number;
-  channels: number;
   pages: number;
   hasAlpha: boolean;
   orientation: number | undefined;
   hasExif: boolean;
   hasIcc: boolean;
   hasXmp: boolean;
-  density: number | undefined;
 }
 
 /** sharp reads most formats; BMP and ICO are decoded to PNG by the bundled ffmpeg first. */
@@ -45,19 +43,16 @@ export async function probeImage(file: string): Promise<ImageProbe> {
     format: m.format,
     width: m.width ?? 0,
     height: m.pageHeight ?? m.height ?? 0,
-    channels: m.channels ?? 0,
     pages: m.pages ?? 1,
     hasAlpha: m.hasAlpha ?? false,
     orientation: m.orientation,
     hasExif: m.exif !== undefined,
     hasIcc: m.icc !== undefined,
     hasXmp: m.xmp !== undefined,
-    density: m.density,
   };
 }
 
 export interface StreamProbe {
-  index: number;
   type: string;
   codec: string;
   width?: number;
@@ -72,10 +67,8 @@ export interface StreamProbe {
 }
 
 export interface MediaProbe {
-  container: string;
   duration: number;
   size: number;
-  bitRate: number;
   streams: StreamProbe[];
   tags: Record<string, string>;
   chapters: number;
@@ -140,14 +133,11 @@ export function probeMedia(file: string): MediaProbe {
     }
   }
   return {
-    container: String(fmt.format_name ?? ''),
     duration,
     size: Number(fmt.size ?? 0),
-    bitRate: Number(fmt.bit_rate ?? 0),
     tags: (fmt.tags as Record<string, string>) ?? {},
     chapters: json.chapters?.length ?? 0,
     streams: json.streams.map((s) => ({
-      index: Number(s.index),
       type: String(s.codec_type),
       codec: String(s.codec_name),
       width: s.width === undefined ? undefined : Number(s.width),

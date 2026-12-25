@@ -20,9 +20,6 @@ app.whenReady().then(async () => {
   const host = createPrintHost({
     createWindow: createPrintWindow,
     writeFile: (p, d) => writeFile(p, d),
-    ...(process.env.DUCKVERT_PRINT_TIMEOUT_MS
-      ? { timeoutMs: Number(process.env.DUCKVERT_PRINT_TIMEOUT_MS) }
-      : {}),
   });
   const lines = createInterface({ input: socket });
   lines.on('line', (line) => {

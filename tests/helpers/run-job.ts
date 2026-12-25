@@ -77,7 +77,6 @@ export interface RunJobOptions {
   libreoffice?: LibreOfficeGate;
   /** Called once the job is running, e.g. to cancel it. */
   onRunning?(queue: ReturnType<typeof createQueue>, id: string): void;
-  userData?: string;
   /** Default true. Long runs (the soak) turn it off: every progress event would be kept. */
   keepEvents?: boolean;
 }

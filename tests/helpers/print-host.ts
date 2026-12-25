@@ -32,7 +32,7 @@ function socketPath(): string {
   return process.platform === 'win32' ? `\\\\.\\pipe\\${id}` : join(tmpdir(), `${id}.sock`);
 }
 
-function start(env: NodeJS.ProcessEnv): Promise<TestPrintHost> {
+function start(): Promise<TestPrintHost> {
   const electron = createRequire(import.meta.url)('electron') as unknown as string;
   const address = socketPath();
   const server: Server = createServer();
@@ -41,7 +41,6 @@ function start(env: NodeJS.ProcessEnv): Promise<TestPrintHost> {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: {
       ...process.env,
-      ...env,
       ELECTRON_ENABLE_LOGGING: '',
       DUCKVERT_PRINT_SOCKET: address,
     },
@@ -114,11 +113,6 @@ function start(env: NodeJS.ProcessEnv): Promise<TestPrintHost> {
 
 /** The shared helper for this test process. */
 export function testPrintHost(): Promise<TestPrintHost> {
-  shared ??= start({});
+  shared ??= start();
   return shared;
-}
-
-/** A separate helper with its own settings (e.g. a short time limit). */
-export function startTestPrintHost(env: NodeJS.ProcessEnv): Promise<TestPrintHost> {
-  return start(env);
 }

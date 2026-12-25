@@ -14,7 +14,6 @@ export interface ServerSwitches {
 }
 
 export interface RecordedRequest {
-  method: string;
   url: string;
   range: string | undefined;
   headers: IncomingMessage['headers'];
@@ -46,7 +45,6 @@ export async function httpFixtureServer(): Promise<FixtureServer> {
   const handle = (req: IncomingMessage, res: ServerResponse) => {
     const url = req.url ?? '/';
     requests.push({
-      method: req.method ?? 'GET',
       url,
       range: req.headers.range,
       headers: req.headers,

@@ -98,8 +98,8 @@ All in `tests/helpers/`, written in-house.
 |---|---|
 | `tempDir()` | Creates a unique folder under the OS temp folder; registers removal with `t.after` |
 | `fixture(name)` | Absolute path of a fixture; fails clearly if it is missing |
-| `probeImage(file)` | Format, width, height, channels, frame count, has-alpha, metadata keys (via sharp) |
-| `probeMedia(file)` | Container, duration, per-stream codec, size, frame rate, bitrate, channels, sample rate (via ffprobe) |
+| `probeImage(file)` | Format, width, height, frame count, has-alpha, metadata keys (via sharp) |
+| `probeMedia(file)` | Duration, per-stream codec, size, frame rate, bitrate, channels, sample rate (via ffprobe) |
 | `probePdf(file)` | Page count, page sizes, text of a page, embedded image count (via pdfium / pdf-lib) |
 | `pixelDiff(a, b)` | Mean absolute difference per channel between two images of equal size |
 | `seeded(seed)` | Small deterministic random generator (integers, strings, picks) |
