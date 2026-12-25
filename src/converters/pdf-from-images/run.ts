@@ -1,14 +1,12 @@
 // Images → PDF: one page per image, in the given order. JPEGs are embedded unchanged (unless
 // EXIF says they need turning); other images become PNG (with transparency) or JPEG.
-import { readFile, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { PDFDocument, type PDFImage } from '@cantoo/pdf-lib';
 import sharp, { type Metadata } from 'sharp';
 import { ConvertError } from '../../shared/jobs.ts';
-import { mapSharpError, PIXEL_LIMIT, readInput } from '../image/run.ts';
-import { decodeToPng } from '../lib/bridge.ts';
+import { mapSharpError, PIXEL_LIMIT, readImage } from '../image/run.ts';
 import { forInput } from '../lib/for-input.ts';
-import { largestEntry, readIcoDirectory } from '../lib/ico.ts';
 import { MM_TO_PT, PAGE_SIZES, savePdf } from '../lib/pdf.ts';
 import type { ConverterRunner, RunContext, RunRequest } from '../types.ts';
 
@@ -18,23 +16,6 @@ interface Placed {
   heightPt: number;
 }
 
-async function sourceFor(
-  input: { path: string; format: string },
-  req: RunRequest,
-  ctx: RunContext,
-): Promise<string | Buffer> {
-  if (input.format === 'heic' || input.format === 'bmp')
-    return decodeToPng(input.path, input.format, req.stagingDir, ctx);
-  if (input.format === 'ico') {
-    const data = await readFile(input.path);
-    const e = largestEntry(readIcoDirectory(data));
-    return e.isPng
-      ? data.subarray(e.offset, e.offset + e.size)
-      : decodeToPng(input.path, 'ico', req.stagingDir, ctx, { streamIndex: e.index });
-  }
-  return readInput(input.path);
-}
-
 async function embed(
   doc: PDFDocument,
   input: { path: string; format: string },
@@ -42,7 +23,7 @@ async function embed(
   ctx: RunContext,
   quality: number,
 ): Promise<Placed> {
-  const src = await sourceFor(input, req, ctx);
+  const src = await readImage(input, req, ctx);
   let meta: Metadata;
   try {
     meta = await sharp(src, {
@@ -61,7 +42,7 @@ async function embed(
   let image: PDFImage;
   try {
     if (input.format === 'jpg' && orientation === 1 && meta.space !== 'cmyk') {
-      image = await doc.embedJpg(await readFile(input.path));
+      image = await doc.embedJpg(src);
     } else {
       const pipeline = sharp(src, {
         limitInputPixels: PIXEL_LIMIT,

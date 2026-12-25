@@ -29,7 +29,7 @@ const EXT: Record<string, string> = {
 const COMPRESS_QUALITY: Record<string, Record<string, number>> = IMAGE_QUALITY;
 
 interface Source {
-  input: string | Buffer;
+  input: Buffer;
   meta: Metadata;
   /** Size after orientation, one frame. */
   width: number;
@@ -72,12 +72,32 @@ export function mapSharpError(err: unknown): ConvertError {
   return new ConvertError('input-corrupt', `The image could not be decoded: ${message}`);
 }
 
-export async function readInput(path: string): Promise<Buffer> {
+async function readInput(path: string): Promise<Buffer> {
   try {
     return await readFile(path);
   } catch (err) {
     throw mapSharpError(err);
   }
+}
+
+/**
+ * The bytes to give sharp, not the path: libvips cannot open Windows paths over 260 characters,
+ * reports a file locked by another program as undecodable, and can keep the file open. HEIC, BMP
+ * and BMP-style icons come back as PNG.
+ */
+export async function readImage(
+  input: { path: string; format: string },
+  req: RunRequest,
+  ctx: RunContext,
+): Promise<Buffer> {
+  if (input.format === 'heic' || input.format === 'bmp')
+    return decodeToPng(input.path, input.format, req.stagingDir, ctx);
+  const data = await readInput(input.path);
+  if (input.format !== 'ico') return data;
+  const entry = largestEntry(readIcoDirectory(data));
+  return entry.isPng
+    ? data.subarray(entry.offset, entry.offset + entry.size)
+    : decodeToPng(input.path, 'ico', req.stagingDir, ctx, { streamIndex: entry.index });
 }
 
 async function loadSource(
@@ -87,20 +107,7 @@ async function loadSource(
 ): Promise<Source> {
   const first = req.inputs[0];
   if (!first) throw new ConvertError('internal', 'No input.');
-  // sharp gets the bytes, not the path: libvips cannot open Windows paths over 260 characters,
-  // reports a file locked by another program as undecodable, and can keep the file open.
-  let input: string | Buffer;
-  if (first.format === 'heic' || first.format === 'bmp') {
-    input = await decodeToPng(first.path, first.format, req.stagingDir, ctx);
-  } else if (first.format === 'ico') {
-    const data = await readFile(first.path);
-    const entry = largestEntry(readIcoDirectory(data));
-    input = entry.isPng
-      ? data.subarray(entry.offset, entry.offset + entry.size)
-      : await decodeToPng(first.path, 'ico', req.stagingDir, ctx, { streamIndex: entry.index });
-  } else {
-    input = await readInput(first.path);
-  }
+  const input = await readImage(first, req, ctx);
   let meta: Metadata;
   try {
     meta = await sharp(input, {
