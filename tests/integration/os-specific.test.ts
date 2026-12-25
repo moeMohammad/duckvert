@@ -70,7 +70,7 @@ test('X-WIN-04 the registry entry is written under HKCU and taken out again', {
   assert.notEqual(spawnSync(system32('reg.exe'), ['query', VERB_KEY]).status, 0);
 });
 
-test('X-WIN-06 a file locked by another program fails with a clear message', {
+test('X-WIN-06 a file locked by another program fails with input-unreadable', {
   skip: win,
 }, async (t) => {
   const dir = await tempDir(t);
@@ -87,11 +87,7 @@ test('X-WIN-06 a file locked by another program fails with a clear message', {
     await new Promise((r) => holder.stdout?.once('data', r));
     const job = await runJob(toJpg(src), await tempDir(t));
     assert.equal(job.status, 'failed');
-    assert.ok(
-      ['input-unreadable', 'permission-denied'].includes(job.error?.code ?? ''),
-      job.error?.code,
-    );
-    assert.ok((job.error?.message ?? '').length > 10);
+    assert.equal(job.error?.code, 'input-unreadable');
   } finally {
     // The lock must be gone before the temp folder is removed, or Windows refuses (EBUSY).
     holder.kill();

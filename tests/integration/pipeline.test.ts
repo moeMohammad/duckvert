@@ -156,10 +156,7 @@ test('I-PIP-05 an input deleted before it runs fails with input-unreadable; othe
   rmSync(doomed);
   const jobs = await h.waitFor(ids);
   assert.equal(jobs[1]?.status, 'failed');
-  assert.ok(
-    ['input-unreadable', 'input-corrupt'].includes(jobs[1]?.error?.code ?? ''),
-    jobs[1]?.error?.code,
-  );
+  assert.equal(jobs[1]?.error?.code, 'input-unreadable');
   assert.equal(jobs[2]?.status, 'done');
 });
 

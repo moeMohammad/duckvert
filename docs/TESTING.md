@@ -686,7 +686,7 @@ every route's conversion five times instead of twice.
 | I-IMG-19 | PNG palette option reduces the colour count to ≤ 256 |
 | I-IMG-20 | 1×1 image converts in every pair |
 | I-IMG-21 | 8000×8000 image converts within the memory budget |
-| I-IMG-23 | svg with a remote image renders without fetching it; svg with an external entity either fails with `input-corrupt` (librsvg refuses undefined entities) or renders without the entity's content; the local server receives no request in either case |
+| I-IMG-23 | svg with a remote image renders without fetching it; svg with an external entity fails with `input-corrupt` (librsvg refuses undefined entities); the local server receives no request in either case |
 
 ### 7.3 Video
 
@@ -968,7 +968,7 @@ change a budget only with a note explaining why.
 | R-11 | Stream copy of a 1 GB mkv → mp4 `[slow]` | under 60 s; destination free space needed ≈ output size only |
 | R-12 | 2 GB video encode `[slow]` completes with correct duration | — |
 | R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
-| R-14 | 100 workers started and stopped in sequence leave no zombie processes | — |
+| R-14 | 100 workers started and stopped in sequence all exit and are reaped | — |
 | R-15 | Main-process CPU for the bookkeeping of a 10,000-job batch (conversions that finish at once, then Clear finished) | under 3 s (it was 6 s when every finished job walked the whole list, and is about 0.3 s now) |
 
 ## 12. Platform-specific tests
@@ -981,7 +981,7 @@ Run only on the named OS in the CI matrix.
 | X-WIN-03 | Windows | The staging folder has the hidden attribute |
 | X-WIN-04 | Windows | Registry install writes the keys under `HKCU`; uninstall removes them (run against the real registry in CI) |
 | X-WIN-05 | Windows | `soffice.com` is used; its exit code is read correctly |
-| X-WIN-06 | Windows | A file open in another program (locked) fails with a clear message |
+| X-WIN-06 | Windows | A file open in another program (locked) fails with `input-unreadable` |
 | X-WIN-07 | Windows | Case-insensitive name collision is detected |
 | X-MAC-01 | macOS | `open-file` delivers files while running (the event is emitted in the running app); at launch from Finder is a manual check |
 | X-MAC-02 | macOS | Bundled ffmpeg and ffprobe are signed (ad hoc) and built for arm64 (X-ALL-02 runs them) |
