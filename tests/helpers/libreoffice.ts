@@ -1,11 +1,11 @@
 // The LibreOffice the tests use: DUCKVERT_TEST_SOFFICE if set, else a system install that can
 // really convert (an install with only the core package cannot open any document).
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { systemCandidates } from '../../src/main/engines/libreoffice/candidates.ts';
-import { defaultBinaryIn } from '../../src/main/engines/libreoffice/install.ts';
+import { defaultBinaryIn, syncList } from '../../src/main/engines/libreoffice/install.ts';
 import { sofficeConvertArgs } from '../../src/shared/soffice.ts';
 import { REPO_ROOT } from './paths.ts';
 
@@ -49,11 +49,7 @@ function findSoffice(): string | null {
   if (cached !== undefined) return cached;
   const devCopy = join(REPO_ROOT, '.cache', 'lo', 'engines', 'libreoffice');
   const findPrivate = defaultBinaryIn(process.platform);
-  const dev = existsSync(devCopy)
-    ? readdirSync(devCopy)
-        .map((v) => findPrivate(join(devCopy, v)))
-        .filter((p): p is string => p !== null && existsSync(p))
-    : [];
+  const dev = syncList(devCopy).map((v) => findPrivate(join(devCopy, v)));
   const candidates = [
     process.env.DUCKVERT_TEST_SOFFICE,
     ...dev,
@@ -61,7 +57,7 @@ function findSoffice(): string | null {
       platform: process.platform,
       env: process.env,
       home: homedir(),
-      listDir: (d) => (existsSync(d) ? readdirSync(d) : []),
+      listDir: syncList,
     }),
   ].filter((p): p is string => Boolean(p) && existsSync(p as string));
   cached = candidates.find((p) => works(p)) ?? null;
