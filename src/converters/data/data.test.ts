@@ -253,32 +253,9 @@ test('U-DAT-15 round trips are lossless: csv→json→csv, json→yaml→json, j
   const xml = await convert(t, 'e.json', JSON.stringify(xmlSafe), 'json', 'xml');
   const fromXml = await convert(t, 'f.xml', xml.text, 'xml', 'json');
   assert.deepEqual(JSON.parse(fromXml.text), xmlSafe);
-  const dir = await tempDir(t);
-  const src = join(dir, 'g.csv');
-  writeFileSync(src, csv);
-  const x = await dataRunner.run(
-    {
-      op: 'convert',
-      inputs: [{ path: src, format: 'csv' }],
-      to: 'xlsx',
-      options: {},
-      stagingDir: dir,
-      baseName: 'g',
-    },
-    ctx,
-  );
-  const csv2 = await dataRunner.run(
-    {
-      op: 'convert',
-      inputs: [{ path: x.outputs[0] ?? '', format: 'xlsx' }],
-      to: 'csv',
-      options: {},
-      stagingDir: dir,
-      baseName: 'h',
-    },
-    ctx,
-  );
-  assert.equal(readFileSync(csv2.outputs[0] ?? '', 'utf8'), csv);
+  const x = await convert(t, 'g.csv', csv, 'csv', 'xlsx');
+  const csv2 = await convert(t, 'h.xlsx', readFileSync(x.outputs[0] ?? ''), 'xlsx', 'csv');
+  assert.equal(csv2.text, csv);
 });
 
 test('U-DAT-16 byte-order marks are accepted; Latin-1 gives a warning, not silent garbage', async (t) => {
