@@ -30,10 +30,6 @@ export function applyJobEvents(state: JobsState, events: readonly JobEvent[]): J
   return next ?? state;
 }
 
-export function applyJobEvent(state: JobsState, event: JobEvent): JobsState {
-  return applyJobEvents(state, [event]);
-}
-
 /**
  * How long events wait to be applied together. Main sends progress at most 10 times a second per
  * job, so 100 ms loses nothing visible, and a 1,000-file batch re-renders 10 times a second

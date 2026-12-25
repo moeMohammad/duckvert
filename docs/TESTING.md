@@ -579,7 +579,7 @@ With a fake encoder whose output size is a known function of its settings.
 
 | ID | Test |
 |---|---|
-| U-RND-01 | Store: subscribe, update, unsubscribe; a selector re-notifies only when its value changes |
+| U-RND-01 | Store: subscribe, update, unsubscribe; setting the same value notifies nobody |
 | U-RND-02 | Jobs store: applying `added`, `updated`, `removed` in any valid order matches a `jobs:list` snapshot |
 | U-RND-03 | Jobs store ignores `updated` for an unknown ID |
 | U-RND-04 | Valid targets for one file of each format equal the routes in the descriptors |
@@ -587,11 +587,11 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-06 | Files store: adding the same path twice keeps one row; unsupported files are kept separately with their reason |
 | U-RND-07 | Option visibility follows `showIf`; hidden fields are not sent |
 | U-RND-08 | Size input: parses `25`, `25 MB`, `1.5GB`, `800kb`, comma decimals; rejects text, zero and negatives; formats bytes back to the same unit |
-| U-RND-09 | Formatting helpers: bytes, durations, percentages saved (never negative, never over 100) |
+| U-RND-09 | Formatting helpers: bytes, percentages saved (never negative, never over 100) |
 | U-RND-10 | Every `ErrorCode` and every warning code has a message; no message contains a raw code or a stack trace |
 | U-RND-11 | Page-range text: `1-3, 7, 10-` parses; `0`, `5-2`, `a-b`, and pages past the end are rejected with a reason |
 | U-RND-12 | Split modes produce the expected page groups for a 10-page document |
-| U-RND-13 | Reorder helper: move up, down, to first, to last; indices out of range are ignored |
+| U-RND-13 | Reorder helper: move up, down or to an index; indices out of range are ignored |
 | U-RND-14 | Virtual list: visible range for scroll positions at the top, middle and end; for an empty list; for a list shorter than the viewport |
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
 | U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, 100 ms later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |

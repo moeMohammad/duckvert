@@ -20,16 +20,6 @@ export function formatBytes(bytes: number): string {
   return `${v.toFixed(digits)} ${UNITS[i]}`;
 }
 
-export function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) return '—';
-  const s = Math.round(seconds);
-  const h = Math.floor(s / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  const r = s % 60;
-  if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
-  return `${m}:${String(r).padStart(2, '0')}`;
-}
-
 /** Percentage saved, clamped to 0–100. */
 export function savedPercent(input: number, output: number): number {
   if (!(input > 0) || !Number.isFinite(output) || output < 0) return 0;
@@ -37,23 +27,23 @@ export function savedPercent(input: number, output: number): number {
 }
 
 /**
- * Parse "25", "25 MB", "1.5GB", "800kb", "2,5 mb". A bare number means `defaultUnit`.
+ * Parse "25", "25 MB", "1.5GB", "800kb", "2,5 mb". A bare number means MB.
  * Returns bytes, or null when the text is not a positive size.
  */
-export function parseSize(text: string, defaultUnit: 'KB' | 'MB' | 'GB' = 'MB'): number | null {
+export function parseSize(text: string): number | null {
   const m = /^\s*(\d+(?:[.,]\d+)?)\s*([kmgt]?b)?\s*$/i.exec(text);
   if (!m) return null;
   const value = Number((m[1] ?? '').replace(',', '.'));
-  const unit = (m[2] ?? defaultUnit).toLowerCase();
+  const unit = (m[2] ?? 'MB').toLowerCase();
   const factor = FACTOR[unit];
   if (!factor || !(value > 0)) return null;
   const bytes = Math.round(value * factor);
   return bytes > 0 ? bytes : null;
 }
 
-/** Bytes back to text in the given unit (or the most natural one). */
-export function sizeText(bytes: number, unit?: 'KB' | 'MB' | 'GB'): string {
-  const u = unit ?? (bytes >= 1024 ** 3 ? 'GB' : bytes >= 1024 ** 2 ? 'MB' : 'KB');
+/** Bytes back to text in the most natural unit. */
+export function sizeText(bytes: number): string {
+  const u = bytes >= 1024 ** 3 ? 'GB' : bytes >= 1024 ** 2 ? 'MB' : 'KB';
   const v = bytes / (FACTOR[u.toLowerCase()] ?? 1);
   const s = Number.isInteger(v) ? String(v) : String(Number(v.toFixed(2)));
   return `${s} ${u}`;

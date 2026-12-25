@@ -6,11 +6,11 @@ import { ERROR_CODES, type Job, type JobEvent, WARNING_CODES } from '../../../sh
 import { isVisible, visibleValues } from '../../../shared/options.ts';
 import { routeKey } from '../../../shared/settings.ts';
 import { createFilesStore } from '../stores/files.ts';
-import { applyJobEvent, applyJobEvents, createJobsStore } from '../stores/jobs.ts';
-import { formatBytes, formatDuration, parseSize, savedPercent, sizeText } from './format.ts';
+import { applyJobEvents, createJobsStore } from '../stores/jobs.ts';
+import { formatBytes, parseSize, savedPercent, sizeText } from './format.ts';
 import { ERROR_MESSAGES, failureText, WARNING_MESSAGES } from './messages.ts';
 import { commonTargets, fieldsFor, initialOptions, targetsFor } from './routes.ts';
-import { createStore, watch } from './store.ts';
+import { createStore } from './store.ts';
 import { visibleRange } from './virtual.ts';
 
 const job = (id: string, extra: Partial<Job> = {}): Job => ({
@@ -32,25 +32,17 @@ const job = (id: string, extra: Partial<Job> = {}): Job => ({
   ...extra,
 });
 
-test('U-RND-01 store: subscribe, update, unsubscribe; a selector re-notifies only on change', () => {
+test('U-RND-01 store: subscribe, update, unsubscribe; an unchanged value does not notify', () => {
   const s = createStore({ a: 1, b: 1 });
   let all = 0;
-  const seenA: number[] = [];
   const off = s.subscribe(() => all++);
-  const offA = watch(
-    s,
-    (x) => x.a,
-    (a) => seenA.push(a),
-  );
   s.set((x) => ({ ...x, b: 2 }));
   s.set((x) => ({ ...x, a: 5 }));
+  s.set((x) => x);
   assert.equal(all, 2);
-  assert.deepEqual(seenA, [5]);
   off();
-  offA();
   s.set((x) => ({ ...x, a: 9 }));
   assert.equal(all, 2);
-  assert.deepEqual(seenA, [5]);
 });
 
 test('U-RND-02 jobs store: events in any valid order match the list snapshot', () => {
@@ -97,7 +89,7 @@ test('U-RND-16 jobs store applies a burst of events as one batch: one copy, one 
 test('U-RND-03 jobs store ignores updated for an unknown id', () => {
   const state = new Map([['1', job('1')]]);
   assert.equal(
-    applyJobEvent(state, { type: 'updated', id: 'x', patch: { status: 'done' } }),
+    applyJobEvents(state, [{ type: 'updated', id: 'x', patch: { status: 'done' } }]),
     state,
   );
 });
@@ -177,8 +169,6 @@ test('U-RND-09 formatting helpers', () => {
   assert.equal(formatBytes(0), '0 B');
   assert.equal(formatBytes(1536), '1.5 KB');
   assert.equal(formatBytes(5 * 1024 ** 2), '5.0 MB');
-  assert.equal(formatDuration(65), '1:05');
-  assert.equal(formatDuration(3725), '1:02:05');
   assert.equal(savedPercent(100, 25), 75);
   assert.equal(savedPercent(100, 150), 0);
   assert.equal(savedPercent(0, 10), 0);
@@ -273,16 +263,16 @@ test('U-RND-12 split modes give the expected page groups for a 10-page document'
   assert.equal(typeof g('every', { every: 0 }), 'string');
 });
 
-test('U-RND-13 reorder: up, down, first, last; out-of-range indices change nothing', async () => {
+test('U-RND-13 reorder: up, down, to an index; out-of-range indices change nothing', async () => {
   const { moveItem } = await import('./reorder.ts');
   const l = ['a', 'b', 'c', 'd'];
   assert.deepEqual(moveItem(l, 2, 'up'), ['a', 'c', 'b', 'd']);
   assert.deepEqual(moveItem(l, 1, 'down'), ['a', 'c', 'b', 'd']);
-  assert.deepEqual(moveItem(l, 3, 'first'), ['d', 'a', 'b', 'c']);
-  assert.deepEqual(moveItem(l, 0, 'last'), ['b', 'c', 'd', 'a']);
+  assert.deepEqual(moveItem(l, 3, 0), ['d', 'a', 'b', 'c']);
+  assert.deepEqual(moveItem(l, 0, 3), ['b', 'c', 'd', 'a']);
   assert.deepEqual(moveItem(l, 0, 'up'), l);
   assert.deepEqual(moveItem(l, 3, 'down'), l);
   assert.deepEqual(moveItem(l, 9, 'up'), l);
-  assert.deepEqual(moveItem(l, -1, 'first'), l);
+  assert.deepEqual(moveItem(l, -1, 0), l);
   assert.deepEqual(moveItem(l, 1, 3), ['a', 'c', 'd', 'b']);
 });

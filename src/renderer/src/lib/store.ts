@@ -25,22 +25,3 @@ export function createStore<T>(initial: T): Store<T> {
     },
   };
 }
-
-/**
- * Subscribe to a derived value; `listener` runs only when `select(state)` changes (by Object.is,
- * or by `equal` when given).
- */
-export function watch<T, S>(
-  store: Store<T>,
-  select: (state: T) => S,
-  listener: (value: S) => void,
-  equal: (a: S, b: S) => boolean = Object.is,
-): () => void {
-  let last = select(store.get());
-  return store.subscribe(() => {
-    const next = select(store.get());
-    if (equal(last, next)) return;
-    last = next;
-    listener(next);
-  });
-}
