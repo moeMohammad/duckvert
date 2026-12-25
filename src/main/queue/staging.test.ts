@@ -167,7 +167,10 @@ test('U-STG-08 several outputs go into <stem>/ with zero-padded names in order',
       join(dest, 'photo', 'photo-003.png'),
     ],
   );
-  assert.equal(readFileSync(join(dest, 'photo', 'photo-002.png'), 'utf8'), '2');
+  assert.deepEqual(
+    r.outputs.map((o) => readFileSync(o.path, 'utf8')),
+    ['1', '2', '3'],
+  );
   const again = await commitOutputs(req(dest, [stage(dir, 'q1.png'), stage(dir, 'q2.png')]));
   assert.equal(again.outputs[0]?.path, join(dest, 'photo (1)', 'photo-001.png'));
 

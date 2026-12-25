@@ -13,7 +13,7 @@ const MANAGED_PATHS = [INET, SECURITY];
 /** Port 9 (discard) on the loopback address: nothing listens, so every connection is refused. */
 const DEAD_PROXY = { host: '127.0.0.1', port: 9 };
 
-export const OFFLINE_SETTINGS: [string, string][] = [
+const OFFLINE_SETTINGS: [string, string][] = [
   // 1 = manual proxy settings. (With 0, or with a system setting and no system proxy, the
   // test document's requests went out.)
   ['ooInetProxyType', '1'],
@@ -26,7 +26,7 @@ export const OFFLINE_SETTINGS: [string, string][] = [
   ['ooInetNoProxy', ''],
 ];
 
-export const SECURITY_SETTINGS: [string, string][] = [
+const SECURITY_SETTINGS: [string, string][] = [
   // Blocks external links (including file: and Windows \\server\share UNC paths) in documents
   // outside trusted locations; Duckvert's private profile has no trusted locations.
   // Note: DisableActiveContent is omitted because LibreOffice 26.8 aborts on HTML <iframe> export.

@@ -24,12 +24,7 @@ import { createLibreOfficeManager } from './manager.ts';
 import { innerTarArgs, outerTarArgs } from './platform-linux.ts';
 import { attachArgs, detachArgs, dittoArgs, extractMac } from './platform-mac.ts';
 import { msiArgs, parseRegQuery, windowsBinary } from './platform-win.ts';
-import {
-  ensureOfflineProfile,
-  OFFLINE_SETTINGS,
-  offlineRegistry,
-  SECURITY_SETTINGS,
-} from './profile.ts';
+import { ensureOfflineProfile, offlineRegistry } from './profile.ts';
 
 const posix = process.platform === 'win32' ? 'POSIX scripts' : false;
 const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -787,7 +782,18 @@ test('U-AR-03 bad magic, a truncated header and a member past the end are reject
 
 test("U-LO-25 the profile sends LibreOffice's internet access to a closed local port, keeping other settings", async (t) => {
   const fresh = offlineRegistry(null);
-  for (const [name, value] of [...OFFLINE_SETTINGS, ...SECURITY_SETTINGS])
+  for (const [name, value] of [
+    ['ooInetProxyType', '1'],
+    ['ooInetHTTPProxyName', '127.0.0.1'],
+    ['ooInetHTTPProxyPort', '9'],
+    ['ooInetHTTPSProxyName', '127.0.0.1'],
+    ['ooInetHTTPSProxyPort', '9'],
+    ['ooInetFTPProxyName', '127.0.0.1'],
+    ['ooInetFTPProxyPort', '9'],
+    ['ooInetNoProxy', ''],
+    ['BlockUntrustedRefererLinks', 'true'],
+    ['DisableMacrosExecution', 'true'],
+  ])
     assert.ok(fresh.includes(`oor:name="${name}" oor:op="fuse"><value>${value}</value>`), name);
   assert.match(fresh, /^<\?xml[\s\S]*<oor:items[\s\S]*<\/oor:items>\n$/);
   const userChanged = fresh
