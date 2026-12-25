@@ -14,43 +14,42 @@ const EXPANDED = DESCRIPTORS.flatMap((d) =>
 );
 /** A valid input list for an expanded route: merge routes take at least two files. */
 const inputsFor = (e: { op: Op; from: string }) => (e.op === 'merge' ? [e.from, e.from] : [e.from]);
-const registered = new Set(DESCRIPTORS.map((d) => d.id));
 
-// One sample per row of CONVERSIONS.md: [op, from formats, to, converter, milestone that adds it].
-const SAMPLES: [Op, string[], string, string, string][] = [
-  ['convert', ['png'], 'jpg', 'image', 'M1'],
-  ['convert', ['heic'], 'png', 'image', 'M1'],
-  ['convert', ['svg'], 'webp', 'image', 'M1'],
-  ['convert', ['bmp'], 'ico', 'image', 'M1'],
-  ['compress', ['jpg'], 'jpg', 'image', 'M1'],
-  ['compress', ['png'], 'png', 'image', 'M1'],
-  ['convert', ['mkv'], 'mp4', 'video', 'M2'],
-  ['convert', ['wmv'], 'webm', 'video', 'M2'],
-  ['convert', ['mp4'], 'mp3', 'video', 'M2'],
-  ['compress', ['mp4'], 'mp4', 'video', 'M2'],
-  ['convert', ['mp4'], 'gif', 'gif', 'M2'],
-  ['convert', ['gif'], 'mp4', 'gif', 'M2'],
-  ['compress', ['gif'], 'gif', 'gif', 'M2'],
-  ['convert', ['flac'], 'mp3', 'audio', 'M2'],
-  ['convert', ['wma'], 'opus', 'audio', 'M2'],
-  ['compress', ['mp3'], 'mp3', 'audio', 'M2'],
-  ['convert', ['docx'], 'pdf', 'office', 'M3'],
-  ['convert', ['xls'], 'csv', 'office', 'M3'],
-  ['convert', ['pptx'], 'odp', 'office', 'M3'],
-  ['convert', ['png'], 'pdf', 'pdf-from-images', 'M4'],
-  ['merge', ['png', 'jpg'], 'pdf', 'pdf-from-images', 'M4'],
-  ['merge', ['pdf', 'pdf'], 'pdf', 'pdf-merge', 'M4'],
-  ['split', ['pdf'], 'pdf', 'pdf-split', 'M4'],
-  ['compress', ['pdf'], 'pdf', 'pdf-compress', 'M6'],
-  ['convert', ['pdf'], 'png', 'pdf-to-images', 'M4'],
-  ['convert', ['pdf'], 'txt', 'pdf-to-text', 'M4'],
-  ['convert', ['pdf'], 'docx', 'office', 'M4'],
-  ['convert', ['md'], 'html', 'markup', 'M5'],
-  ['convert', ['html'], 'pdf', 'markup', 'M5'],
-  ['convert', ['md'], 'docx', 'markup', 'M5'],
-  ['convert', ['csv'], 'json', 'data', 'M5'],
-  ['convert', ['xlsx'], 'csv', 'data', 'M5'],
-  ['convert', ['yaml'], 'xlsx', 'data', 'M5'],
+// One sample per row of CONVERSIONS.md: [op, from formats, to, converter].
+const SAMPLES: [Op, string[], string, string][] = [
+  ['convert', ['png'], 'jpg', 'image'],
+  ['convert', ['heic'], 'png', 'image'],
+  ['convert', ['svg'], 'webp', 'image'],
+  ['convert', ['bmp'], 'ico', 'image'],
+  ['compress', ['jpg'], 'jpg', 'image'],
+  ['compress', ['png'], 'png', 'image'],
+  ['convert', ['mkv'], 'mp4', 'video'],
+  ['convert', ['wmv'], 'webm', 'video'],
+  ['convert', ['mp4'], 'mp3', 'video'],
+  ['compress', ['mp4'], 'mp4', 'video'],
+  ['convert', ['mp4'], 'gif', 'gif'],
+  ['convert', ['gif'], 'mp4', 'gif'],
+  ['compress', ['gif'], 'gif', 'gif'],
+  ['convert', ['flac'], 'mp3', 'audio'],
+  ['convert', ['wma'], 'opus', 'audio'],
+  ['compress', ['mp3'], 'mp3', 'audio'],
+  ['convert', ['docx'], 'pdf', 'office'],
+  ['convert', ['xls'], 'csv', 'office'],
+  ['convert', ['pptx'], 'odp', 'office'],
+  ['convert', ['png'], 'pdf', 'pdf-from-images'],
+  ['merge', ['png', 'jpg'], 'pdf', 'pdf-from-images'],
+  ['merge', ['pdf', 'pdf'], 'pdf', 'pdf-merge'],
+  ['split', ['pdf'], 'pdf', 'pdf-split'],
+  ['compress', ['pdf'], 'pdf', 'pdf-compress'],
+  ['convert', ['pdf'], 'png', 'pdf-to-images'],
+  ['convert', ['pdf'], 'txt', 'pdf-to-text'],
+  ['convert', ['pdf'], 'docx', 'office'],
+  ['convert', ['md'], 'html', 'markup'],
+  ['convert', ['html'], 'pdf', 'markup'],
+  ['convert', ['md'], 'docx', 'markup'],
+  ['convert', ['csv'], 'json', 'data'],
+  ['convert', ['xlsx'], 'csv', 'data'],
+  ['convert', ['yaml'], 'xlsx', 'data'],
 ];
 
 test('U-REG-01 no duplicate (op, from, to) across all descriptors', () => {
@@ -69,10 +68,8 @@ test('U-REG-02 every descriptor has a runner with the same id, and the reverse',
   for (const r of RUNNERS) assert.equal((await r.load()).id, r.id);
 });
 
-for (const [op, from, to, converter, milestone] of SAMPLES) {
-  test(`U-REG-03 ${op} ${from.join('+')} → ${to} resolves to ${converter}`, {
-    skip: registered.has(converter) ? false : `converter ${converter} arrives in ${milestone}`,
-  }, () => {
+for (const [op, from, to, converter] of SAMPLES) {
+  test(`U-REG-03 ${op} ${from.join('+')} → ${to} resolves to ${converter}`, () => {
     assert.equal(registry.resolve(op, from, to).descriptor.id, converter);
   });
 }
@@ -91,10 +88,8 @@ test('U-REG-04 an unsupported pair gives unsupported-route', () => {
 test('U-REG-05 arity is enforced', () => {
   assert.throws(() => registry.resolve('convert', ['png', 'png'], 'jpg'));
   assert.throws(() => registry.resolve('convert', [], 'jpg'));
-  if (registered.has('pdf-merge')) {
-    assert.throws(() => registry.resolve('merge', ['pdf'], 'pdf'));
-    assert.throws(() => registry.resolve('merge', ['pdf', 'docx'], 'pdf'));
-  }
+  assert.throws(() => registry.resolve('merge', ['pdf'], 'pdf'));
+  assert.throws(() => registry.resolve('merge', ['pdf', 'docx'], 'pdf'));
 });
 
 test('U-REG-06 compress requires the target to equal the input format', () => {
@@ -102,9 +97,7 @@ test('U-REG-06 compress requires the target to equal the input format', () => {
   assert.throws(() => registry.resolve('compress', ['jpg'], 'webp'));
 });
 
-test('U-REG-07 lane: markup → docx is office, markup → pdf is light', {
-  skip: registered.has('markup') ? false : 'markup arrives in M5',
-}, () => {
+test('U-REG-07 lane: markup → docx is office, markup → pdf is light', () => {
   assert.equal(registry.resolve('convert', ['md'], 'docx').lane, 'office');
   assert.equal(registry.resolve('convert', ['md'], 'pdf').lane, 'light');
 });
