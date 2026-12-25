@@ -57,13 +57,7 @@ textarea {
     text-align: left;
     background: none;
     border: 0;
-    border-radius: var(--radius);
     padding: var(--size-2) var(--size-3);
-    cursor: pointer;
-
-    &:hover {
-      background: var(--bg-hover);
-    }
 
     &[aria-current="page"] {
       background: var(--bg-selected);
@@ -161,10 +155,6 @@ input[type="number"] {
 
 input[type="number"] {
   width: 7em;
-}
-
-.app {
-  height: 100vh;
 }
 
 .screen {
