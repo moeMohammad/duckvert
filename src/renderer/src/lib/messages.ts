@@ -111,7 +111,6 @@ export const UI = {
     checking: 'Checking…',
   },
   status: {
-    pending: 'Ready',
     queued: 'Waiting',
     'waiting-engine': 'Waiting for LibreOffice',
     running: 'Converting',
