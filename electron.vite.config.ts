@@ -15,17 +15,11 @@ export default defineConfig({
   preload: {
     build: {
       rolldownOptions: {
-        input: { index: resolve('src/preload/index.ts') },
         // A sandboxed preload cannot be an ES module.
         output: { format: 'cjs', entryFileNames: '[name].cjs' },
       },
     },
   },
-  renderer: {
-    root: 'src/renderer',
-    oxc: { jsx: { runtime: 'automatic' } },
-    build: {
-      rolldownOptions: { input: resolve('src/renderer/index.html') },
-    },
-  },
+  // Its entry, src/renderer/index.html, is the default; a missing section is a warning.
+  renderer: {},
 });
