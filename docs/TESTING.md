@@ -911,6 +911,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-CMP-04 | A format not offered in Compress shows the suggestion to convert instead |
 | E-PDF-01 | Merge three pdfs after reordering by keyboard: page order follows the list |
 | E-PDF-02 | Split with ranges; an invalid range shows an inline error and disables Start |
+| E-CMP-05 | A number field takes digits one by one; its limits apply when it is left, and an empty field goes back to the last number |
 | E-PDF-03 | Images to PDF with reordering and page size |
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |

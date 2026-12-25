@@ -1,5 +1,5 @@
 // The one generic form for every converter's options. No per-converter UI code exists.
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import {
   isVisible,
   type OptionField,
@@ -7,6 +7,50 @@ import {
   type OptionValues,
 } from '../../../shared/options.ts';
 import { SizeInput } from './size-input.tsx';
+
+type NumberField = Extract<OptionField, { kind: 'number' }>;
+
+/**
+ * What is typed stays as typed until the field is left: on the way to 800 there is an 8, which
+ * may be below the minimum. Only a number inside the limits is passed on.
+ */
+function NumberInput({
+  id,
+  field,
+  value,
+  onChange,
+}: {
+  id: string;
+  field: NumberField;
+  value: number;
+  onChange(v: number): void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const clamp = (n: number) => Math.min(field.max, Math.max(field.min, n));
+  const commit = () => {
+    if (draft !== null && draft !== '') onChange(clamp(Number(draft)));
+    setDraft(null);
+  };
+  return (
+    <input
+      id={id}
+      type="number"
+      min={field.min}
+      max={field.max}
+      step={field.step}
+      value={draft ?? value}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = e.target.valueAsNumber;
+        if (n === clamp(n)) onChange(n);
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+      }}
+    />
+  );
+}
 
 function Field({
   field,
@@ -39,17 +83,11 @@ function Field({
         <div className="field">
           <label htmlFor={id}>{field.label}</label>
           <div className="number-row">
-            <input
+            <NumberInput
               id={id}
-              type="number"
-              min={field.min}
-              max={field.max}
-              step={field.step}
+              field={field}
               value={typeof value === 'number' ? value : field.default}
-              onChange={(e) => {
-                const n = e.target.valueAsNumber;
-                if (Number.isFinite(n)) onChange(Math.min(field.max, Math.max(field.min, n)));
-              }}
+              onChange={onChange}
             />
             {field.unit && <span className="unit">{field.unit}</span>}
           </div>

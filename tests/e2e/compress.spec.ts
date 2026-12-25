@@ -85,3 +85,22 @@ test('E-CMP-04 a format not offered in Compress suggests converting instead', as
   await expect(run.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
   await expect(row('tone.wav')).toBeVisible();
 });
+
+test('E-CMP-05 a number is typed digit by digit without jumping to the minimum', async () => {
+  await settings().getByLabel('Compress by').selectOption('percent');
+  const percent = settings().getByLabel('Percentage of original');
+  for (const [typed, kept] of [
+    ['40', '40'],
+    ['25', '25'],
+    ['3', '5'],
+  ] as const) {
+    await percent.selectText();
+    await percent.pressSequentially(typed);
+    await expect(percent).toHaveValue(typed);
+    await percent.press('Tab');
+    await expect(percent, 'limits apply when the field is left').toHaveValue(kept);
+  }
+  await percent.fill('');
+  await percent.press('Tab');
+  await expect(percent, 'an empty field goes back to the last number').toHaveValue('5');
+});
