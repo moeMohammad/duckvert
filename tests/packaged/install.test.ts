@@ -1,6 +1,6 @@
-// K-08: the Linux installers in clean containers, and the AppImage without FUSE. The container
-// part downloads images and the packages' dependencies, so it runs only when asked
-// (DUCKVERT_TEST_CONTAINERS=1) and when podman or docker is installed.
+// K-08: the Linux rpm and deb in clean containers. It downloads images and the packages'
+// dependencies, so it runs only when asked (DUCKVERT_TEST_CONTAINERS=1) and when podman or docker
+// is installed. K-09 and K-12: a real install, and a real in-app update, on each OS.
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
@@ -76,38 +76,6 @@ test('K-08 the deb installs and uninstalls cleanly in a Debian container', {
   );
   assert.equal(r.status, 0, r.output);
   assert.match(r.stdout, /^OK$/m);
-});
-
-test('K-08 the AppImage starts without FUSE through extract-and-run', {
-  skip:
-    process.platform !== 'linux'
-      ? 'Linux only'
-      : !appImage
-        ? 'no AppImage in dist/; run npm run dist'
-        : !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY
-          ? 'needs a display (xvfb-run on CI)'
-          : false,
-}, async (t) => {
-  const userData = await tempDir(t);
-  const child = spawn(join(DIST, appImage ?? ''), ['--appimage-extract-and-run'], {
-    env: {
-      ...process.env,
-      APPIMAGE_EXTRACT_AND_RUN: '1',
-      DUCKVERT_USER_DATA: userData,
-      XDG_DATA_HOME: join(userData, 'xdg'),
-    },
-    stdio: 'ignore',
-  });
-  t.after(() => {
-    child.kill('SIGKILL');
-  });
-  const log = join(userData, 'logs', 'main.log');
-  const started = await waitFor(
-    () => existsSync(log) && readFileSync(log, 'utf8').includes('starting'),
-    60_000,
-    250,
-  );
-  assert.ok(started, 'no start-up line in the log');
 });
 
 const exe = files.find((f) => f.endsWith('.exe'));

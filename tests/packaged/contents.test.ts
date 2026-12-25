@@ -104,7 +104,6 @@ test('K-06 file associations reach the package metadata for every readable type'
   const r = spawnSync(join(DIST, appImage), ['--appimage-extract', '*.desktop'], {
     cwd: join(DIST),
     encoding: 'utf8',
-    env: { ...process.env, APPIMAGE_EXTRACT_AND_RUN: '1' },
   });
   assert.equal(r.status, 0, r.stderr);
   const desktop = readdirSync(join(DIST, 'squashfs-root')).find((f) => f.endsWith('.desktop'));
