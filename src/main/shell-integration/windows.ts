@@ -1,16 +1,12 @@
 // Windows: a per-user verb on every file type (HKCU\Software\Classes\*\shell\Duckvert), shown
 // only for readable extensions through AppliesTo. Written with reg.exe and argument arrays.
 // Explorer starts one process per selected file; single-instance intake batches them.
-import { win32 } from 'node:path';
 import { run } from '../../converters/lib/spawn.ts';
+import { parseRegQuery, regExe } from '../engines/libreoffice/platform-win.ts';
 import { ENTRY_LABEL, readableExtensions } from './catalogue.ts';
 import type { ShellIntegration } from './types.ts';
 
 export const VERB_KEY = 'HKCU\\Software\\Classes\\*\\shell\\Duckvert';
-
-export function regExe(env: Record<string, string | undefined>): string {
-  return win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe');
-}
 
 export function appliesTo(extensions: readonly string[] = readableExtensions()): string {
   return extensions.map((e) => `System.FileExtension:=.${e}`).join(' OR ');
@@ -40,12 +36,6 @@ export function statusArgs(): string[] {
   return ['query', `${VERB_KEY}\\command`, '/ve'];
 }
 
-/** The default value from `reg query … /ve` output, or null. */
-export function parseDefaultValue(stdout: string): string | null {
-  const m = /REG_SZ\s+(.+?)\s*$/m.exec(stdout);
-  return m?.[1] ?? null;
-}
-
 export interface WindowsEnv {
   env: Record<string, string | undefined>;
   execPath: string;
@@ -66,7 +56,7 @@ export function createWindowsIntegration(o: WindowsEnv): ShellIntegration {
   return {
     async status() {
       const r = await reg(statusArgs()).catch(() => ({ code: 1, stdout: '' }));
-      const value = r.code === 0 ? parseDefaultValue(r.stdout) : null;
+      const value = r.code === 0 ? parseRegQuery(r.stdout) : null;
       const enabled = value === commandValue(o.execPath);
       return {
         supported: true,

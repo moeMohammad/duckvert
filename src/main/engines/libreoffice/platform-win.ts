@@ -35,6 +35,11 @@ export function regQueryArgs(): string[] {
   return ['query', 'HKLM\\SOFTWARE\\LibreOffice\\UNO\\InstallPath', '/ve'];
 }
 
+export function regExe(env: Record<string, string | undefined>): string {
+  return win32.join(env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe');
+}
+
+/** The default value from `reg query … /ve` output, or null. */
 export function parseRegQuery(stdout: string): string | null {
   const m = /REG_SZ\s+(.+?)\s*$/m.exec(stdout);
   return m?.[1] ?? null;
@@ -42,8 +47,10 @@ export function parseRegQuery(stdout: string): string | null {
 
 export async function registryInstallPath(): Promise<string | null> {
   try {
-    const reg = win32.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'reg.exe');
-    const r = await run(reg, regQueryArgs(), { captureStdout: true, timeoutMs: 5000 });
+    const r = await run(regExe(process.env), regQueryArgs(), {
+      captureStdout: true,
+      timeoutMs: 5000,
+    });
     return parseRegQuery(r.stdout);
   } catch {
     return null;
