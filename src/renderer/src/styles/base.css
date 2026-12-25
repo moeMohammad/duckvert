@@ -495,7 +495,8 @@ textarea.log {
   cursor: grab;
 }
 
-.tool-options {
+.tool-options,
+.compress-settings {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: var(--size-2) var(--size-3);
@@ -504,12 +505,6 @@ textarea.log {
     cursor: pointer;
     font-weight: 600;
   }
-}
-
-.compress-settings {
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: var(--size-2) var(--size-3);
 }
 
 .licences textarea {
