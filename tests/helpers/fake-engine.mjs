@@ -65,8 +65,6 @@ for (let i = 0; i < args.length; i++) {
     case '--exit':
       exitCode = Number(args[++i]);
       break;
-    default:
-      break;
   }
 }
 process.exitCode = exitCode;

@@ -121,8 +121,6 @@ export function parseProbe(json: unknown): MediaInfo {
       case 'subtitle':
         subtitles.push({ index, codec, text: TEXT_SUBTITLES.has(codec) });
         break;
-      default:
-        break;
     }
   }
   const duration = num(format.duration);

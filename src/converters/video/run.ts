@@ -1,5 +1,4 @@
 // Video → video (with stream copy where the container allows), video → audio, compress video.
-import { rm } from 'node:fs/promises';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { AUDIO_WRITE } from '../../shared/media-options.ts';
 import { levelOf, VIDEO_LEVELS } from '../lib/compress-levels.ts';
@@ -118,7 +117,6 @@ async function sizedVideo(
   let warnings: Warning[] = [];
   const r = await encodeToSize(
     async (videoKbps) => {
-      await rm(out, { force: true });
       warnings = await encodeAtBitrate(req, ctx, info, to, sized, out, { videoKbps, ...scaled });
       return sizeOf(out);
     },

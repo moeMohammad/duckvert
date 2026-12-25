@@ -69,10 +69,7 @@ async function toGif(
     if (maxBytes === null || size <= maxBytes) break;
   }
   if (!best) throw new ConvertError('internal', 'No GIF was written.');
-  if (best.path !== out) {
-    await rm(out, { force: true });
-    await rename(best.path, out);
-  }
+  if (best.path !== out) await rename(best.path, out);
   const warnings =
     maxBytes !== null && best.size > maxBytes ? [missedWarning(maxBytes, best.size)] : [];
   return { out, warnings };

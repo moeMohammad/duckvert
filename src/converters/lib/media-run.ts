@@ -36,7 +36,6 @@ export async function encode(
   const parser = progressParser(duration, (f, note) => ctx.progress(f, note), pass);
   await runEngine(ctx, ctx.engines.ffmpeg, [...ffmpegInputFor(input, format), ...outputArgs], {
     onStdout: (t) => parser.push(t),
-    errorCode: 'engine-failed',
   });
 }
 

@@ -43,7 +43,6 @@ export async function runSoffice(
       }),
       {
         timeoutMs: ctx.engines.officeTimeoutMs ?? DEFAULT_OFFICE_TIMEOUT_MS,
-        errorCode: 'engine-failed',
         // soffice exits 1 for a document it cannot open; the output check below decides.
         allowExitCodes: [0, 1],
         captureStdout: true,
