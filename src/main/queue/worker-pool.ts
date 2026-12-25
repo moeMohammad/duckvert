@@ -37,9 +37,6 @@ export interface PoolOptions {
   killTree(pid: number): void;
   host?: Host;
   log?: { warn(message: string, data?: unknown): void };
-  idleMs?: number;
-  readyTimeoutMs?: number;
-  cancelTimeoutMs?: number;
 }
 
 export interface WorkerPool {
@@ -102,9 +99,6 @@ function isWorkerMessage(m: unknown): m is WorkerToMain {
 }
 
 export function createWorkerPool(options: PoolOptions): WorkerPool {
-  const idleMs = options.idleMs ?? IDLE_MS;
-  const readyTimeoutMs = options.readyTimeoutMs ?? READY_TIMEOUT_MS;
-  const cancelTimeoutMs = options.cancelTimeoutMs ?? CANCEL_TIMEOUT_MS;
   const slots = new Set<Slot>();
 
   const settle = (slot: Slot, job: ActiveJob, result: WorkerResult) => {
@@ -119,7 +113,7 @@ export function createWorkerPool(options: PoolOptions): WorkerPool {
 
   const armIdle = (slot: Slot) => {
     if (slot.idleTimer) clearTimeout(slot.idleTimer);
-    slot.idleTimer = setTimeout(() => destroy(slot), idleMs);
+    slot.idleTimer = setTimeout(() => destroy(slot), IDLE_MS);
   };
 
   const destroy = (slot: Slot) => {
@@ -244,7 +238,7 @@ export function createWorkerPool(options: PoolOptions): WorkerPool {
           error: { code: 'internal', message: 'The conversion process did not start.' },
         });
       destroy(slot);
-    }, readyTimeoutMs);
+    }, READY_TIMEOUT_MS);
     return slot;
   };
 
@@ -282,7 +276,7 @@ export function createWorkerPool(options: PoolOptions): WorkerPool {
             // Settling first marks the job done, so the exit that follows the kill is not a crash.
             settle(owner, job, { ok: false, error: { code: 'cancelled', message: 'Cancelled.' } });
             destroy(owner);
-          }, cancelTimeoutMs);
+          }, CANCEL_TIMEOUT_MS);
         },
       };
     },
