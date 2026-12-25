@@ -43,7 +43,7 @@ function isDescriptorTarget(target: string): boolean {
   );
 }
 
-test('P-IMP-01 import boundaries from IMPLEMENTATION.md section 2 hold', () => {
+test('P-IMP-01/02/03 import boundaries from IMPLEMENTATION.md section 2 hold', () => {
   for (const file of files) {
     if (file.isTest) continue;
     const a = area(file.rel);
@@ -98,6 +98,11 @@ test('P-IMP-01 import boundaries from IMPLEMENTATION.md section 2 hold', () => {
             assert.ok(target.startsWith('src/shared/'), `preload imports shared only: ${where}`);
           break;
         case 'renderer':
+          assert.ok(!isNodeImport(spec), `the renderer never imports Node: ${where}`);
+          assert.ok(
+            packageName(spec) !== 'electron',
+            `the renderer never imports Electron: ${where}`,
+          );
           if (target) {
             assert.ok(
               target.startsWith('src/renderer/') ||
@@ -110,34 +115,6 @@ test('P-IMP-01 import boundaries from IMPLEMENTATION.md section 2 hold', () => {
         default:
           break;
       }
-    }
-  }
-});
-
-test('P-IMP-02 renderer and shared never import node:* or electron', () => {
-  for (const file of files) {
-    if (file.isTest) continue;
-    const a = area(file.rel);
-    if (a !== 'renderer' && a !== 'shared' && a !== 'descriptor' && a !== 'converter-types')
-      continue;
-    for (const ref of importsOf(file.text)) {
-      assert.ok(!isNodeImport(ref.specifier), `${file.rel} imports ${ref.specifier}`);
-      assert.ok(packageName(ref.specifier) !== 'electron', `${file.rel} imports electron`);
-    }
-  }
-});
-
-test('P-IMP-03 main never imports runners', () => {
-  for (const file of files) {
-    if (area(file.rel) !== 'main' || file.isTest) continue;
-    for (const ref of importsOf(file.text)) {
-      const target = resolveRel(file, ref.specifier) ?? '';
-      assert.ok(!target.endsWith('runners.ts'), `${file.rel} imports runners.ts`);
-      assert.ok(!/\/run\.ts$/.test(target), `${file.rel} imports a run.ts`);
-      assert.ok(
-        !target.startsWith('src/converters/lib/') || target === SPAWN,
-        `${file.rel} imports converter internals`,
-      );
     }
   }
 });
