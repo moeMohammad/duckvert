@@ -32,9 +32,12 @@ const canUnshare = linux && spawnSync('unshare', ['-rm', 'true']).status === 0;
 const NO_UNSHARE = linux ? 'unshare (user namespaces) is not available' : 'Linux only';
 const isRoot = typeof process.getuid === 'function' && process.getuid() === 0;
 
-/** Runs tests/helpers/ns-child.ts inside a new user, mount and network namespace. */
-function inNamespace(setup: string, args: string[]) {
-  return spawnSync(
+/**
+ * Runs tests/helpers/ns-child.ts inside a new user, mount and network namespace, after the shell
+ * commands in `setup` (which see the child's arguments from "$2" on), and returns what it printed.
+ */
+function inNamespace<T>(setup: string, args: string[]): T {
+  const r = spawnSync(
     'unshare',
     [
       '-rmn',
@@ -45,9 +48,13 @@ function inNamespace(setup: string, args: string[]) {
       join(REPO_ROOT, 'tests', 'helpers', 'ns-child.ts'),
       ...args,
     ],
-    { encoding: 'utf8', timeout: 300_000, cwd: REPO_ROOT },
+    { encoding: 'utf8', timeout: 240_000, cwd: REPO_ROOT },
   );
+  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
+  return JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '') as T;
 }
+
+type Converted = { name: string; status: string; error?: string }[];
 
 test('S-08 with no network at all, a route of every converter still works', {
   skip: canUnshare ? false : NO_UNSHARE,
@@ -63,13 +70,7 @@ test('S-08 with no network at all, a route of every converter still works', {
     ['people.csv', 'csv', 'xlsx'],
     ['markup/doc.md', 'md', 'html'],
   ];
-  const r = inNamespace('', ['convert', dir, JSON.stringify(cases)]);
-  assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-  const results = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '[]') as {
-    name: string;
-    status: string;
-    error?: string;
-  }[];
+  const results = inNamespace<Converted>('', ['convert', dir, JSON.stringify(cases)]);
   assert.equal(results.length, cases.length);
   for (const x of results) assert.equal(x.status, 'done', `${x.name}: ${x.error}`);
   // Inside the namespace there is no interface but loopback: any connection attempt would have
@@ -188,29 +189,10 @@ test('R-13 when the disk fills up, the job fails with disk-full and frees what i
   const small = join(dir, 'small');
   mkdirSync(small);
   // A 3 MB file system: the 8000×8000 PNG (a few KB) fits, its 192 MB BMP does not.
-  const run = spawnSync(
-    'unshare',
-    [
-      '-rm',
-      'sh',
-      '-ec',
-      'mount -t tmpfs -o size=3m tmpfs "$1"; shift; exec "$@"',
-      'sh',
-      small,
-      process.execPath,
-      join(REPO_ROOT, 'tests', 'helpers', 'ns-child.ts'),
-      'disk-full',
-      small,
-      fixture('huge-8000.png'),
-    ],
-    { encoding: 'utf8', timeout: 240_000, cwd: REPO_ROOT },
+  const result = inNamespace<{ status: string; code?: string; left: string[] }>(
+    'mount -t tmpfs -o size=3m tmpfs "$3"',
+    ['disk-full', small, fixture('huge-8000.png')],
   );
-  assert.equal(run.status, 0, `${run.stdout}\n${run.stderr}`);
-  const result = JSON.parse(run.stdout.trim().split('\n').at(-1) ?? '{}') as {
-    status: string;
-    code?: string;
-    left: string[];
-  };
   assert.equal(result.status, 'failed');
   assert.equal(result.code, 'disk-full');
   assert.deepEqual(result.left, ['huge.png'], 'only the source remains on the full disk');
@@ -236,33 +218,11 @@ test('X-LNX-02 output is not staged in /tmp: conversions work with /tmp read-onl
       ['text.pdf', 'pdf', 'png'],
       ['people.csv', 'csv', 'xlsx'],
     ];
-    const r = spawnSync(
-      'unshare',
-      [
-        '-rm',
-        'sh',
-        '-ec',
-        'mount -t tmpfs -o ro tmpfs /tmp; exec "$@"',
-        'sh',
-        process.execPath,
-        join(REPO_ROOT, 'tests', 'helpers', 'ns-child.ts'),
-        'convert',
-        work,
-        JSON.stringify(cases),
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 240_000,
-        cwd: REPO_ROOT,
-        env: { ...process.env, TMPDIR: '/tmp' },
-      },
-    );
-    assert.equal(r.status, 0, `${r.stdout}\n${r.stderr}`);
-    const results = JSON.parse(r.stdout.trim().split('\n').at(-1) ?? '[]') as {
-      name: string;
-      status: string;
-      error?: string;
-    }[];
+    const results = inNamespace<Converted>('mount -t tmpfs -o ro tmpfs /tmp; export TMPDIR=/tmp', [
+      'convert',
+      work,
+      JSON.stringify(cases),
+    ]);
     for (const x of results) assert.equal(x.status, 'done', `${x.name}: ${x.error}`);
   } finally {
     rmSync(work, { recursive: true, force: true });
