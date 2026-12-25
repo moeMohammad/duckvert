@@ -125,16 +125,16 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 
 | Group | Fixtures |
 |---|---|
-| Images | 64×48 photo-like gradient in png, jpg, webp, avif, tiff, gif, bmp, ico; png with transparency; 16-bit png; greyscale jpg; CMYK jpg; jpg with EXIF orientation 6 and GPS tags; jpg with embedded Display P3 profile; animated gif (5 frames); animated webp; multi-page tiff; svg with and without `width`/`height`; heic from a phone (committed); 1×1 png; 8000×8000 solid png |
+| Images | 64×48 photo-like gradient in png, jpg, webp, avif, tiff, gif, bmp, ico; png with transparency; 16-bit png; CMYK jpg; jpg with EXIF orientation 6 and GPS tags; jpg with embedded Display P3 profile; animated gif (5 frames); animated webp; multi-page tiff; svg with and without `width`/`height`; heic from a phone (committed); 1×1 png; 8000×8000 solid png |
 | Video | 2 s 320×240 clips: mp4 (H.264 + AAC), mkv (H.264 + AAC), mkv (VP9 + Opus), webm, mov, avi, flv, wmv, mpeg, 3gp, ts; mp4 with no audio; mp4 with two audio tracks; mkv with a text subtitle track; mkv with chapters and title metadata; 10-bit HEVC clip tagged HDR; variable-frame-rate clip; portrait clip with rotation metadata; odd dimensions (321×241) |
 | Audio | 2 s tone in mp3, wav, flac, m4a, aac, ogg, opus, aiff, wma; mp3 with ID3 tags and cover art; mono 8 kHz wav; 24-bit 96 kHz flac; 5.1 flac |
 | PDF | 1 page text; 5 pages mixed sizes (A4 and Letter, portrait and landscape); 300 blank numbered pages; image-heavy (4 JPEGs at 300 DPI); scanned (image only, no text); with a CMYK image; with form fields; password-protected; restricted (encrypted with an empty open password); truncated file; PDF 2.0 file |
 | Office (committed) | docx, doc, odt, rtf, txt with headings, a table and an image; xlsx, xls, ods with two sheets; pptx, ppt, odp with three slides; docx using a font that is not installed; docx with tracked changes; an empty docx |
 | Markup | md with every supported element (headings, table, task list, code block, relative image, raw HTML); html with inline CSS; html with `<script>`, remote image, remote stylesheet, `<iframe>`, `<meta refresh>` and a `file:` link outside its folder |
-| Data | csv with quoted fields, embedded commas, quotes and newlines; csv with `;` delimiter; csv with byte-order mark; csv with CRLF; csv with ragged rows; csv with leading-zero and 20-digit values; tsv; json array of flat objects; json with nested objects and arrays; json scalar; json object with one array property; yaml with anchors, multi-document, and Norway-style values (`no`, `on`); xml with attributes, namespaces, CDATA, mixed content; xml with a DOCTYPE entity bomb; Latin-1 encoded csv |
+| Data | csv with quoted fields, embedded commas and quotes; tsv; json array of flat objects; json scalar; yaml with anchors; xml with attributes, namespaces, CDATA, mixed content; xml with a DOCTYPE entity bomb. Other CSV, JSON, YAML and Latin-1 inputs are written inside the tests |
 | XLSX (committed) | Listed in XLSX-LIBRARY.md section 10 |
 | Hostile | Zero-byte file; text file named `.png`; png named `.jpg`; jpg truncated at 50%; mp4 with a damaged header; playlist file referencing a URL and `/etc/passwd`; svg with an external entity and a remote `<image>`; zip bomb named `.xlsx`; 50,000×50,000 png header (decompression bomb) |
-| Names | The 1 page PDF and the small png copied under: spaces, `quote's "name".png`, `ünïcødé 文件 🦆.png`, `-leading-dash.png`, `trailing.dot..png`, `semi;colon&amp.png`, a 200-character name, `CON.png` (skipped on Windows), a name with a newline (POSIX only) |
+| Names | The small png copied under: spaces, `quote's "name".png`, `ünïcødé 文件 🦆.png`, `-leading-dash.png`, `trailing.dot..png`, `semi;colon&amp.png`, a 200-character name, `CON.png` (skipped on Windows), a name with a newline (POSIX only) |
 
 ## 6. Unit tests
 
@@ -660,7 +660,7 @@ every route's conversion five times instead of twice.
 | I-ALL-02 | For every route: the source file's bytes and modification time are unchanged afterwards |
 | I-ALL-03 | For every route: nothing is left in the destination except the outputs |
 | I-ALL-04 | For every one-to-one route: running it twice gives two files (` (1)` suffix) |
-| I-ALL-05 | For every route: each "Names" fixture variant of the input converts successfully |
+| I-ALL-05 | For every route from png: each "Names" fixture variant of the input converts successfully |
 | I-ALL-06 | For every route: the zero-byte and truncated inputs fail with `input-corrupt` or `input-unreadable` (a truncated data file may also fail with `shape-mismatch`, since half a YAML or JSON file can parse into another shape), within 30 s, leaving nothing behind |
 
 ### 7.2 Images

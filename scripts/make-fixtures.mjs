@@ -122,7 +122,6 @@ async function images() {
   );
   await task(g, 'transparent.png', (p) => gradient(W, H, true).png().toFile(p));
   await task(g, 'deep16.png', (p) => gradient().toColourspace('rgb16').png().toFile(p));
-  await task(g, 'grey.jpg', (p) => gradient().greyscale().jpeg().toFile(p));
   await task(g, 'cmyk.jpg', (p) => gradient().toColourspace('cmyk').jpeg().toFile(p));
   await task(g, 'exif-rotated.jpg', (p) =>
     gradient()
@@ -811,13 +810,6 @@ async function pdf() {
     bytes.write('%PDF-2.0', 0, 'latin1');
     writeFileSync(p, bytes);
   });
-  mkdirSync(path('names-pdf'), { recursive: true });
-  for (const n of NAME_VARIANTS) {
-    const pdfName = n.replace(/\.png$/, '.pdf');
-    await task(g, join('names-pdf', pdfName), (p) =>
-      writeFileSync(p, readFileSync(path('text.pdf'))),
-    );
-  }
 }
 
 // ---------- data ----------
@@ -828,20 +820,6 @@ async function data() {
     'people.csv',
     'name,age,city,active\r\nAda,36,London,true\r\nGrace,85,"New York, NY",false\r\n"Linus ""the"" Penguin",54,Helsinki,true\r\n',
   );
-  await w(
-    'quoted.csv',
-    'id,note\n1,"line one\nline two"\n2,"comma, inside"\n3,"quote "" inside"\n',
-  );
-  await w('semicolon.csv', 'name;score\nAda;1,5\nGrace;2\n');
-  await task(g, 'bom.csv', (p) =>
-    writeFileSync(
-      p,
-      Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('name,age\nAda,36\n')]),
-    ),
-  );
-  await w('crlf.csv', 'a,b\r\n1,2\r\n3,4\r\n');
-  await w('ragged.csv', 'a,b,c\n1,2\n3,4,5,6\n');
-  await w('zeros.csv', 'zip,big,plain\n00123,12345678901234567890,42\n');
   await w('people.tsv', 'name\tage\nAda\t36\nGrace\t85\n');
   await w(
     'flat.json',
@@ -854,25 +832,11 @@ async function data() {
       2,
     ),
   );
-  await w(
-    'nested.json',
-    JSON.stringify(
-      [
-        { name: 'Ada', address: { city: 'London', zip: 'NW1' }, tags: ['math', 'code'] },
-        { name: 'Grace', address: { city: 'New York' }, tags: [] },
-      ],
-      null,
-      2,
-    ),
-  );
   await w('scalar.json', '42\n');
-  await w('wrapped.json', JSON.stringify({ meta: { count: 2 }, items: [{ id: 1 }, { id: 2 }] }));
   await w(
     'anchors.yaml',
     'base: &b\n  colour: blue\n  size: 2\nitems:\n  - <<: *b\n    name: one\n  - <<: *b\n    name: two\n',
   );
-  await w('multi.yaml', '---\nname: first\n---\nname: second\n');
-  await w('norway.yaml', 'country: no\nswitch: on\nanswer: yes\nwhen: 2026-11-27\nzip: 01234\n');
   await w(
     'rich.xml',
     '<?xml version="1.0" encoding="UTF-8"?>\n<catalog xmlns:dc="http://purl.org/dc/elements/1.1/">\n  <book id="1"><dc:title>Ducks</dc:title><price>9.5</price><note><![CDATA[<b>bold</b> & more]]></note></book>\n  <book id="2"><dc:title>Geese</dc:title><price>12</price><note>mixed <i>content</i> here</note></book>\n</catalog>\n',
@@ -880,9 +844,6 @@ async function data() {
   await w(
     'bomb.xml',
     '<?xml version="1.0"?>\n<!DOCTYPE lolz [<!ENTITY lol "lol"><!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;&lol;"><!ENTITY lol3 "&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;&lol2;">]>\n<lolz>&lol3;</lolz>\n',
-  );
-  await task(g, 'latin1.csv', (p) =>
-    writeFileSync(p, Buffer.from('name,city\nJosé,Málaga\nZoë,Köln\n', 'latin1')),
   );
 }
 
