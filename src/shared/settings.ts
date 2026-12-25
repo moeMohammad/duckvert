@@ -1,6 +1,6 @@
 // Settings schema, defaults and field-by-field checking. Shared so the renderer and main agree.
 import type { OptionValue } from './options.ts';
-import { isAbsolutePath, isPlainObject } from './validate.ts';
+import { boolean, type Check, isAbsolutePath, isPlainObject, oneOf } from './validate.ts';
 
 export type Theme = 'system' | 'light' | 'dark';
 export type ConflictRule = 'rename' | 'overwrite' | 'skip';
@@ -54,15 +54,9 @@ export function lightLimit(setting: 'auto' | number, cores: number): number {
 
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(n)));
 
-type FieldResult<T> = { ok: true; value: T } | { ok: false; error: string };
-
 const fields = {
-  theme(v: unknown): FieldResult<Theme> {
-    return v === 'system' || v === 'light' || v === 'dark'
-      ? { ok: true, value: v }
-      : { ok: false, error: 'theme must be system, light or dark' };
-  },
-  output(v: unknown): FieldResult<OutputSetting> {
+  theme: oneOf(['system', 'light', 'dark']),
+  output(v: unknown): Check<OutputSetting> {
     if (!isPlainObject(v)) return { ok: false, error: 'output must be an object' };
     if (v.mode === 'beside-source') return { ok: true, value: { mode: 'beside-source' } };
     if (v.mode === 'folder') {
@@ -73,12 +67,8 @@ const fields = {
     }
     return { ok: false, error: 'output.mode must be beside-source or folder' };
   },
-  onConflict(v: unknown): FieldResult<ConflictRule> {
-    return v === 'rename' || v === 'overwrite' || v === 'skip'
-      ? { ok: true, value: v }
-      : { ok: false, error: 'onConflict must be rename, overwrite or skip' };
-  },
-  concurrency(v: unknown): FieldResult<Settings['concurrency']> {
+  onConflict: oneOf(['rename', 'overwrite', 'skip']),
+  concurrency(v: unknown): Check<Settings['concurrency']> {
     if (!isPlainObject(v)) return { ok: false, error: 'concurrency must be an object' };
     let light: 'auto' | number;
     if (v.light === 'auto') light = 'auto';
@@ -91,12 +81,8 @@ const fields = {
     const heavy = clamp(v.heavy, 1, 2) as 1 | 2;
     return { ok: true, value: { light, heavy } };
   },
-  notifyOnFinish(v: unknown): FieldResult<boolean> {
-    return typeof v === 'boolean'
-      ? { ok: true, value: v }
-      : { ok: false, error: 'notifyOnFinish must be true or false' };
-  },
-  libreoffice(v: unknown): FieldResult<Settings['libreoffice']> {
+  notifyOnFinish: boolean,
+  libreoffice(v: unknown): Check<Settings['libreoffice']> {
     if (!isPlainObject(v)) return { ok: false, error: 'libreoffice must be an object' };
     const p = v.customPath;
     if (p !== null && (typeof p !== 'string' || !isAbsolutePath(p) || p.includes('\0'))) {
@@ -110,19 +96,19 @@ const fields = {
       value: { customPath: p, timeoutSeconds: clamp(v.timeoutSeconds, TIMEOUT_MIN, TIMEOUT_MAX) },
     };
   },
-  integration(v: unknown): FieldResult<Settings['integration']> {
+  integration(v: unknown): Check<Settings['integration']> {
     if (!isPlainObject(v) || typeof v.contextMenu !== 'boolean') {
       return { ok: false, error: 'integration.contextMenu must be true or false' };
     }
     return { ok: true, value: { contextMenu: v.contextMenu } };
   },
-  updates(v: unknown): FieldResult<Settings['updates']> {
+  updates(v: unknown): Check<Settings['updates']> {
     if (!isPlainObject(v) || typeof v.autoCheck !== 'boolean') {
       return { ok: false, error: 'updates.autoCheck must be true or false' };
     }
     return { ok: true, value: { autoCheck: v.autoCheck } };
   },
-  lastOptions(v: unknown): FieldResult<Settings['lastOptions']> {
+  lastOptions(v: unknown): Check<Settings['lastOptions']> {
     if (!isPlainObject(v)) return { ok: false, error: 'lastOptions must be an object' };
     const out: Settings['lastOptions'] = {};
     const keys = Object.keys(v).filter((k) =>
@@ -155,7 +141,7 @@ export function sanitizeSettings(raw: unknown): Settings {
   if (!isPlainObject(raw)) return out;
   for (const key of KEYS) {
     if (!Object.hasOwn(raw, key)) continue;
-    const r = fields[key](raw[key]);
+    const r = fields[key](raw[key], key);
     if (r.ok) (out as unknown as Record<string, unknown>)[key] = r.value;
   }
   return out;
@@ -170,7 +156,7 @@ export function applySettingsPatch(
   const next = structuredClone(current) as unknown as Record<string, unknown>;
   for (const key of Object.keys(patch)) {
     if (!(KEYS as string[]).includes(key)) return { ok: false, error: `unknown setting "${key}"` };
-    const r = fields[key as Key](patch[key]);
+    const r = fields[key as Key](patch[key], key);
     if (!r.ok) return { ok: false, error: r.error };
     next[key] = r.value;
   }
