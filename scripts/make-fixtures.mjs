@@ -491,54 +491,24 @@ async function video() {
     '1:a',
     '-shortest',
   ];
-  await task(g, 'hq.mp4', (p) =>
-    ffmpeg([
-      ...HQ,
-      '-c:v',
-      'libx264',
-      '-crf',
-      '10',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '192k',
-      p,
-    ]),
-  );
-  await task(g, 'hq.mkv', (p) =>
-    ffmpeg([
-      ...HQ,
-      '-c:v',
-      'libx264',
-      '-crf',
-      '10',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '192k',
-      p,
-    ]),
-  );
-  await task(g, 'hq.mov', (p) =>
-    ffmpeg([
-      ...HQ,
-      '-c:v',
-      'libx264',
-      '-crf',
-      '10',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-b:a',
-      '192k',
-      p,
-    ]),
-  );
+  for (const ext of ['mp4', 'mkv', 'mov']) {
+    await task(g, `hq.${ext}`, (p) =>
+      ffmpeg([
+        ...HQ,
+        '-c:v',
+        'libx264',
+        '-crf',
+        '10',
+        '-pix_fmt',
+        'yuv420p',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '192k',
+        p,
+      ]),
+    );
+  }
   await task(g, 'hq.webm', (p) =>
     ffmpeg([
       ...HQ,
