@@ -451,16 +451,18 @@ export function createQueue(deps: QueueDeps): Queue {
     }
   };
 
+  const cancel = (ids: string[] | 'all') => {
+    const targets = ids === 'all' ? [...order] : ids;
+    for (const id of targets) {
+      const it = jobs.get(id);
+      if (it) cancelOne(it);
+    }
+    checkDrained();
+  };
+
   return {
     enqueue,
-    cancel(ids) {
-      const targets = ids === 'all' ? [...order] : ids;
-      for (const id of targets) {
-        const it = jobs.get(id);
-        if (it) cancelOne(it);
-      }
-      checkDrained();
-    },
+    cancel,
     async retry(ids) {
       const specs: JobSpec[] = [];
       for (const id of ids) {
@@ -528,11 +530,7 @@ export function createQueue(deps: QueueDeps): Queue {
           clearTimeout(timer);
           resolve();
         });
-        for (const id of [...order]) {
-          const it = jobs.get(id);
-          if (it) cancelOne(it);
-        }
-        checkDrained();
+        cancel('all');
       });
     },
     activeCount: () => unfinished,
