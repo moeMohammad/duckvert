@@ -113,6 +113,19 @@ test('K-09 Windows: silent per-user install and uninstall; the right-click key g
   assert.notEqual(spawnSync(reg, ['query', key]).status, 0, 'the right-click key is still there');
 });
 
+function startAppImage(path: string, userData: string) {
+  return spawn(path, ['--appimage-extract-and-run'], {
+    env: {
+      ...process.env,
+      APPIMAGE: path,
+      APPIMAGE_EXTRACT_AND_RUN: '1',
+      DUCKVERT_USER_DATA: userData,
+      XDG_DATA_HOME: join(userData, 'xdg'),
+    },
+    stdio: 'ignore',
+  });
+}
+
 test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
   skip:
     process.platform === 'darwin'
@@ -220,16 +233,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
     copyFileSync(join(DIST, appImage ?? ''), staged);
     await chmod(current, 0o755);
     const ud1 = await tempDir(t);
-    const first = spawn(current, ['--appimage-extract-and-run'], {
-      env: {
-        ...process.env,
-        APPIMAGE: current,
-        APPIMAGE_EXTRACT_AND_RUN: '1',
-        DUCKVERT_USER_DATA: ud1,
-        XDG_DATA_HOME: join(ud1, 'xdg'),
-      },
-      stdio: 'ignore',
-    });
+    const first = startAppImage(current, ud1);
     try {
       const up1 = await waitForLog(ud1, 'starting', 60_000);
       assert.ok(up1, 'initial AppImage did not start');
@@ -253,16 +257,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
       await killTreeAndWait(first);
     }
     const ud2 = await tempDir(t);
-    const second = spawn(current, ['--appimage-extract-and-run'], {
-      env: {
-        ...process.env,
-        APPIMAGE: current,
-        APPIMAGE_EXTRACT_AND_RUN: '1',
-        DUCKVERT_USER_DATA: ud2,
-        XDG_DATA_HOME: join(ud2, 'xdg'),
-      },
-      stdio: 'ignore',
-    });
+    const second = startAppImage(current, ud2);
     try {
       const up2 = await waitForLog(ud2, 'starting', 60_000);
       assert.ok(up2, 'replaced AppImage did not start');
