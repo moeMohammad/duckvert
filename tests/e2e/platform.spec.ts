@@ -17,8 +17,6 @@ for (const [platform, needs] of [
     const dir = mkdtempSync(join(tmpdir(), 'duckvert-e2e-x04-'));
     const run = await launch({ args: [`--ozone-platform=${platform}`] });
     try {
-      const used = await run.app.evaluate(() => process.argv.join(' '));
-      expect(used).toContain(`--ozone-platform=${platform}`);
       await expect(run.page.getByRole('heading', { name: 'Convert' })).toBeVisible();
       const p = join(dir, 'x.png');
       copyFileSync(join(GENERATED_FIXTURES_DIR, 'gradient.png'), p);

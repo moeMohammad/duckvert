@@ -141,7 +141,6 @@ test('E-A11Y-04 progress and completion are announced through a live region', as
   await run.page.getByLabel('Target format for say.png').selectOption('webp');
   await run.page.getByRole('button', { name: 'Start' }).click();
   await expect(live).toContainText(/1 (file )?(finished|done)/i, { timeout: 20_000 });
-  // The row's progress bar has a name of its own while running (checked in E-CNV tests).
 });
 
 test('E-A11Y-05 with reduced motion, nothing animates longer than a fade', async () => {
@@ -158,8 +157,7 @@ test('E-A11Y-05 with reduced motion, nothing animates longer than a fade', async
       let max = 0;
       for (const el of document.querySelectorAll('*')) {
         const cs = getComputedStyle(el);
-        const iterations = cs.animationIterationCount === 'infinite' ? 1 : 1;
-        max = Math.max(max, ms(cs.animationDuration) * iterations, ms(cs.transitionDuration));
+        max = Math.max(max, ms(cs.animationDuration), ms(cs.transitionDuration));
       }
       return max;
     });

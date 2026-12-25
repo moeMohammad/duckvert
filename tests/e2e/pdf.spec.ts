@@ -92,7 +92,6 @@ test('E-PDF-04 PDF to images with DPI and page range; outputs land in a folder n
 });
 
 test('E-PDF-05 the PDF tools lists and the Compress settings survive a visit to another screen', async () => {
-  await run.page.getByRole('button', { name: 'PDF tools' }).click();
   await addFiles(run, [copy('text.pdf', 'keep-a.pdf'), copy('mixed.pdf', 'keep-b.pdf')]);
   await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('keep-b.pdf');
   await run.page.getByRole('button', { name: 'Compress' }).click();

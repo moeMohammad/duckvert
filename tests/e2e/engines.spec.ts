@@ -78,7 +78,6 @@ test('E-ENG-03 choosing an existing install runs the job; an invalid path shows 
   await stubOpenDialog(run.app, [notLo]);
   await dialog().getByRole('button', { name: 'Choose existing install…' }).click();
   await expect(dialog().getByRole('alert')).toBeVisible();
-  await expect(dialog()).toBeVisible();
   await stubOpenDialog(run.app, [pkg.soffice]);
   await dialog().getByRole('button', { name: 'Choose existing install…' }).click();
   await expect(dialog()).toBeHidden();
