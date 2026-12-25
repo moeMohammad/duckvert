@@ -13,6 +13,7 @@ import { applyUpdate, leftoverPattern, nsisArgs } from '../../src/main/update/pl
 import { REPO_ROOT } from '../helpers/paths.ts';
 import { killTreeAndWait, waitFor } from '../helpers/process.ts';
 import { tempDir } from '../helpers/temp.ts';
+import { waitForLog } from './packaged-app.ts';
 
 const DIST = join(REPO_ROOT, 'dist');
 const files = existsSync(DIST) ? readdirSync(DIST) : [];
@@ -155,15 +156,10 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
       env: { ...process.env, DUCKVERT_USER_DATA: ud1 },
       stdio: 'ignore',
     });
-    const log1 = join(ud1, 'logs', 'main.log');
     try {
       // Wait for window creation so updateService.start() has already run its startup
       // readdirSync scan of appsDir before applyUpdate creates .duckvert-update-*.
-      const up1 = await waitFor(
-        () => existsSync(log1) && readFileSync(log1, 'utf8').includes('window created'),
-        30_000,
-        200,
-      );
+      const up1 = await waitForLog(ud1, 'window created');
       assert.ok(up1, 'initial Duckvert.app did not start');
       await new Promise((r) => setTimeout(r, 200));
       let relaunched = false;
@@ -202,12 +198,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
       stdio: 'ignore',
     });
     try {
-      const log2 = join(ud2, 'logs', 'main.log');
-      const up2 = await waitFor(
-        () => existsSync(log2) && readFileSync(log2, 'utf8').includes('starting'),
-        30_000,
-        200,
-      );
+      const up2 = await waitForLog(ud2, 'starting');
       assert.ok(up2, 'replaced Duckvert.app did not start');
       const cleaned = await waitFor(
         () => !readdirSync(appsDir).some((n) => leftoverPattern(n)),
@@ -240,12 +231,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
       stdio: 'ignore',
     });
     try {
-      const log1 = join(ud1, 'logs', 'main.log');
-      const up1 = await waitFor(
-        () => existsSync(log1) && readFileSync(log1, 'utf8').includes('starting'),
-        60_000,
-        250,
-      );
+      const up1 = await waitForLog(ud1, 'starting', 60_000);
       assert.ok(up1, 'initial AppImage did not start');
       let relaunchTarget: string | undefined;
       await applyUpdate('appimage', staged, {
@@ -278,12 +264,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
       stdio: 'ignore',
     });
     try {
-      const log2 = join(ud2, 'logs', 'main.log');
-      const up2 = await waitFor(
-        () => existsSync(log2) && readFileSync(log2, 'utf8').includes('starting'),
-        60_000,
-        250,
-      );
+      const up2 = await waitForLog(ud2, 'starting', 60_000);
       assert.ok(up2, 'replaced AppImage did not start');
     } finally {
       await killTreeAndWait(second);
@@ -320,11 +301,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
   const firstExited = new Promise<void>((r) => first.once('exit', () => r()));
   try {
     assert.ok(
-      await waitFor(
-        () => existsSync(log) && readFileSync(log, 'utf8').includes('window created'),
-        30_000,
-        250,
-      ),
+      await waitForLog(userData, 'window created'),
       'initial Duckvert.exe did not open its window',
     );
     const updated = spawnSync(installer, nsisArgs(), {

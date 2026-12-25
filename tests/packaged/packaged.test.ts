@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { readFuses } from '../helpers/fuses.ts';
 import { REPO_ROOT } from '../helpers/paths.ts';
-import { killTreeAndWait, waitFor } from '../helpers/process.ts';
+import { killTreeAndWait } from '../helpers/process.ts';
 import { tempDir } from '../helpers/temp.ts';
-import { findPackagedApp, NOT_BUILT } from './packaged-app.ts';
+import { findPackagedApp, NOT_BUILT, waitForLog } from './packaged-app.ts';
 
 const app = findPackagedApp();
 const version = (
@@ -26,18 +26,10 @@ test('K-01 the packaged app starts and reports its version', {
   });
   try {
     const log = join(userData, 'logs', 'main.log');
-    const started = await waitFor(
-      () => existsSync(log) && readFileSync(log, 'utf8').includes(`Duckvert ${version} starting`),
-      30_000,
-      200,
-    );
+    const started = await waitForLog(userData, `Duckvert ${version} starting`);
     assert.ok(started, `no start-up line in ${log}`);
     assert.match(readFileSync(log, 'utf8'), /"packaged":true/);
-    const windowUp = await waitFor(
-      () => readFileSync(log, 'utf8').includes('window created'),
-      30_000,
-      200,
-    );
+    const windowUp = await waitForLog(userData, 'window created');
     assert.ok(windowUp, 'window was not created');
   } finally {
     // Before the user-data folder is removed: Electron's helper processes still write to it.
@@ -72,12 +64,7 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
     stdio: 'ignore',
   });
   try {
-    const log = join(userData, 'logs', 'main.log');
-    const started = await waitFor(
-      () => existsSync(log) && readFileSync(log, 'utf8').includes('starting'),
-      30_000,
-      200,
-    );
+    const started = await waitForLog(userData, 'starting');
     assert.ok(started, 'the app started as the app');
   } finally {
     // The whole tree, awaited: on Windows ChildProcess.kill leaves Electron running.
@@ -91,12 +78,7 @@ test('S-09 the packaged app refuses ELECTRON_RUN_AS_NODE and --inspect', {
     stdio: 'ignore',
   });
   try {
-    const log2 = join(data2, 'logs', 'main.log');
-    const started = await waitFor(
-      () => existsSync(log2) && readFileSync(log2, 'utf8').includes('starting'),
-      30_000,
-      200,
-    );
+    const started = await waitForLog(data2, 'starting');
     assert.ok(started);
     const listening = await new Promise<boolean>((resolve) => {
       const socket = createConnection({ host: '127.0.0.1', port });

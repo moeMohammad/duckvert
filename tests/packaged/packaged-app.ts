@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { REPO_ROOT } from '../helpers/paths.ts';
+import { waitFor } from '../helpers/process.ts';
 
 export interface PackagedApp {
   dir: string;
@@ -51,3 +52,9 @@ export function findPackagedApp(): PackagedApp | null {
 
 export const NOT_BUILT =
   'no packaged app in dist/; run "npx electron-builder --dir" or "npm run dist" first';
+
+/** Wait until the app's log has this text; false when the time runs out first. */
+export function waitForLog(userData: string, text: string, timeoutMs = 30_000): Promise<boolean> {
+  const log = join(userData, 'logs', 'main.log');
+  return waitFor(() => existsSync(log) && readFileSync(log, 'utf8').includes(text), timeoutMs, 200);
+}
