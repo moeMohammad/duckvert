@@ -179,8 +179,6 @@ export function formatBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
-// ---------- video and audio ----------
-
 export const VIDEO_HEIGHTS = [1080, 720, 480, 360, 240] as const;
 export const AUDIO_SHARE_LADDER = [128, 96, 64, 48] as const;
 const CONTAINER_OVERHEAD = 0.97;

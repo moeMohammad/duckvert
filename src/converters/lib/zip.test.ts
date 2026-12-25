@@ -8,7 +8,6 @@ import { tempDir } from '../../../tests/helpers/temp.ts';
 import { ConvertError, type ErrorCode } from '../../shared/jobs.ts';
 import { openZip, writeZip } from './zip.ts';
 
-// --- Hand-built archives -------------------------------------------------------------------
 // The builder writes exactly the bytes it is told to, so each refusal can be provoked alone.
 
 interface RawEntry {
@@ -156,8 +155,6 @@ const TEXT = Buffer.from(
 );
 const noise = seeded(1);
 const RANDOM = Buffer.from(Array.from({ length: 300 }, () => noise.int(0, 255)));
-
-// --- Section 10 list -------------------------------------------------------------------------
 
 test('U-ZIP-01 round trip of stored and deflated entries', async (t) => {
   const file = join(await tempDir(t), 'a.zip');
@@ -350,8 +347,6 @@ test('U-ZIP-19 a missing file is input-unreadable and a missing part is input-co
   t.after(() => zip.close());
   await rejectsWith(zip.read('b'), 'input-corrupt');
 });
-
-// --- TESTING.md 6.17 additions ---------------------------------------------------------------
 
 /**
  * A raw deflate stream of `total` zero bytes: one literal, then (length 258, distance 1)

@@ -23,8 +23,6 @@ import {
   writeXlsx,
 } from './xlsx.ts';
 
-// --- Hand-built workbooks --------------------------------------------------------------------
-
 const MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const PKG = 'http://schemas.openxmlformats.org/package/2006/relationships';
@@ -145,8 +143,6 @@ function trimTrailingNulls(rows: Cell[][]): Cell[][] {
 const DATE_STYLES =
   '<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/><numFmt numFmtId="165" formatCode="0.00&quot;h&quot;"/></numFmts>' +
   '<cellXfs count="5"><xf numFmtId="0"/><xf numFmtId="14"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="21"/></cellXfs>';
-
-// --- Section 10 list -------------------------------------------------------------------------
 
 test('U-XLS-01 column letters convert both ways and cell references parse', () => {
   const pairs: [string, number][] = [
@@ -430,8 +426,6 @@ test('U-XLS-14 write then read returns the same values', async (t) => {
   assert.deepEqual(read.sheets, sheets);
 });
 
-// --- Further behaviour of the reader and writer ----------------------------------------------
-
 test('U-XLS-15 sheet selection: first, all, by name, hidden and chart sheets', async (t) => {
   const file = await book(t, {
     sheets: [
@@ -631,8 +625,6 @@ test('U-XLS-23 part locations come from relationships, absolute or relative, any
   assert.deepEqual(sheets, [{ name: 'S', rows: [['found']] }]);
 });
 
-// --- Fixtures --------------------------------------------------------------------------------
-
 async function checkFixture(name: string) {
   const file = fixture(`xlsx/${name}.xlsx`);
   const expected: unknown = JSON.parse(
@@ -769,8 +761,6 @@ test('U-XLS-34 a workbook saved by Excel (local fixture) reads to the values in 
   assert.equal(rows[1]?.[0], 1);
   assert.equal(typeof rows[1]?.[2], 'number');
 });
-
-// --- TESTING.md 6.17 additions ---------------------------------------------------------------
 
 test('U-XLS-30 a part with a DOCTYPE is rejected', async (t) => {
   const file = await book(t, {

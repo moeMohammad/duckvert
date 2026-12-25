@@ -72,7 +72,6 @@ export function mapSharpError(err: unknown): ConvertError {
   return new ConvertError('input-corrupt', `The image could not be decoded: ${message}`);
 }
 
-/** Reads an input file, mapping a failure to a ConvertError. */
 export async function readInput(path: string): Promise<Buffer> {
   try {
     return await readFile(path);

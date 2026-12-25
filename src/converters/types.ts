@@ -111,7 +111,6 @@ export function expandRoute(route: Route): { op: Op; from: string; to: string }[
   return out;
 }
 
-/** Whether a route accepts these inputs and target. */
 export function routeMatches(
   route: Route,
   op: Op,

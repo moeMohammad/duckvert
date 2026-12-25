@@ -279,7 +279,6 @@ function subtitleArgs(info: MediaInfo, to: string, warnings: Warning[]): string[
   return out;
 }
 
-/** Output arguments for video → video. */
 export function buildVideoArgs(
   info: MediaInfo,
   to: string,
@@ -317,8 +316,6 @@ export function buildVideoArgs(
   else args.push('-f', c.muxer, output);
   return { args, warnings, copiesVideo, copiesAudio };
 }
-
-// ---------- audio ----------
 
 export interface AudioTarget {
   muxer: string;
@@ -468,7 +465,6 @@ export function vorbisSafeKbps(info: MediaInfo, to: string, o: AudioOptions, kbp
   return k;
 }
 
-/** Output arguments for audio and video → audio. */
 export function buildAudioArgs(
   info: MediaInfo,
   to: string,
@@ -518,8 +514,6 @@ export function buildAudioArgs(
   args.push('-f', t.muxer, output);
   return args;
 }
-
-// ---------- GIF ----------
 
 export interface GifOptions {
   fps: number;

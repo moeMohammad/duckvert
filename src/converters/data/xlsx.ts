@@ -27,7 +27,6 @@ const XLSX_MAX_SHEET_NAME = 31;
 const MSG_CORRUPT = 'This file is not a valid Excel workbook.';
 const MSG_TOO_LARGE = 'This workbook is too large to convert. Try splitting it.';
 
-// ---------------------------------------------------------------------------------------------
 // Small pure helpers (exported for tests)
 
 /** `A` → 0, `Z` → 25, `AA` → 26. Returns -1 for anything that is not 1–3 letters. */
@@ -178,9 +177,6 @@ function cut(text: string, max: number): string {
   return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
 }
 
-// ---------------------------------------------------------------------------------------------
-// XML access
-
 type Node = Record<string, unknown>;
 
 const ARRAY_TAGS = new Set(['sheet', 'Relationship', 'si', 'r', 'row', 'c', 'xf', 'numFmt']);
@@ -273,9 +269,6 @@ function richText(node: Node | undefined): string {
   for (const run of children(node, 'r')) out += textOf(run.t);
   return decodeXEscapes(out);
 }
-
-// ---------------------------------------------------------------------------------------------
-// Reader
 
 interface WorkbookSheet {
   name: string;
@@ -644,9 +637,6 @@ async function readWorkbook(
   }
   return { sheets, warnings };
 }
-
-// ---------------------------------------------------------------------------------------------
-// Writer
 
 const XML_HEADER = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const NS_MAIN = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';

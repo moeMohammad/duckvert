@@ -43,7 +43,6 @@ export async function sizeOf(path: string): Promise<number> {
   return (await stat(path)).size;
 }
 
-/** Remove two-pass log files from staging. */
 export async function removePassLogs(stagingDir: string): Promise<void> {
   for (const name of await readdir(stagingDir).catch(() => [] as string[])) {
     if (name.startsWith('.pass')) await rm(join(stagingDir, name), { force: true });

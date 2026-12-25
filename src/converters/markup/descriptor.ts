@@ -1,7 +1,6 @@
 import type { OptionField } from '../../shared/options.ts';
 import type { ConverterDescriptor, ResolvedRoute } from '../types.ts';
 
-/** Margin choices in millimetres. */
 export const MARGINS_MM: Record<string, number> = { none: 0, narrow: 10, normal: 20, wide: 30 };
 
 export function markupFields(from: string, to: string): OptionField[] {
