@@ -101,7 +101,10 @@ test('K-13 a released copy updates itself from GitHub and starts again', {
       .map((l) => `== ${l}\n${readFileSync(l, 'utf8')}`)
       .join('\n');
 
-  const child = spawn(program, [`--remote-debugging-port=${PORT}`], {
+  // This test ends by killing the app. macOS remembers that, and at the next start asks whether to
+  // reopen the windows and waits for an answer, unless the app was started with this setting.
+  const noPrompt = process.platform === 'darwin' ? ['-ApplePersistenceIgnoreState', 'YES'] : [];
+  const child = spawn(program, [`--remote-debugging-port=${PORT}`, ...noPrompt], {
     env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: join(userData, 'xdg') },
     stdio: 'ignore',
   });
@@ -117,10 +120,9 @@ test('K-13 a released copy updates itself from GitHub and starts again', {
     await evaluate(`${button}.click()`);
     const gone = () => child.exitCode !== null || child.signalCode !== null;
     assert.ok(await waitFor(gone, 400_000, 500), 'the old copy did not quit');
-    assert.ok(
-      await waitFor(() => log().includes(`Duckvert ${to} starting`), 180_000, 500),
-      `${to} did not start`,
-    );
+    const opened = () =>
+      log().split(`Duckvert ${to} starting`)[1]?.includes('window created') ?? false;
+    assert.ok(await waitFor(opened, 180_000, 500), `${to} did not open its window`);
     if (process.platform === 'linux')
       assert.equal(sha(readFileSync(file)), await published(to, FILE(to)));
   } finally {
