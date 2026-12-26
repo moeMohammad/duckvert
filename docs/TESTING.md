@@ -615,7 +615,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-UPD-03 | Only the release key's Ed25519 signature over the exact checksum text verifies: a changed list, another key, a malformed signature or key all fail; the embedded key is a valid Ed25519 key |
 | U-UPD-04 | Release JSON: drafts, pre-releases and non-version tags are ignored; assets with a non-HTTPS URL (unless a test allows `http:`) or no size are dropped |
 | U-UPD-05 | Install kind: NSIS when the uninstaller sits beside the program; a macOS bundle in a writable folder, not on a disk image or translocated; an AppImage in a writable folder; everything else (package, read-only, development build) has a reason. The AppImage update is saved beside it |
-| U-UPD-06 | Applying: NSIS starts the installer detached with `/S --updated --force-run` then quits; macOS copies the bundle out of the dmg beside the running one, renames old out and new in, relaunches and quits; AppImage is made executable, renamed over the old file, relaunched from that path; nothing happens when the AppImage path is unknown; when the new macOS bundle cannot be moved into place, the old one is put back and nothing restarts |
+| U-UPD-06 | Applying: NSIS starts the installer detached with `/S --updated --force-run` then quits; macOS copies the bundle out of the dmg beside the running one, renames old out and new in, relaunches and quits; AppImage is made executable, renamed over the old file, started from that path as the app quits; nothing happens when the AppImage path is unknown; when the new macOS bundle cannot be moved into place, the old one is put back and nothing restarts |
 | U-UPD-07 | A check reports up to date (same, older or no release), available with or without self-install, or a quiet error when GitHub cannot be reached |
 | U-UPD-08 | Install verifies the signed list before any download, downloads with the listed hash and the release size, then applies; a list signed by another key stops before downloading; refused while conversions run (also when one starts during the download: nothing is applied and the update stays on offer with the reason), without an update this copy can install, or before any check |
 | U-UPD-09 | Automatic checks start 10 s after start-up and repeat every 6 hours; switching them off cancels the timer and no request is made; overlapping checks share one request |
@@ -1028,6 +1028,7 @@ app's log instead.
 | K-10 | The licences file lists every shipped package and engine (sharp's WebAssembly build and its dependencies count as shipped only on Linux) |
 | K-11 | `scripts/install-local.mjs --no-package` (what `npm run app:install` runs after packaging) into a throw-away home: on Linux, the app lands in `~/.local/opt/duckvert`, the desktop entry passes `desktop-file-validate` with `Exec="…" %F`, `Icon=duckvert` and every readable MIME type, the icons and `~/.local/bin` link exist; on macOS, `Duckvert.app` lands in `~/Applications`; on both, a second install replaces the copy cleanly and `--uninstall` removes it plus any right-click entry pointing at this copy while leaving other files and another copy's right-click entry alone; on Windows (in CI or with `DUCKVERT_TEST_WIN_INSTALL=1`), installs silently via NSIS, verifies the first-start right-click key and removes both on `--uninstall` |
 | K-12 | In-app update replaces a real running packaged copy and relaunches cleanly on each OS: macOS bundle swap from `.dmg` (`codesign --verify` passes and `.duckvert-update-*` is cleaned on restart), Linux AppImage started without FUSE through extract-and-run and swapped in place, Windows NSIS `/S --updated --force-run` |
+| K-13 | A released copy finds the newest release on GitHub, installs it from the banner's button, quits, and the new version starts by itself; on Linux the AppImage is then the published file. Needs the network and 400 MB of downloads, so it runs only with `DUCKVERT_TEST_UPDATE_FROM=<version, or path of an installer>`. `K-12` calls the install step itself, so it cannot see whether the app restarts |
 
 ## 14. Manual checks
 
@@ -1083,6 +1084,10 @@ Office routes) fails instead of being skipped.
 **One OS, a few files.** The `try` workflow (`.github/workflows/try.yml`, by hand) runs named test
 files on one OS, optionally by name pattern, repeated, and with LibreOffice. Use it to reproduce
 and fix a failure that appears on only one OS, then let `ci` confirm the result.
+
+After a release, use it to have the previous public version update itself from GitHub on each OS
+(`K-13`): `gh workflow run try.yml -f os=ubuntu-latest -f files=tests/packaged/real-update.test.ts
+-f update_from=0.1.5`.
 
 **Time limits.** Every `ci` step that has hung a runner, or could, has its own `timeout-minutes`:
 the LibreOffice installs, integration, end-to-end and packaged-app tests.

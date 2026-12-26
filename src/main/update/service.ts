@@ -81,7 +81,16 @@ export function createUpdateService(d: UpdateServiceDeps) {
         mkdtemp: (prefix) => mkdtemp(prefix),
         rename: (from, to) => rename(from, to),
         chmod: (path, mode) => chmod(path, mode),
-        relaunch: (execPath) => app.relaunch(execPath ? { execPath, args: [] } : undefined),
+        relaunch: () => app.relaunch(),
+        // Not app.relaunch: from inside an AppImage it closes the app and starts nothing, even
+        // with the AppImage as execPath (electron#35108; seen with 0.1.4 on Ubuntu 24.04).
+        startOnQuit: (path) => {
+          app.once('quit', () => {
+            // Otherwise the new copy could find this one still holding the lock, and leave.
+            app.releaseSingleInstanceLock();
+            spawnDetached(path, []).catch((err) => d.log.warn('could not start the update', err));
+          });
+        },
         quit: () => {
           d.beforeQuit();
           app.quit();

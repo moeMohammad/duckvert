@@ -29,6 +29,10 @@ on:
         description: Install LibreOffice first
         type: boolean
         default: false
+      update_from:
+        description: For K-13, the released version that updates itself, such as 0.1.4
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -48,6 +52,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       # The same preparation as in ci.yml, where the reasons are given.
+      # libfuse2t64 is for K-13: an AppImage mounts itself with it, as it does for a user.
       - name: Prepare Linux
         if: runner.os == 'Linux'
         run: |
@@ -55,7 +60,7 @@ jobs:
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends xvfb fonts-noto-cjk fonts-noto-color-emoji
+          sudo apt-get install -y --no-install-recommends xvfb fonts-noto-cjk fonts-noto-color-emoji libfuse2t64
       - name: Install LibreOffice (Linux)
         if: inputs.libreoffice && runner.os == 'Linux'
         run: sudo apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress
@@ -76,6 +81,7 @@ jobs:
           FILES: ${{ inputs.files }}
           NAME: ${{ inputs.name }}
           REPEAT: ${{ inputs.repeat }}
+          DUCKVERT_TEST_UPDATE_FROM: ${{ inputs.update_from }}
         run: node scripts/try-tests.mjs
       - uses: actions/upload-artifact@v4
         if: failure()

@@ -88,8 +88,10 @@ export interface ApplyDeps {
   mkdtemp(prefix: string): Promise<string>;
   rename(from: string, to: string): Promise<void>;
   chmod(path: string, mode: number): Promise<void>;
-  /** Restart into `execPath` (default: the same path) once this process has quit. */
-  relaunch(execPath?: string): void;
+  /** Restart this program once this process has quit. */
+  relaunch(): void;
+  /** Start the program at `path` as this process quits. */
+  startOnQuit(path: string): void;
   quit(): void;
 }
 
@@ -125,7 +127,7 @@ export async function applyUpdate(kind: InstallKind, file: string, d: ApplyDeps)
   if (!image) throw new Error('the AppImage path is not known');
   await d.chmod(file, 0o755);
   await d.rename(file, image);
-  d.relaunch(image);
+  d.startOnQuit(image);
   d.quit();
 }
 

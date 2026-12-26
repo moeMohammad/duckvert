@@ -189,6 +189,7 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
         relaunch: () => {
           relaunched = true;
         },
+        startOnQuit: () => {},
         quit: () => {
           quitCalled = true;
         },
@@ -246,8 +247,9 @@ test('K-12 in-app update replaces a real running copy and relaunches cleanly', {
         mkdtemp,
         rename,
         chmod,
-        relaunch: (p) => {
-          relaunchTarget = p;
+        relaunch: () => {},
+        startOnQuit: (path) => {
+          relaunchTarget = path;
         },
         quit: () => {},
       });

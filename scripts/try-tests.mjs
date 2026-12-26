@@ -18,7 +18,7 @@ export function commandsFor(files, name) {
     commands.push([
       '--test',
       '--test-concurrency=4',
-      '--test-timeout=180000',
+      '--test-timeout=900000',
       ...(name ? [`--test-name-pattern=${name}`] : []),
       ...node,
     ]);

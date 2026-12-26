@@ -199,8 +199,11 @@ test('U-UPD-06 each install kind swaps itself in the documented order', async ()
     chmod: async (p: string, m: number) => {
       calls.push(`chmod ${p} ${m.toString(8)}`);
     },
-    relaunch: (p?: string) => {
-      calls.push(`relaunch ${p ?? '(same)'}`);
+    relaunch: () => {
+      calls.push('relaunch');
+    },
+    startOnQuit: (path: string) => {
+      calls.push(`start on quit ${path}`);
     },
     quit: () => {
       calls.push('quit');
@@ -219,7 +222,7 @@ test('U-UPD-06 each install kind swaps itself in the documented order', async ()
     'extract /u/D.dmg /Applications/.duckvert-update-X Duckvert.app',
     'rename /Applications/My Duckvert.app /Applications/.duckvert-update-X/old.app',
     'rename /Applications/.duckvert-update-X/Duckvert.app /Applications/My Duckvert.app',
-    'relaunch (same)',
+    'relaunch',
     'quit',
   ]);
 
@@ -232,7 +235,7 @@ test('U-UPD-06 each install kind swaps itself in the documented order', async ()
   assert.deepEqual(calls.splice(0), [
     'chmod /home/u/Apps/.new 755',
     `rename /home/u/Apps/.new ${image}`,
-    `relaunch ${image}`,
+    `start on quit ${image}`,
     'quit',
   ]);
   await assert.rejects(applyUpdate('appimage', '/x', deps('/x')));
