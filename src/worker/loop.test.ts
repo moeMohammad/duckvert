@@ -75,21 +75,21 @@ test('U-WRK-07 ConvertError keeps its code; any other throw becomes internal', a
 });
 
 test('U-WRK-08 a second run while one is active is refused', async () => {
-  let release: () => void = () => {};
+  const { promise: started, resolve: markStarted } = Promise.withResolvers<void>();
+  const { promise: finish, resolve: release } = Promise.withResolvers<void>();
   const s = setup([
     {
       id: 'r',
-      run: () =>
-        new Promise((r) => {
-          release = () => r({ outputs: [], warnings: [], skipped: 'already-optimal' });
-        }),
+      run: async () => {
+        markStarted();
+        await finish;
+        return { outputs: [], warnings: [], skipped: 'already-optimal' };
+      },
     },
   ]);
   s.loop.handle(run('/s', 'r', 'j1'));
   s.loop.handle(run('/s', 'r', 'j2'));
-  // The runner starts after the input check; wait until it holds its release handle.
-  while (result(s.posted).length === 0) await new Promise((r) => setTimeout(r, 1));
-  await new Promise((r) => setTimeout(r, 20));
+  await started;
   const refused = result(s.posted)[0];
   assert.equal(refused?.jobId, 'j2');
   assert.equal(refused?.ok, false);

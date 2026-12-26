@@ -7,8 +7,6 @@ export interface ServerSwitches {
   honourRange: boolean;
   /** Stop sending (but keep the socket open) after this many bytes of the body. */
   stallAfter: number | null;
-  /** Destroy the connection after this many bytes of the body. */
-  dropAfter: number | null;
   /** Announce a Content-Length different from the real one. */
   wrongLength: boolean;
 }
@@ -24,6 +22,8 @@ export interface FixtureServer {
   readonly requests: RecordedRequest[];
   file(path: string, body: Buffer): void;
   set(switches: Partial<ServerSwitches>): void;
+  /** Destroys every open connection, such as one that has stalled. */
+  drop(): void;
   close(): Promise<void>;
 }
 
@@ -37,7 +37,6 @@ export async function httpFixtureServer(): Promise<FixtureServer> {
   const switches: ServerSwitches = {
     honourRange: true,
     stallAfter: null,
-    dropAfter: null,
     wrongLength: false,
   };
 
@@ -86,10 +85,8 @@ export async function httpFixtureServer(): Promise<FixtureServer> {
     headers['Content-Length'] = switches.wrongLength ? slice.length + 100 : slice.length;
     if (switches.honourRange) headers['Accept-Ranges'] = 'bytes';
     res.writeHead(code, headers);
-    const limit = switches.stallAfter ?? switches.dropAfter;
-    if (limit !== null && limit < slice.length) {
-      res.write(slice.subarray(0, limit));
-      if (switches.dropAfter !== null) setTimeout(() => res.destroy(), 10);
+    if (switches.stallAfter !== null && switches.stallAfter < slice.length) {
+      res.write(slice.subarray(0, switches.stallAfter));
       return;
     }
     res.end(slice);
@@ -107,6 +104,7 @@ export async function httpFixtureServer(): Promise<FixtureServer> {
     set: (s) => {
       Object.assign(switches, s);
     },
+    drop: () => server.closeAllConnections(),
     close: () =>
       new Promise<void>((resolve) => {
         server.closeAllConnections();

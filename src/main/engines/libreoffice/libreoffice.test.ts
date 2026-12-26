@@ -245,7 +245,7 @@ test('U-LO-07 download writes .part, reports monotonic progress and renames when
 test('U-LO-08 after a dropped connection the next attempt sends Range and the hash matches', async (t) => {
   const dir = await tempDir(t);
   const s = await server(t);
-  s.set({ dropAfter: 50_000 });
+  s.set({ stallAfter: 50_000 });
   const dest = join(dir, 'lo.tar.gz');
   const first = download({
     url: s.url('/lo.tar.gz'),
@@ -253,10 +253,12 @@ test('U-LO-08 after a dropped connection the next attempt sends Range and the ha
     size: BODY.length,
     sha256: sha(BODY),
     retries: 0,
+    // Dropped only once something is on disk: a client that has not read yet would lose it all.
+    onProgress: () => s.drop(),
   });
   await assert.rejects(first, (e) => e instanceof DownloadError && e.reason === 'network');
   assert.ok(existsSync(`${dest}.part`));
-  s.set({ dropAfter: null });
+  s.set({ stallAfter: null });
   await download({ url: s.url('/lo.tar.gz'), dest, size: BODY.length, sha256: sha(BODY) });
   assert.ok(s.requests.some((r) => r.range?.startsWith('bytes=')));
   assert.ok(existsSync(dest));
