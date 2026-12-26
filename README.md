@@ -2,7 +2,7 @@
 
 A desktop app that converts and compresses files on your own machine. Nothing is uploaded.
 
-**Status:** version 0.1.5. Every automated test suite — including installers, in-app updates,
+**Status:** version 0.1.6. Every automated test suite — including installers, in-app updates,
 real LibreOffice downloads and Excel/Google Sheets XLSX fixtures — passes on Linux, Windows
 and macOS (Apple Silicon) in CI.
 
