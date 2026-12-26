@@ -284,6 +284,7 @@ All with `fakeWorker` and mock timers.
 | U-QUE-27 | 10,000 jobs queued and cancelled leaves no retained job objects after `clearFinished` |
 | U-QUE-28 | Quitting the app with running jobs cancels them and removes their staging folders before exit |
 | U-QUE-29 | After an install, jobs that waited start before jobs queued later, and jobs cancelled while queued never start |
+| U-QUE-30 | A job cancelled during set-up ends `cancelled`, without an error, even when the set-up then fails |
 
 ### 6.9 Worker pool and protocol — `worker-pool.ts`, `src/worker/index.ts`
 

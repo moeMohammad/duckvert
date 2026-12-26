@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { afterEach, beforeEach, mock, test } from 'node:test';
 import { type Behaviour, fakeWorkers, settle } from '../../../tests/helpers/fake-worker.ts';
 import type { ConverterDescriptor } from '../../converters/types.ts';
-import type { JobEvent, JobSpec } from '../../shared/jobs.ts';
+import { ConvertError, type JobEvent, type JobSpec } from '../../shared/jobs.ts';
 import { defaultSettings, lightLimit, type Settings } from '../../shared/settings.ts';
 import { createRegistry } from '../registry.ts';
 import {
@@ -556,4 +556,21 @@ test('U-QUE-28 shutdown cancels running jobs and removes their staging before re
   await h.queue.shutdown();
   assert.equal(h.queue.activeCount(), 0);
   assert.deepEqual([...h.removed].sort(), [...h.staged].sort());
+});
+
+test('U-QUE-30 a job cancelled while it is set up ends as cancelled even if the set-up fails', async () => {
+  const h = harness('hang', {
+    staging: {
+      create: async (jobId) => {
+        h.queue.cancel([jobId]);
+        throw new ConvertError('disk-full', 'No room for the staging folder.');
+      },
+      remove: async () => {},
+    },
+  });
+  const { ids } = await h.queue.enqueue([spec()]);
+  await settle();
+  assert.equal(statusOf(h, ids[0] as string), 'cancelled');
+  assert.equal(h.queue.get(ids[0] as string)?.error, undefined);
+  assert.deepEqual(h.drained, [{ done: 0, failed: 0, cancelled: 1 }]);
 });

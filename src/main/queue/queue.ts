@@ -297,7 +297,7 @@ export function createQueue(deps: QueueDeps): Queue {
     } catch (err) {
       const e = err instanceof ConvertError ? err : new ConvertError('internal', String(err));
       running[lane].delete(it.job.id);
-      fail(it, e.code, e.message);
+      fail(it, it.cancelRequested ? 'cancelled' : e.code, e.message);
       schedule();
       checkDrained();
       return;
