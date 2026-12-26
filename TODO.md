@@ -1,6 +1,7 @@
 # TODO
 
-## Not verified yet
+## To release
 
-- **A real in-app update on Windows and Linux.** On macOS a build with the 0.1.4 updater updated itself
-  from GitHub; on the other two only `K-12` and `I-UPD-01` cover it.
+- **Linux restart after an update.** Copies up to 0.1.5 install an update and close, but do not start
+  again; the user has to open Duckvert. The fix is on `main` and was tried with a build made from it.
+  It helps only from the release that contains it onwards.
