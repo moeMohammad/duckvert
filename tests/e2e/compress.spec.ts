@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import sharp from 'sharp';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
-import { addFiles, type Launched, launch } from './app.ts';
+import { addFiles, copies, type Launched, launch } from './app.ts';
 
 let run: Launched;
 let dir: string;
@@ -103,4 +103,19 @@ test('E-CMP-05 a number is typed digit by digit without jumping to the minimum',
   await percent.fill('');
   await percent.press('Tab');
   await expect(percent, 'an empty field goes back to the last number').toHaveValue('5');
+});
+
+test('E-CMP-06 a list cut at 5,000 files says so', async () => {
+  await addFiles(run, copies(dir, 'pixel.png', 5001));
+  await expect(run.page.getByText('Only the first 5,000 files were added.')).toBeVisible({
+    timeout: 20_000,
+  });
+});
+
+test('E-CMP-07 a finished batch is announced through the live region', async () => {
+  await addFiles(run, [copy('photo.jpg'), copy('truncated.jpg', 'bad.jpg')]);
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(run.page.locator('[aria-live="polite"]')).toContainText('1 finished, 1 failed.', {
+    timeout: 20_000,
+  });
 });

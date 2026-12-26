@@ -465,7 +465,7 @@ test('U-QUE-22 clearFinished removes finished jobs and emits removed for each', 
     spec('a', 'b', 'hang'),
   ]);
   await settle();
-  h.queue.clearFinished();
+  h.queue.clearFinished('all');
   assert.deepEqual(
     h.queue.list().map((j) => j.id),
     [ids[2]],
@@ -544,7 +544,7 @@ test('U-QUE-27 10,000 jobs queued, cancelled and cleared leave nothing retained'
   await settle();
   h.queue.cancel('all');
   await settle();
-  h.queue.clearFinished();
+  h.queue.clearFinished('all');
   assert.equal(h.queue.list().length, 0);
   assert.equal(h.queue.knownPaths().size, 0);
 });
@@ -573,4 +573,22 @@ test('U-QUE-30 a job cancelled while it is set up ends as cancelled even if the 
   assert.equal(statusOf(h, ids[0] as string), 'cancelled');
   assert.equal(h.queue.get(ids[0] as string)?.error, undefined);
   assert.deepEqual(h.drained, [{ done: 0, failed: 0, cancelled: 1 }]);
+});
+
+test('U-QUE-31 clearFinished with ids forgets only those jobs, and only if they are finished', async () => {
+  const h = harness((run, w) => {
+    if (run.request.inputs[0]?.path.includes('ok'))
+      w.send({ type: 'result', jobId: run.jobId, ok: true, outputs: ['/stage/o.b'], warnings: [] });
+  });
+  const { ids } = await h.queue.enqueue([
+    spec('a', 'b', 'ok1'),
+    spec('a', 'b', 'ok2'),
+    spec('a', 'b', 'hang'),
+  ]);
+  await settle();
+  h.queue.clearFinished([ids[0] as string, ids[2] as string, 'unknown']);
+  assert.deepEqual(
+    h.queue.list().map((j) => j.id),
+    [ids[1], ids[2]],
+  );
 });

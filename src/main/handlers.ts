@@ -96,8 +96,8 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       return undefined;
     },
     'jobs:retry': async ({ ids }) => ({ ids: await deps.queue.retry(ids) }),
-    'jobs:clearFinished': () => {
-      deps.queue.clearFinished();
+    'jobs:clearFinished': ({ ids }) => {
+      deps.queue.clearFinished(ids);
       return undefined;
     },
     'jobs:list': () => deps.queue.list(),

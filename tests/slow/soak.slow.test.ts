@@ -99,7 +99,7 @@ test(`R-10 soak: ${MINUTES} minutes of mixed batches with random cancels (seed $
     }
     const left = readdirSync(dir).filter((n) => n.startsWith('.duckvert-partial'));
     assert.deepEqual(left, [], `round ${round} left staging folders`);
-    h.queue.clearFinished();
+    h.queue.clearFinished('all');
   }
   t.diagnostic(`${round} rounds, ${done} done, ${cancelled} cancelled`);
   await pool.shutdown();

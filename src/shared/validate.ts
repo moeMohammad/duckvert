@@ -116,7 +116,8 @@ export function object<S extends Shape, O extends keyof S>(
 
 const CATEGORIES = ['image', 'video', 'audio', 'document', 'pdf', 'markup', 'data'] as const;
 const OPS = ['convert', 'compress', 'merge', 'split'] as const;
-const MAX_IDS = 10_000;
+/** Above any list a person builds: "Cancel all" names every unfinished job on its screen. */
+const MAX_IDS = 100_000;
 const MAX_INPUTS = 5_000;
 
 const id: Guard<string> = (value, path = 'id') =>
@@ -163,9 +164,6 @@ export const jobSpec = object({
   outputDir: nullable(absolutePath),
 });
 
-const cancelIds: Guard<string[] | 'all'> = (value, path = 'ids') =>
-  value === 'all' ? pass('all') : arrayOf(id, MAX_IDS)(value, path);
-
 /** Settings patches are checked field by field by the settings code; here only the outer shape. */
 const settingsPatch: Guard<Record<string, unknown>> = (value, path = 'settings') => {
   try {
@@ -188,9 +186,9 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'files:pick': object({ multiple: boolean, category: oneOf(CATEGORIES) }, ['category']),
   'dialog:pickFolder': noPayload,
   'jobs:enqueue': object({ specs: arrayOf(jobSpec, MAX_SPECS, 1) }),
-  'jobs:cancel': object({ ids: cancelIds }),
+  'jobs:cancel': object({ ids: arrayOf(id, MAX_IDS) }),
   'jobs:retry': object({ ids: arrayOf(id, MAX_IDS) }),
-  'jobs:clearFinished': noPayload,
+  'jobs:clearFinished': object({ ids: arrayOf(id, MAX_IDS) }),
   'jobs:list': noPayload,
   'settings:get': noPayload,
   'settings:set': settingsPatch as Guard<IpcRequest<'settings:set'>>,

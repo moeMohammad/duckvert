@@ -21,7 +21,7 @@ export const VALID_REQUESTS: { [C in InvokeChannel]: IpcRequest<C> } = {
   },
   'jobs:cancel': { ids: ['j1'] },
   'jobs:retry': { ids: ['j1'] },
-  'jobs:clearFinished': undefined,
+  'jobs:clearFinished': { ids: ['j1'] },
   'jobs:list': undefined,
   'settings:get': undefined,
   'settings:set': { theme: 'dark' },

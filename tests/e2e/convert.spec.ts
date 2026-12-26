@@ -311,3 +311,29 @@ test('E-APP-04 reloading during work restores the job list', async () => {
   await run.page.reload();
   await expect(row('r.png')).toContainText('Done');
 });
+
+test('E-CNV-17 Cancel all and Clear finished on Convert leave the jobs of Compress alone', async () => {
+  const open = (name: string) => run.page.getByRole('button', { name, exact: true }).click();
+  await open('Compress');
+  await addFiles(run, [longVideo('compress.mp4'), copy('truncated.jpg', 'bad.jpg')]);
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(row('bad.jpg')).toContainText(/damaged/i, { timeout: 20_000 });
+
+  await open('Convert');
+  await addFiles(run, [longVideo('convert.mp4'), copy('gradient.png', 'ok.png')]);
+  await run.page.getByLabel('Target format for convert.mp4').selectOption('webm');
+  await run.page.getByLabel('Target format for ok.png').selectOption('jpg');
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(row('ok.png')).toContainText('Done', { timeout: 20_000 });
+  await run.page.getByRole('button', { name: 'Cancel all' }).click();
+  await expect(row('convert.mp4')).toContainText('Cancelled', { timeout: 3_000 });
+  await run.page.getByRole('button', { name: 'Clear finished' }).click();
+  await expect(row('ok.png')).toHaveCount(0);
+  // A row that stays keeps its job, so it can still be retried.
+  await expect(row('convert.mp4').getByRole('button', { name: 'Retry' })).toBeVisible();
+
+  await open('Compress');
+  await expect(row('bad.jpg').getByRole('button', { name: 'Retry' })).toBeVisible();
+  await expect(row('compress.mp4').getByRole('button', { name: 'Cancel' })).toBeVisible();
+  await expect(row('compress.mp4')).not.toContainText('Cancelled');
+});

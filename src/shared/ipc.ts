@@ -40,9 +40,9 @@ export interface IpcInvokeMap {
   'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
   'dialog:pickFolder': { request: undefined; response: string | null };
   'jobs:enqueue': { request: { specs: JobSpec[] }; response: EnqueueResponse };
-  'jobs:cancel': { request: { ids: string[] | 'all' }; response: undefined };
+  'jobs:cancel': { request: { ids: string[] }; response: undefined };
   'jobs:retry': { request: { ids: string[] }; response: { ids: string[] } };
-  'jobs:clearFinished': { request: undefined; response: undefined };
+  'jobs:clearFinished': { request: { ids: string[] }; response: undefined };
   'jobs:list': { request: undefined; response: Job[] };
   'settings:get': { request: undefined; response: Settings };
   'settings:set': { request: Partial<Settings>; response: Settings };

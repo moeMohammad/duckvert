@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FINISHED_STATUSES, type JobSpec } from '../../../shared/jobs.ts';
+import { useCallback, useMemo, useState } from 'react';
+import type { JobSpec } from '../../../shared/jobs.ts';
 import type { OptionValues } from '../../../shared/options.ts';
 import { visibleValues } from '../../../shared/options.ts';
 import { routeKey } from '../../../shared/settings.ts';
-import { BatchActions, enqueueRows, jobsOf, UnsupportedFiles } from '../components/batch.tsx';
+import {
+  BatchActions,
+  clearDone,
+  enqueueRows,
+  jobsOf,
+  retryRow,
+  UnsupportedFiles,
+  useAnnounceFinished,
+} from '../components/batch.tsx';
 import { DropZone } from '../components/drop-zone.tsx';
 import { FileRowItem, ROW_HEIGHT, type RowActions } from '../components/file-row.tsx';
 import { Icon } from '../components/icons.tsx';
 import { VirtualList } from '../components/virtual-list.tsx';
-import { announce } from '../lib/announce.ts';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
 import {
@@ -57,23 +64,7 @@ export function ConvertScreen() {
   const { active, finished } = jobsOf(state.rows, jobMap);
   const canStart = !starting && pending.length > 0 && pending.every((r) => r.target !== null);
 
-  // Announce when a batch finishes. Jobs are noted when they are enqueued, not when they are seen
-  // running: updates arrive in batches, so a quick job can go straight from unknown to done.
-  const unannounced = useRef(new Set<string>());
-  useEffect(() => {
-    for (const j of active) unannounced.current.add(j.id);
-    if (unannounced.current.size === 0) return;
-    const waiting = state.rows.some((r) => {
-      if (!r.jobId || !unannounced.current.has(r.jobId)) return false;
-      const job = jobMap.get(r.jobId);
-      return job === undefined || !FINISHED_STATUSES.includes(job.status);
-    });
-    if (waiting) return;
-    unannounced.current.clear();
-    const done = finished.filter((j) => j.status === 'done').length;
-    const failed = finished.filter((j) => j.status === 'failed').length;
-    announce(UI.announceDone(done, failed));
-  }, [active, finished, state.rows, jobMap]);
+  const noteQueued = useAnnounceFinished(state.rows, jobMap);
 
   const actions: RowActions = useMemo(
     () => ({
@@ -82,18 +73,11 @@ export function ConvertScreen() {
       setOptions: (row, values) => files.update(row.id, { options: values }),
       remove: (row) => files.remove(row.id),
       cancel: (job) => void api.jobsCancel({ ids: [job.id] }),
-      retry: (row, job) => {
-        void api.jobsRetry({ ids: [job.id] }).then((r) => {
-          const id = r.ids[0];
-          if (!id) return;
-          unannounced.current.add(id);
-          files.update(row.id, { jobId: id });
-        });
-      },
+      retry: (row, job) => void retryRow(files, row, job, noteQueued),
       showInFolder: (path) => void api.shellShowInFolder({ path }),
       open: (path) => void api.shellOpenPath({ path }),
     }),
-    [],
+    [noteQueued],
   );
 
   const start = useCallback(async () => {
@@ -114,11 +98,11 @@ export function ConvertScreen() {
           outputDir,
         };
       });
-      setRejections(await enqueueRows(files, rows, specs, (id) => unannounced.current.add(id)));
+      setRejections(await enqueueRows(files, rows, specs, noteQueued));
     } finally {
       setStarting(false);
     }
-  }, [outputDir]);
+  }, [outputDir, noteQueued]);
 
   const pick = async () => {
     const r = await api.filesPick({ multiple: true });
@@ -230,12 +214,8 @@ export function ConvertScreen() {
         finished={finished}
         canStart={canStart}
         onStart={() => void start()}
-        onCancelAll={() => void api.jobsCancel({ ids: 'all' })}
-        onClearFinished={() => {
-          const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
-          files.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
-          void api.jobsClearFinished();
-        }}
+        onCancelAll={() => void api.jobsCancel({ ids: active.map((j) => j.id) })}
+        onClearFinished={() => clearDone(files, finished)}
         onClearList={files.clear}
       />
     </div>

@@ -94,7 +94,8 @@ export interface Queue {
   enqueue(specs: JobSpec[]): Promise<EnqueueResult>;
   cancel(ids: string[] | 'all'): void;
   retry(ids: string[]): Promise<string[]>;
-  clearFinished(): void;
+  /** Forgets the finished jobs among `ids`. */
+  clearFinished(ids: string[] | 'all'): void;
   list(): Job[];
   get(id: string): Job | undefined;
   /** Known input and output paths, for shell:* requests. */
@@ -472,12 +473,13 @@ export function createQueue(deps: QueueDeps): Queue {
       }
       return (await enqueue(specs)).ids;
     },
-    clearFinished() {
+    clearFinished(ids) {
+      const chosen = new Set(ids === 'all' ? order : ids);
       const removed: string[] = [];
       const kept: string[] = [];
       for (const id of order) {
         const it = jobs.get(id);
-        if (it && FINISHED_STATUSES.includes(it.job.status)) removed.push(id);
+        if (it && chosen.has(id) && FINISHED_STATUSES.includes(it.job.status)) removed.push(id);
         else kept.push(id);
       }
       order = kept;

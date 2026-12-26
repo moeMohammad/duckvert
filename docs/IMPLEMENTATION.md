@@ -874,9 +874,9 @@ Request/response (`ipcRenderer.invoke`):
 | `files:pick` | `{ multiple: boolean; category?: Category }` | same as `files:inspect` |
 | `dialog:pickFolder` | — | `string \| null` |
 | `jobs:enqueue` | `{ specs: JobSpec[] }` | `{ ids: string[]; rejected: { index: number; code: ErrorCode; message: string }[] }` |
-| `jobs:cancel` | `{ ids: string[] \| 'all' }` | — |
+| `jobs:cancel` | `{ ids: string[] }` | — |
 | `jobs:retry` | `{ ids: string[] }` | `{ ids: string[] }` |
-| `jobs:clearFinished` | — | — |
+| `jobs:clearFinished` | `{ ids: string[] }` (finished jobs to forget; a screen names only its own) | — |
 | `jobs:list` | — | `Job[]` |
 | `engines:status` | — | `EngineStatus` |
 | `engines:libreoffice:install` | — | — (progress by event) |

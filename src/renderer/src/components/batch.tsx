@@ -1,12 +1,16 @@
 // What the Convert and Compress screens share: starting a batch, the list of files that cannot be
 // read, and the buttons under the list. Each screen decides what its buttons do.
+import { useEffect, useRef } from 'react';
 import type { FileInfo } from '../../../shared/files.ts';
 import { FINISHED_STATUSES, type Job, type JobSpec } from '../../../shared/jobs.ts';
+import { announce } from '../lib/announce.ts';
 import { api } from '../lib/api.ts';
 import { UI } from '../lib/messages.ts';
 import type { createFilesStore, FileRow } from '../stores/files.ts';
 import type { JobsState } from '../stores/jobs.ts';
 import { Icon } from './icons.tsx';
+
+type FilesStore = ReturnType<typeof createFilesStore>;
 
 /** The jobs of these rows, split into those still going and those that have ended. */
 export function jobsOf(rows: readonly FileRow[], jobMap: JobsState) {
@@ -21,10 +25,10 @@ export function jobsOf(rows: readonly FileRow[], jobMap: JobsState) {
  * see a job finish that the caller has not noted yet.
  */
 export async function enqueueRows(
-  store: Pick<ReturnType<typeof createFilesStore>, 'updateMany'>,
+  store: FilesStore,
   rows: readonly FileRow[],
   specs: JobSpec[],
-  onQueued: (jobId: string) => void = () => {},
+  onQueued: (jobId: string) => void,
 ): Promise<Record<string, string>> {
   const res = await api.jobsEnqueue({ specs });
   const rejected = new Map(res.rejected.map((x) => [x.index, x.message]));
@@ -44,6 +48,57 @@ export async function enqueueRows(
   });
   store.updateMany(patches);
   return errors;
+}
+
+/**
+ * Announces the result when a batch finishes. Returns a function that notes a job as part of the
+ * batch: call it when the job is queued, not when it is seen running. Updates arrive in batches,
+ * so a quick job can go straight from unknown to done.
+ */
+export function useAnnounceFinished(
+  rows: readonly FileRow[],
+  jobMap: JobsState,
+): (jobId: string) => void {
+  const unannounced = useRef(new Set<string>());
+  useEffect(() => {
+    const { active, finished } = jobsOf(rows, jobMap);
+    for (const j of active) unannounced.current.add(j.id);
+    if (unannounced.current.size === 0) return;
+    const waiting = rows.some((r) => {
+      if (!r.jobId || !unannounced.current.has(r.jobId)) return false;
+      const job = jobMap.get(r.jobId);
+      return job === undefined || !FINISHED_STATUSES.includes(job.status);
+    });
+    if (waiting) return;
+    unannounced.current.clear();
+    const done = finished.filter((j) => j.status === 'done').length;
+    const failed = finished.filter((j) => j.status === 'failed').length;
+    announce(UI.announceDone(done, failed));
+  }, [rows, jobMap]);
+  const note = useRef((jobId: string) => {
+    unannounced.current.add(jobId);
+  });
+  return note.current;
+}
+
+/** Runs a row's job again and points the row at the new one. */
+export async function retryRow(
+  store: FilesStore,
+  row: FileRow,
+  job: Job,
+  onQueued: (jobId: string) => void,
+): Promise<void> {
+  const id = (await api.jobsRetry({ ids: [job.id] })).ids[0];
+  if (!id) return;
+  onQueued(id);
+  store.update(row.id, { jobId: id });
+}
+
+/** Removes the rows whose job is done, and those jobs. Failed ones stay, with Details and Retry. */
+export function clearDone(store: FilesStore, finished: readonly Job[]): void {
+  const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
+  store.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
+  void api.jobsClearFinished({ ids: [...done] });
 }
 
 export function UnsupportedFiles({

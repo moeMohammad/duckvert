@@ -5,7 +5,15 @@ import type { FileInfo } from '../../../shared/files.ts';
 import type { JobSpec } from '../../../shared/jobs.ts';
 import { compressFields } from '../../../shared/option-presets.ts';
 import { type OptionValues, visibleValues } from '../../../shared/options.ts';
-import { BatchActions, enqueueRows, jobsOf, UnsupportedFiles } from '../components/batch.tsx';
+import {
+  BatchActions,
+  clearDone,
+  enqueueRows,
+  jobsOf,
+  retryRow,
+  UnsupportedFiles,
+  useAnnounceFinished,
+} from '../components/batch.tsx';
 import { DropZone } from '../components/drop-zone.tsx';
 import { FileRowItem, ROW_HEIGHT, type RowActions } from '../components/file-row.tsx';
 import { Icon } from '../components/icons.tsx';
@@ -72,22 +80,19 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
   const targetMissing = values.mode === 'size' && typeof values.maxBytes !== 'number';
   const canStart = !starting && pending.length > 0 && !targetMissing;
 
+  const noteQueued = useAnnounceFinished(state.rows, jobMap);
+
   const actions: RowActions = useMemo(
     () => ({
       setTarget: () => {},
       setOptions: () => {},
       remove: (row) => compressFiles.remove(row.id),
       cancel: (job) => void api.jobsCancel({ ids: [job.id] }),
-      retry: (row, job) => {
-        void api.jobsRetry({ ids: [job.id] }).then((r) => {
-          const id = r.ids[0];
-          if (id) compressFiles.update(row.id, { jobId: id });
-        });
-      },
+      retry: (row, job) => void retryRow(compressFiles, row, job, noteQueued),
       showInFolder: (path) => void api.shellShowInFolder({ path }),
       open: (path) => void api.shellOpenPath({ path }),
     }),
-    [],
+    [noteQueued],
   );
 
   const start = async () => {
@@ -105,7 +110,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
           outputDir: defaultOutputDir(settings.get()),
         };
       });
-      setRejections(await enqueueRows(compressFiles, rows, specs));
+      setRejections(await enqueueRows(compressFiles, rows, specs, noteQueued));
     } finally {
       setStarting(false);
     }
@@ -144,6 +149,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
         onPaths={async (paths) => add(await api.filesInspect({ paths }))}
         compact={state.rows.length > 0 || elsewhere.length > 0}
       >
+        {state.truncated && <p className="warning">{UI.truncated(5000)}</p>}
         {elsewhere.length > 0 && (
           <details className="unsupported" open>
             <summary>
@@ -196,10 +202,7 @@ export function CompressScreen({ onConvertInstead }: { onConvertInstead(): void 
         canStart={canStart}
         onStart={() => void start()}
         onCancelAll={() => void api.jobsCancel({ ids: active.map((j) => j.id) })}
-        onClearFinished={() => {
-          const done = new Set(finished.filter((j) => j.status === 'done').map((j) => j.id));
-          compressFiles.removeWhere((r) => r.jobId !== null && done.has(r.jobId));
-        }}
+        onClearFinished={() => clearDone(compressFiles, finished)}
         onClearList={compressFiles.clear}
       />
     </div>

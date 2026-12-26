@@ -276,7 +276,7 @@ All with `fakeWorker` and mock timers.
 | U-QUE-19 | A job needing LibreOffice when it is absent becomes `waiting-engine` and one `needed` event is sent, however many jobs wait |
 | U-QUE-20 | Install succeeds → waiting jobs become `queued` in their original order |
 | U-QUE-21 | Decline → waiting jobs fail with `engine-missing`; jobs in other lanes are untouched |
-| U-QUE-22 | `clearFinished` removes done, failed and cancelled jobs and emits `removed` for each |
+| U-QUE-22 | `clearFinished('all')` removes done, failed and cancelled jobs and emits `removed` for each |
 | U-QUE-23 | `jobs:list` returns the same state the events would have built |
 | U-QUE-24 | Log lines per job are capped at 200, keeping the most recent |
 | U-QUE-25 | Queue drained with the window unfocused and the setting on → one notification; not when focused; not when off; not when everything was cancelled |
@@ -285,6 +285,7 @@ All with `fakeWorker` and mock timers.
 | U-QUE-28 | Quitting the app with running jobs cancels them and removes their staging folders before exit |
 | U-QUE-29 | After an install, jobs that waited start before jobs queued later, and jobs cancelled while queued never start |
 | U-QUE-30 | A job cancelled during set-up ends `cancelled`, without an error, even when the set-up then fails |
+| U-QUE-31 | `clearFinished` with IDs forgets only the finished jobs among them |
 
 ### 6.9 Worker pool and protocol — `worker-pool.ts`, `src/worker/index.ts`
 
@@ -305,9 +306,9 @@ All with `fakeWorker` and mock timers.
 | U-WRK-13 | When main is gone (checked every 2 s by PID) the worker aborts its job, which kills its engine trees, posts nothing and exits |
 | U-WRK-14 | A cancel that arrives while a runner's module is loading ends the job as `cancelled` and the runner never starts |
 | U-WRK-15 | Importing `runners.ts` does not load sharp; loading the image runner does |
+| U-WRK-16 | `ENOSPC` or `EDQUOT` thrown by a runner's own write gives `disk-full` |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
-| U-WRK-16 | `ENOSPC` or `EDQUOT` thrown by a runner's own write gives `disk-full` |
 
 Run against real temp folders.
 
@@ -898,11 +899,14 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-CNV-14 | Removing a row before Start excludes it; Clear finished removes done rows only |
 | E-CNV-15 | 1,000 files loaded: the list scrolls smoothly (virtualised), Start works, and during the run a sidebar click shows the new screen within 500 ms, timed inside the page (click to the first frame with the new heading); the page must also start handling the test's request within 1 s, so a blocked renderer still fails. Playwright's own click and polling are left out of the 500 ms: on the Linux CI runner they alone took about 250 ms |
 | E-CNV-16 | Folder passed as input expands to its files |
+| E-CNV-17 | "Cancel all" and "Clear finished" on Convert leave Compress's running and failed jobs alone, and Convert's own failed or cancelled rows keep Retry |
 | E-CMP-01 | Compress with each level produces a smaller file and shows the saved percentage |
 | E-CMP-02 | Compress with a target size; with a percentage |
 | E-CMP-03 | An already-optimised file shows the "already optimised" state and no file is written |
 | E-CMP-04 | A format not offered in Compress shows the suggestion to convert instead |
 | E-CMP-05 | A number field takes digits one by one; its limits apply when it is left, and an empty field goes back to the last number |
+| E-CMP-06 | More than 5,000 files: the screen says that only the first 5,000 were added |
+| E-CMP-07 | A finished batch is announced through the live region |
 | E-PDF-01 | Merge three pdfs after reordering by keyboard: page order follows the list |
 | E-PDF-02 | Split with ranges; an invalid range shows an inline error and disables Start |
 | E-PDF-03 | Images to PDF with reordering and page size |

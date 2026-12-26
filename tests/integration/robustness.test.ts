@@ -87,7 +87,7 @@ test('R-04 main memory after 2,000 finished jobs and Clear finished stays within
   const { ids } = await queue.enqueue(Array.from({ length: 2000 }, (_, i) => spec(i)));
   while (queue.activeCount() > 0) await settle();
   assert.equal(ids.length, 2000);
-  queue.clearFinished();
+  queue.clearFinished('all');
   events.length = 0;
   await settle();
   gc();
@@ -147,7 +147,7 @@ test('R-15 main spends under 3 s of CPU on the bookkeeping of a 10,000-job batch
   await queue.enqueue(Array.from({ length: 10_000 }, (_, i) => spec(i)));
   while (queue.activeCount() > 0) await new Promise((r) => setTimeout(r, 5));
   assert.equal(queue.list().filter((j) => j.status === 'done').length, 10_000);
-  queue.clearFinished();
+  queue.clearFinished('all');
   assert.equal(queue.list().length, 0);
   const used = process.cpuUsage(start);
   const ms = (used.user + used.system) / 1000;
