@@ -2,11 +2,8 @@
 
 ## Not verified yet
 
-- **CI workflows after the clean-up.** `ci.yml`, `try.yml` and `release.yml` were shortened
-  (`.github/actions/setup`, the `XVFB` variable) and have not run on GitHub since. Let `ci` pass, and
-  start `release` once by hand, before the next tag.
-- **Tests changed on a Mac only.** `R-13`, `S-08`, `S-12`, `X-LNX-02` (Linux), `X-WIN-06` (Windows) and
-  the Linux and Windows parts of the packaged tests need a `ci` run.
+- **`release.yml` after the clean-up.** Its packaged tests now start through the `XVFB` variable, like
+  those in `ci.yml`, which passed. Start `release` once by hand (it does not publish) before the next tag.
 - **A real in-app update on Windows and Linux.** On macOS a build with the 0.1.4 updater updated itself
   from GitHub; on the other two only `K-12` and `I-UPD-01` cover it.
 
