@@ -225,3 +225,21 @@ test('U-WRK-13 when main is gone the worker aborts its job and exits, posting no
     true,
   );
 });
+
+test('U-WRK-16 a runner that cannot write because the disk is full fails with disk-full', async () => {
+  for (const code of ['ENOSPC', 'EDQUOT']) {
+    const s = setup([
+      {
+        id: 'r',
+        run: async () => {
+          throw Object.assign(new Error(`${code}: cannot write`), { code });
+        },
+      },
+    ]);
+    s.loop.handle(run('/s'));
+    await s.loop.idle();
+    const r = result(s.posted)[0];
+    assert.ok(r && !r.ok);
+    assert.equal(r.error.code, 'disk-full');
+  }
+});

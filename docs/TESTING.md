@@ -306,6 +306,7 @@ All with `fakeWorker` and mock timers.
 | U-WRK-15 | Importing `runners.ts` does not load sharp; loading the image runner does |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
+| U-WRK-16 | `ENOSPC` or `EDQUOT` thrown by a runner's own write gives `disk-full` |
 
 Run against real temp folders.
 
@@ -973,7 +974,7 @@ change a budget only with a note explaining why.
 | R-10 | Soak `[slow]`: 30 minutes of repeated mixed batches with random cancels (seeded), in real worker processes | no leaked processes, staging folders or file handles; the post-collection JavaScript heap of the main side grows by less than 50 MB (lowest value in the last third against the first third). RSS is reported but not judged: glibc keeps and returns memory in steps of tens of MB (161 → 269 → 161 MB in one run) |
 | R-11 | Stream copy of a 1 GB mkv → mp4 `[slow]` | under 60 s; destination free space needed ≈ output size only |
 | R-12 | 2 GB video encode `[slow]` completes with correct duration | — |
-| R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
+| R-13 | Disk nearly full: a job that cannot fit fails with `disk-full` and frees what it wrote, both when ffmpeg writes the file (BMP) and when Node does (TIFF) (Linux: a 3 MB tmpfs mounted in a user namespace) | — |
 | R-14 | 100 workers started and stopped in sequence all exit and are reaped | — |
 | R-15 | Main-process CPU for the bookkeeping of a 10,000-job batch (conversions that finish at once, then Clear finished) | under 3 s (it was 6 s when every finished job walked the whole list, and is about 0.3 s now) |
 

@@ -1059,6 +1059,8 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 - File-system errors in main map the same way (`src/main/queue/errors.ts`): `ENOSPC` →
   `disk-full`; `EACCES`/`EPERM`/`EROFS` → `permission-denied`; a missing output folder →
   `permission-denied` with a message saying the folder is gone.
+- The worker loop turns `ENOSPC` and `EDQUOT` from a runner's own writes (`node:fs`) into
+  `disk-full`, so runners do not map them one by one.
 - sharp errors: "pixel limit" → `too-large`; a missing, unreadable or locked file (`ENOENT`,
   `EACCES`, `EPERM`, `EBUSY`) → `input-unreadable`; anything else → `input-corrupt`. Images over
   16,383 × 16,383 pixels are refused from their header.

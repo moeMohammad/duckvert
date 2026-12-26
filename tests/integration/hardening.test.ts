@@ -183,13 +183,14 @@ test('R-13 when the disk fills up, the job fails with disk-full and frees what i
   const small = join(dir, 'small');
   mkdirSync(small);
   // A 3 MB file system: the 8000×8000 PNG (a few KB) fits, its 192 MB BMP does not.
-  const result = inNamespace<{ status: string; code?: string; left: string[] }>(
+  type Outcome = { status: string; code?: string; left: string[] };
+  const { ffmpeg, node } = inNamespace<{ ffmpeg: Outcome; node: Outcome }>(
     'mount -t tmpfs -o size=3m tmpfs "$3"',
     ['disk-full', small, fixture('huge-8000.png')],
   );
-  assert.equal(result.status, 'failed');
-  assert.equal(result.code, 'disk-full');
-  assert.deepEqual(result.left, ['huge.png'], 'only the source remains on the full disk');
+  const failed = { status: 'failed', code: 'disk-full' };
+  assert.deepEqual(ffmpeg, { ...failed, left: ['huge.png'] }, 'only the source is left');
+  assert.deepEqual(node, { ...failed, left: ['filler', 'huge.png'] });
 });
 
 test('X-LNX-02 output is not staged in /tmp: conversions work with /tmp read-only', {

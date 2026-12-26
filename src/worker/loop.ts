@@ -90,6 +90,10 @@ function toFailure(err: unknown): WorkerResult {
       },
     };
   const message = err instanceof Error ? err.message : String(err);
+  // Runners write their results with node:fs, whose errors carry the system's code.
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  if (code === 'ENOSPC' || code === 'EDQUOT')
+    return { ok: false, error: { code: 'disk-full', message } };
   return { ok: false, error: { code: 'internal', message } };
 }
 
