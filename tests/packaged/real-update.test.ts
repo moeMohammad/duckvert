@@ -100,11 +100,11 @@ test('K-13 a released copy updates itself from GitHub and starts again', {
       .filter((l) => existsSync(l))
       .map((l) => `== ${l}\n${readFileSync(l, 'utf8')}`)
       .join('\n');
+
   const child = spawn(program, [`--remote-debugging-port=${PORT}`], {
     env: { ...process.env, DUCKVERT_USER_DATA: userData, XDG_DATA_HOME: join(userData, 'xdg') },
     stdio: 'ignore',
   });
-  const exited = new Promise<void>((r) => child.once('exit', () => r()));
   try {
     // The automatic check runs 10 s after the start and shows the banner.
     const button = "document.querySelector('.update-banner button.primary')";
@@ -115,8 +115,8 @@ test('K-13 a released copy updates itself from GitHub and starts again', {
     }
     assert.equal(label, UI.update.installRestart, 'the update was not offered');
     await evaluate(`${button}.click()`);
-    await Promise.race([exited, new Promise((r) => setTimeout(r, 400_000))]);
-    assert.ok(child.exitCode !== null || child.signalCode !== null, 'the old copy did not quit');
+    const gone = () => child.exitCode !== null || child.signalCode !== null;
+    assert.ok(await waitFor(gone, 400_000, 500), 'the old copy did not quit');
     assert.ok(
       await waitFor(() => log().includes(`Duckvert ${to} starting`), 180_000, 500),
       `${to} did not start`,
