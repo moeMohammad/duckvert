@@ -15,17 +15,17 @@ const PAPER_PT: Record<PageSetup['pageSize'], readonly [number, number]> = {
   A5: [420, 595],
 };
 const MM_TO_PT = 72 / 25.4;
-/** Average width of a character as a share of the font size, a little on the wide side. */
-const CHAR_EM = 0.6;
 /** Left and right padding of a cell plus its border. */
 const CELL_EXTRA_PT = 9;
-/** A longer word may break; a longer line wraps. In characters. */
-const MAX_WORD = 20;
-const MAX_LINE = 400;
+/** A longer word may break; a longer line wraps. In em, about 20 and 400 characters. */
+const MAX_WORD = 12;
+const MAX_LINE = 240;
 /** Lines up to this length should not wrap, if a smaller font or a turned page avoids it. */
-const SHORT_LINE = 30;
+const SHORT_LINE = 18;
 /** Column names are bold, which is wider. */
-const BOLD = 1.25;
+const BOLD = 1.12;
+/** Room left on the page is shared out, up to this share of a column, for fonts that run wider. */
+const SLACK = 0.1;
 
 /** Tried in order; the first that fits every column on one page is used (see layoutTable). */
 const SIZES = {
@@ -35,7 +35,7 @@ const SIZES = {
 
 export type Orientation = 'auto' | 'portrait' | 'landscape';
 
-/** What one column asks for, in characters. */
+/** What one column asks for, in em (multiples of the font size). */
 export interface ColumnNeed {
   /** Its longest word: narrower than this, words break. */
   word: number;
@@ -56,9 +56,27 @@ export interface TableLayout {
   bands: Band[];
 }
 
-/** From here on: Chinese, Japanese, Korean and emoji, about twice as wide as Latin letters. */
+/**
+ * The width of each character in the widest of the system fonts in common use (DejaVu Sans, the
+ * San Francisco and Inter families). An average will not do: in a column made for its longest
+ * number, a font with wider digits would break that number over two lines.
+ */
+const CHAR_EM = new Float64Array(128).fill(0.65);
+for (const [chars, em] of [
+  ['il', 0.34],
+  [' .,:;\'|!fjrt()[]{}/\\-"', 0.42],
+  ['IJL', 0.58],
+  ['ABCDEFGHKNOPQRSTUVXYZ', 0.8],
+  ['<>=+~^#&', 0.85],
+  ['mwMW%@', 1],
+] as const)
+  for (const char of chars) CHAR_EM[char.charCodeAt(0)] = em;
+/** Accented Latin, Greek, Cyrillic, Arabic and the like. */
+const OTHER_EM = 0.72;
+/** From here on: Chinese, Japanese, Korean and emoji. */
 const WIDE = 0x2e80;
-const charWidth = (code: number) => (code >= WIDE ? 2 : 1);
+const WIDE_EM = 1.2;
+const charWidth = (code: number) => (code >= WIDE ? WIDE_EM : (CHAR_EM[code] ?? OTHER_EM));
 
 export function columnNeeds(rows: readonly (readonly string[])[], header: boolean): ColumnNeed[] {
   const needs: ColumnNeed[] = [];
@@ -99,7 +117,7 @@ const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
  * columns whose lines would wrap, so short ones are complete first and long text takes the rest.
  */
 function shareOut(columns: number[], needs: readonly ColumnNeed[], fontPt: number, width: number) {
-  const points = (chars: number) => chars * CHAR_EM * fontPt + CELL_EXTRA_PT;
+  const points = (em: number) => em * fontPt + CELL_EXTRA_PT;
   const widths = columns.map((c) => points(needs[c]?.word ?? 1));
   const missing = columns
     .map((c, i) => ({ i, pt: points(needs[c]?.line ?? 1) - (widths[i] ?? 0) }))
@@ -110,7 +128,8 @@ function shareOut(columns: number[], needs: readonly ColumnNeed[], fontPt: numbe
     widths[i] = (widths[i] ?? 0) + extra;
     spare -= extra;
   });
-  return widths;
+  const slack = Math.min(SLACK, spare / sum(widths));
+  return widths.map((w) => w * (1 + slack));
 }
 
 export function layoutTable(
@@ -119,18 +138,14 @@ export function layoutTable(
 ): TableLayout {
   const [short, long] = PAPER_PT[page.pageSize];
   const widthOf = (landscape: boolean) => (landscape ? long : short) - 2 * page.marginMm * MM_TO_PT;
-  const least = (c: number, fontPt: number) =>
-    (needs[c]?.word ?? 1) * CHAR_EM * fontPt + CELL_EXTRA_PT;
+  const least = (c: number, fontPt: number) => (needs[c]?.word ?? 1) * fontPt + CELL_EXTRA_PT;
   const all = needs.map((_, c) => c);
 
   const choices = (['portrait', 'landscape'] as const)
     .filter((o) => page.orientation === 'auto' || page.orientation === o)
     .flatMap((o) => SIZES[o].map((fontPt) => ({ landscape: o === 'landscape', fontPt })));
   const comfortable = (c: number, fontPt: number) =>
-    Math.max(
-      least(c, fontPt),
-      Math.min(needs[c]?.line ?? 1, SHORT_LINE) * CHAR_EM * fontPt + CELL_EXTRA_PT,
-    );
+    Math.max(least(c, fontPt), Math.min(needs[c]?.line ?? 1, SHORT_LINE) * fontPt + CELL_EXTRA_PT);
   // First the largest type that keeps short values on one line, then one that keeps words whole.
   for (const room of [comfortable, least]) {
     for (const { landscape, fontPt } of choices) {

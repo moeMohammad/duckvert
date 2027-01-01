@@ -334,6 +334,25 @@ test('U-DAT-18 csv → pdf layout: font, orientation and widths fit the page; a 
   for (const b of wide.bands) assert.ok(total(b.widths) <= A4_TEXT_PT[1] + 1);
 });
 
+test('U-DAT-21 csv → pdf layout: a column holds its longest word in a wide font, so a number is never broken', () => {
+  // Measured in DejaVu Sans (the system font of Ubuntu and others), in em.
+  const words: [string, number][] = [
+    ['1000000', 4.45],
+    ['<b>Paris</b>', 7.38],
+    ['MMMMMMMM', 6.9],
+    ['wwwwwwww', 6.54],
+  ];
+  const PADDING_PT = 8.75;
+  for (const [word, em] of words) {
+    for (const others of [0, 9]) {
+      const row = [word, ...Array.from({ length: others }, () => '123456')];
+      const { fontPt, bands } = layoutTable(columnNeeds([row], false), A4);
+      const width = bands[0]?.widths[0] ?? 0;
+      assert.ok(width >= em * fontPt + PADDING_PT, `${word}: ${width} pt at ${fontPt} pt`);
+    }
+  }
+});
+
 test('U-DAT-19 csv → pdf page: text is escaped and kept as written, numbers align right, no scripts', () => {
   const band = { columns: [0, 1], widths: [50, 50] };
   const html = tablePage([['<script>alert(1)</script>', '1.50']], band, {

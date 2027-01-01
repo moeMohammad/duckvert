@@ -505,6 +505,7 @@ assigned in that order, plus:
 | U-DAT-18 | csv → pdf layout: a small table keeps its size in 10 pt portrait; long text takes the rest of the page; many columns turn the page; more than fit continue on further pages with the first column repeated, every other column exactly once; no page's widths exceed the paper |
 | U-DAT-19 | csv → pdf page: markup in a cell is escaped, numbers keep their spelling and align right, the header is a `<thead>`, the policy allows no scripts |
 | U-DAT-20 | csv → pdf parts: every row is in exactly one part, parts stay under 20,000 cells, one huge row is a part of its own, a table with no body rows still gives one part |
+| U-DAT-21 | csv → pdf layout: a column holds its longest word (a number, `<b>…</b>`, `MMMM`) at the character widths of DejaVu Sans, alone and among other columns |
 
 ### 6.19 Size targeting — `src/converters/lib/size-target.ts`
 
@@ -933,7 +934,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
 | E-PDF-06 | A merge with a password-protected pdf fails with a message that names that file and appears once |
 | E-PDF-07 | With "Show and arrange pages" on, Merge shows a picture of every page of each pdf and the page counts; a locked pdf is one card with "No preview"; a path the user did not add is refused; Split shows none |
-| E-PDF-08 | Pages dragged into any order across files, with a mark where the page will go and without lighting up the drop area; the order survives a visit to another screen and the merged pdf follows it |
+| E-PDF-08 | In a window so low that the grid scrolls, pages dragged into any order across files, with a mark where the page will go and without lighting up the drop area; the order survives a visit to another screen and the merged pdf follows it |
 | E-PDF-09 | Pages moved and removed by keyboard: the focus stays with the page, the move is announced; the remove button; Reset pages; Start is disabled when only one file has pages left |
 | E-PDF-10 | "Show and arrange pages" is off at first: no pages are shown and whole files are merged, also after an arrangement was made; switching it on again brings the arrangement back |
 | E-PDF-11 | A page moved by keyboard to the other end of a long grid is scrolled into view |

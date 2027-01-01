@@ -794,7 +794,10 @@ Settled at M5:
 - Markup → DOCX writes the page through `offlineHtml` (`src/converters/markup/render.ts`)
   before LibreOffice opens it, and LibreOffice's profile blocks its network access (section 11).
 - CSV → PDF uses the same window. `src/converters/data/table-page.ts` works out the font,
-  orientation and column widths itself (`table-layout: fixed`) and writes the page. Chromium's time
+  orientation and column widths itself (`table-layout: fixed`) and writes the page. It cannot know
+  which system font will be used, so it counts each character at its width in the widest common ones
+  (DejaVu Sans, San Francisco, Inter) and shares out some of the room left on the page; with an
+  average width, numbers broke over two lines on Ubuntu and macOS. Chromium's time
   to print one table grows much faster than its length (50,000 cells took a few seconds, 500,000
   failed after 55 s), and no CSS changed that, so a table is printed in parts of at most 20,000
   cells or 1,000,000 characters, one `printToPdf` call each, joined by `joinPdfs`
