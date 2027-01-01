@@ -170,26 +170,28 @@ export function PageGrid({
     }
   };
 
+  /** Beside which card a page let go here would land. */
+  const dropAt = (e: DragEvent): Drop | null => {
+    const card = (e.target as Element).closest<HTMLElement>('.page-card');
+    if (card) {
+      const { left, width } = card.getBoundingClientRect();
+      const side = e.clientX < left + width / 2 ? 'before' : 'after';
+      return { index: Number(card.dataset.index), side };
+    }
+    // Between cards the last mark stays; the space behind the last card means the end.
+    const end = grid.current?.lastElementChild?.getBoundingClientRect();
+    if (end && (e.clientY > end.bottom || (e.clientY >= end.top && e.clientX > end.right)))
+      return { index: pages.length - 1, side: 'after' };
+    return drop;
+  };
+
   const onDragOver = (e: DragEvent) => {
     if (drag === null) return;
     e.preventDefault();
     // The drop zone around the grid takes files; this is not one.
     e.stopPropagation();
     e.dataTransfer.dropEffect = 'move';
-    const card = (e.target as Element).closest<HTMLElement>('.page-card');
-    let next: Drop | null = drop;
-    if (card) {
-      const { left, width } = card.getBoundingClientRect();
-      next = {
-        index: Number(card.dataset.index),
-        side: e.clientX < left + width / 2 ? 'before' : 'after',
-      };
-    } else {
-      // Between cards the last mark stays; the space behind the last card means the end.
-      const end = grid.current?.lastElementChild?.getBoundingClientRect();
-      if (end && (e.clientY > end.bottom || (e.clientY >= end.top && e.clientX > end.right)))
-        next = { index: pages.length - 1, side: 'after' };
-    }
+    const next = dropAt(e);
     if (next?.index !== drop?.index || next?.side !== drop?.side) setDrop(next);
   };
 
@@ -202,8 +204,10 @@ export function PageGrid({
     if (drag === null) return;
     e.preventDefault();
     e.stopPropagation();
-    if (drop) {
-      const gap = drop.index + (drop.side === 'after' ? 1 : 0);
+    // Not the last mark: a quick release can be ahead of it.
+    const at = dropAt(e);
+    if (at) {
+      const gap = at.index + (at.side === 'after' ? 1 : 0);
       move(drag, gap > drag ? gap - 1 : gap);
     }
     endDrag();

@@ -174,16 +174,31 @@ test('E-PDF-07 Merge shows every page of each PDF when asked to, and "No preview
 
 test('E-PDF-08 pages are dragged into any order across files; the merged PDF follows', async () => {
   await add([copy('mixed.pdf', 'five.pdf'), copy('text.pdf', 'one.pdf')]);
+  // Low and narrow, as on a small screen: the cards take two rows and the grid scrolls.
+  const win = await run.app.browserWindow(run.page);
+  await win.evaluate((w) => w.setSize(1008, 600));
+  await expect.poll(() => run.page.evaluate(() => innerHeight)).toBeLessThanOrEqual(600);
   await arrange().check();
   await expect(pageCards()).toHaveCount(6);
+  // The drag starts before the target is scrolled into view, as it does for a person. dragTo
+  // scrolls between press and move, and then another card lies under the pressed pointer.
   const drag = async (from: number, to: number, side: 'before' | 'after') => {
-    const target = pageCards().nth(to);
-    const box = await target.boundingBox();
-    await pageCards()
-      .nth(from)
-      .dragTo(target, {
-        targetPosition: { x: (box?.width ?? 0) * (side === 'before' ? 0.2 : 0.8), y: 60 },
-      });
+    const { mouse } = run.page;
+    const centre = async (index: number, share: number) => {
+      const box = await pageCards().nth(index).locator('.page-thumbnail').boundingBox();
+      return [(box?.x ?? 0) + (box?.width ?? 0) * share, (box?.y ?? 0) + 60] as const;
+    };
+    await pageCards().nth(from).locator('.page-thumbnail').scrollIntoViewIfNeeded();
+    const [x, y] = await centre(from, 0.5);
+    await mouse.move(x, y);
+    await mouse.down();
+    await mouse.move(x + 10, y, { steps: 4 });
+    await expect(pageCards().nth(from)).toHaveClass(/page-dragged/);
+    await pageCards().nth(to).locator('.page-thumbnail').scrollIntoViewIfNeeded();
+    await mouse.move(...(await centre(to, side === 'before' ? 0.2 : 0.8)), { steps: 8 });
+    await expect(run.page.locator('.page-drop-before, .page-drop-after')).toHaveCount(1);
+    await mouse.up();
+    await expect(run.page.locator('.page-dragged')).toHaveCount(0);
   };
   // A page on its way does not light up the area that takes dropped files.
   await pageCards().nth(0).hover();
