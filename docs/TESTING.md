@@ -960,7 +960,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-A11Y-07 | At 200% zoom and at a 800×600 window nothing is clipped or overlapping |
 | E-A11Y-08 | A conversion that finishes before the screen saw it running (all its updates arrive in one batch) is still announced |
 | E-UI-01 | Very long file names are truncated with the full name available on hover and to assistive technology |
-| E-UI-02 | Screenshot comparison of each screen in light and dark themes, empty and populated. Baselines (`tests/e2e/a11y.spec.ts-snapshots/`) are recorded on the development machine with `--update-snapshots`; the test is skipped in CI, where fonts differ |
+| E-UI-02 | Compare Convert, Compress and PDF tools in light and dark themes, empty and populated. The populated Merge view shows all six page thumbnails from two PDFs. Record baselines in `tests/e2e/a11y.spec.ts-snapshots/` on the development machine with `--update-snapshots`. Check both themes visually because changes within the pixel tolerance can leave an old baseline in place. CI skips this test because fonts differ. |
 
 ## 10. Security tests
 
