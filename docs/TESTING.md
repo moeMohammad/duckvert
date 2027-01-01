@@ -422,6 +422,7 @@ With `fakeEngine`.
 | U-LO-23 | Exit code 0 with no output file → `engine-failed` |
 | U-LO-24 | The profile path is turned into a valid `file://` URL on Windows (drive letter, backslashes) and with spaces and non-ASCII characters |
 | U-LO-25 | The profile's internet settings point at a closed loopback port (manual proxy for HTTP, HTTPS and FTP, no exceptions); existing settings are kept, a changed proxy is put back, and re-applying changes nothing |
+| U-LO-26 | The newly unpacked copy gets 30 s for its first version check. Cancelling during that check stops it and removes the temporary installation. Normal lookup still allows 5 s. |
 
 ### 6.15 `ar` reader, ICO writer, bridges
 

@@ -135,7 +135,8 @@ LibreOffice is needed for Office documents, PDF → Word, and Markdown/HTML → 
    **Download**, **Choose existing install…**, **Not now**.
 4. Download shows progress and can be cancelled. The file is verified against a checksum
    shipped with the app, installed into the app's data folder without admin rights, and
-   tested. The waiting jobs then run.
+   tested. The first startup check allows up to 30 seconds and can be cancelled. The
+   waiting jobs then run.
 5. "Not now" fails the waiting jobs with "LibreOffice is required". Other jobs are unaffected.
 
 The private copy does not touch any system-wide LibreOffice and can be removed from Settings.

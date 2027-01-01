@@ -32,9 +32,10 @@ export const VERSION_TIMEOUT_MS = 5000;
 export async function probeVersion(
   path: string,
   timeoutMs = VERSION_TIMEOUT_MS,
+  signal?: AbortSignal,
 ): Promise<string | null> {
   try {
-    const r = await run(path, sofficeVersionArgs(), { captureStdout: true, timeoutMs });
+    const r = await run(path, sofficeVersionArgs(), { captureStdout: true, timeoutMs, signal });
     return parseVersion(r.stdout);
   } catch {
     return null;

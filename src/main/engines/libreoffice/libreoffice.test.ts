@@ -20,8 +20,8 @@ import { type PinnedDownload, parseLibreOfficeLock } from '../lock.ts';
 import { readArMembers } from './ar.ts';
 import { isSandboxedInstall, systemCandidates } from './candidates.ts';
 import { DownloadError, download } from './download.ts';
-import { createInstaller, InstallError } from './install.ts';
-import { createLocator, type LocateDeps, probeVersion } from './locate.ts';
+import { createInstaller, defaultSelfTest, InstallError } from './install.ts';
+import { createLocator, type LocateDeps, probeVersion, VERSION_TIMEOUT_MS } from './locate.ts';
 import { createLibreOfficeManager } from './manager.ts';
 import { innerTarArgs, outerTarArgs } from './platform-linux.ts';
 import { attachArgs, detachArgs, dittoArgs, extractMac } from './platform-mac.ts';
@@ -522,6 +522,32 @@ test('U-LO-17 a failing self-test removes the unpacked folder and suggests the p
     (e) => e instanceof InstallError && /dnf install libreoffice/.test(e.message),
   );
   assert.deepEqual(readdirSync(join(dir, 'engines', 'libreoffice')), []);
+});
+
+test('U-LO-26 first launch gets longer than lookup and can be cancelled during --version', async (t) => {
+  const dir = await tempDir(t);
+  const s = await server(t);
+  const controller = new AbortController();
+  const installer = createInstaller({
+    pinned: pinnedFor(s.url('/lo.tar.gz')),
+    userData: dir,
+    platform: 'linux',
+    extract: fakeInstallSteps().extract,
+    selfTest: (binary, work, signal) =>
+      defaultSelfTest(binary, work, signal, 'linux', async (_path, timeout, probeSignal) => {
+        assert.equal(VERSION_TIMEOUT_MS, 5000);
+        assert.equal(timeout, 30_000);
+        assert.equal(probeSignal, controller.signal);
+        controller.abort();
+        return null;
+      }),
+  });
+  await assert.rejects(
+    installer.install(() => {}, controller.signal),
+    (e) => e instanceof InstallError && e.reason === 'cancelled',
+  );
+  assert.deepEqual(readdirSync(installer.paths.root), []);
+  assert.deepEqual(readdirSync(installer.paths.downloads), []);
 });
 
 test('U-LO-18 the versioned folder appears only after the self-test passes', async (t) => {

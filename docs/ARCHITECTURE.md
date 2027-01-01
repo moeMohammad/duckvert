@@ -126,6 +126,8 @@ Main owns a small engine manager:
    renderer shows the dialog. On confirmation main downloads the official package for the
    platform, verifies it against a SHA-256 shipped with the app, unpacks it into the app's
    data folder without admin rights, runs a self-test, and releases the waiting jobs.
+   The self-test allows extra time for the first launch of the unpacked copy. The install
+   cancellation signal covers both the version check and the test conversion.
 3. **Run** — always with a private profile folder, so the app's LibreOffice never collides
    with one the user has open, and with its network access sent to a dead end (section 7).
 

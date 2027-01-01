@@ -69,8 +69,10 @@ export async function defaultSelfTest(
   work: string,
   signal: AbortSignal,
   platform: NodeJS.Platform,
+  probe = probeVersion,
 ): Promise<string> {
-  const version = await probeVersion(binary);
+  // A fresh macOS bundle can take longer than the locator's five seconds on first launch.
+  const version = await probe(binary, 30_000, signal);
   if (!version) throw new InstallError('self-test', 'The installed LibreOffice does not start.');
   const dir = join(work, 'selftest');
   await mkdir(dir, { recursive: true });

@@ -711,7 +711,10 @@ install(onProgress, signal): Promise<{ path: string; version: string }>
 | macOS | `hdiutil attach -nobrowse -readonly -noautoopen -noverify -mountpoint <tmp> <dmg>` (already verified by SHA-256); `ditto <tmp>/LibreOffice.app <dir>/LibreOffice.app`; `hdiutil detach <tmp>`. Binary: `<dir>/LibreOffice.app/Contents/MacOS/soffice` |
 | Linux | Untar the archive; for each `DEBS/*.deb` read the `ar` container with a small built-in reader, extract its `data.tar.*` member, and unpack that with the system `tar`. Binary: `<dir>/opt/libreoffice<maj.min>/program/soffice` |
 
-4. Self-test: `--version`, then convert a one-line text file to PDF.
+4. The self-test allows 30 seconds for `--version`, then 180 seconds to convert a one-line
+   text file to PDF. Both steps accept cancellation. A newly unpacked macOS copy took
+   6.1 seconds to answer on first launch and 1.6 seconds on the next launch. The normal
+   locator keeps its 5-second limit per candidate.
 5. Rename `<version>.tmp` to `<version>`; delete the download.
 6. On any failure or cancel, delete the partial folder. On Linux, if the self-test fails
    (missing system libraries), the error suggests the distribution package:
