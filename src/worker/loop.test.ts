@@ -251,13 +251,13 @@ test('U-WRK-17 a preview request is answered with the same id; any failure is ok
     runners: [],
     post: (m) => posted.push(m),
     exit: () => {},
-    preview: async (path) => {
+    preview: async (path, page) => {
       if (path !== INPUT) throw new Error('unexpected');
-      return { pages: 2, image };
+      return { pages: page, image };
     },
   });
-  loop.handle({ type: 'preview', id: 7, path: INPUT });
-  loop.handle({ type: 'preview', id: 8, path: `${INPUT}.missing` });
+  loop.handle({ type: 'preview', id: 7, path: INPUT, page: 2 });
+  loop.handle({ type: 'preview', id: 8, path: `${INPUT}.missing`, page: 1 });
   while (posted.length < 2) await new Promise((r) => setImmediate(r));
   assert.deepEqual(
     posted.sort((a, b) => ('id' in a && 'id' in b ? a.id - b.id : 0)),

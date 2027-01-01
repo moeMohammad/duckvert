@@ -11,7 +11,7 @@ and macOS (Apple Silicon) in CI.
 - **Convert** images, video, audio, Office documents, PDFs, Markdown/HTML and data files
   (CSV, JSON, YAML, XML, XLSX)
 - **Compress** images, video, audio and PDFs, by level or to a maximum file size
-- **PDF tools**: merge, split, images → PDF, PDF → images
+- **PDF tools**: merge (in any page order), split, images → PDF, PDF → images
 - **Right-click → Convert with Duckvert** in the file manager
 - Runs on Linux, Windows and macOS (Apple Silicon)
 

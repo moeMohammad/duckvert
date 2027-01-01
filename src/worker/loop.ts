@@ -19,7 +19,7 @@ export interface LoopDeps {
   runners: readonly ConverterRunner[];
   post(message: WorkerToMain): void;
   exit(code: number): void;
-  preview?(path: string): Promise<PdfPreviewData>;
+  preview?(path: string, page: number): Promise<PdfPreviewData>;
 }
 
 export interface WorkerLoop {
@@ -66,18 +66,18 @@ export async function checkOutputs(
 
 /** Every input must still exist and hold data; an empty file never reaches an engine. */
 export async function checkInputs(inputs: { path: string }[]): Promise<void> {
-  for (const input of inputs) {
+  for (const path of new Set(inputs.map((i) => i.path))) {
     let size: number;
     try {
-      size = (await stat(input.path)).size;
+      size = (await stat(path)).size;
     } catch {
       throw new ConvertError(
         'input-unreadable',
         'The file could not be read. It may have been moved or deleted.',
-        input.path,
+        path,
       );
     }
-    if (size === 0) throw new ConvertError('input-corrupt', 'The file is empty.', input.path);
+    if (size === 0) throw new ConvertError('input-corrupt', 'The file is empty.', path);
   }
 }
 
@@ -220,11 +220,11 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
           return;
         }
         case 'preview': {
-          const { id, path } = msg;
+          const { id, path, page } = msg;
           const render = async () => {
             if (!deps.preview) throw new Error('No previews here.');
             await checkInputs([{ path }]);
-            return deps.preview(path);
+            return deps.preview(path, page);
           };
           render().then(
             (data) => deps.post({ type: 'preview-result', id, ok: true, ...data }),

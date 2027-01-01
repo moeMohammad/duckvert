@@ -303,13 +303,15 @@ test('E-UI-02 each screen looks as recorded, light and dark, empty and with file
     for (const screen of ['Convert', 'Compress', 'PDF tools'] as const) {
       await run.page.getByRole('button', { name: screen, exact: true }).click();
       if (filled) await addFiles(run, files[screen] ?? []);
+      if (filled && screen === 'PDF tools')
+        await run.page.getByRole('checkbox', { name: 'Show and arrange pages' }).check();
       for (const theme of ['light', 'dark'] as const) {
         await run.page.getByRole('button', { name: 'Settings' }).click();
         await run.page.getByLabel('Theme').selectOption(theme);
         await run.page.getByRole('button', { name: screen, exact: true }).click();
-        // The pictures of the PDFs arrive a moment after the list.
+        // The pictures of the pages arrive a moment after the list.
         if (filled && screen === 'PDF tools')
-          await expect(run.page.locator('.pdf-thumbnail img')).toHaveCount(2);
+          await expect(run.page.locator('.page-thumbnail img')).toHaveCount(6);
         await expect(run.page).toHaveScreenshot(
           `${screen.replace(' ', '-').toLowerCase()}-${theme}-${filled ? 'files' : 'empty'}.png`,
           { maxDiffPixelRatio: 0.01, animations: 'disabled' },

@@ -8,7 +8,7 @@ export const VALID_REQUESTS: { [C in InvokeChannel]: IpcRequest<C> } = {
   'files:inspect': { paths: [ABS] },
   'files:pick': { multiple: true, category: 'image' },
   'dialog:pickFolder': undefined,
-  'pdf:preview': { path: ABS },
+  'pdf:preview': { path: ABS, page: 1 },
   'jobs:enqueue': {
     specs: [
       {

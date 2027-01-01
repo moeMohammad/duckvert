@@ -199,6 +199,7 @@ size: `long.pdf` (300 pages, about 125 KB) and `images.pdf` (four photographic J
 | U-VAL-04 | Array fields reject more than the stated maximum (5,000 paths, 5,000 specs) |
 | U-VAL-05 | Guards never throw; they return a result |
 | U-VAL-06 | A payload with `__proto__` or `constructor` keys does not alter any prototype |
+| U-VAL-07 | The `pages` of a merge input holds only numbers, ranges and commas, up to 100,000 characters; the page of a preview is a whole number from 1 |
 
 ### 6.5 Settings — `src/shared/settings.ts`, `src/main/settings-store.ts`
 
@@ -539,7 +540,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-PRT-04 | A page that never finishes loading times out and fails the call |
 | U-PRT-05 | Page setup options map to `printToPDF` arguments |
 | U-PRT-06 | Main checks each print call against the running job (`src/main/host/print-call.ts`): the page must be the job's input or a file in staging, the PDF must be a `.pdf` in staging, the page setup must be valid; the allowed folders are the page's folder plus, for a staged page, the source's folder. A name that only starts with two dots is inside. Anything else is refused |
-| U-PVW-01 | PDF previews (`src/main/host/pdf-preview.ts`): one file at a time, one worker reused and stopped after 60 s idle; the answer is a page count and a `data:image/jpeg` URL |
+| U-PVW-01 | PDF previews (`src/main/host/pdf-preview.ts`): one page at a time, one worker reused and stopped after 60 s idle; the answer is a page count and a `data:image/jpeg` URL |
 | U-PVW-02 | A file that hangs for 30 s or crashes the worker gives no preview; the next file gets a new worker |
 | U-PVW-03 | A malformed, oversized or mismatched answer gives no preview; shutting down ends the waiting ones and starts nothing new |
 
@@ -612,7 +613,10 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
 | U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, 100 ms later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
 | U-RND-17 | A failure's text shows the plain message once; the converter's reason is added only when it differs, and the name of the failed file comes first when it is known |
-| U-RND-18 | PDF previews in the renderer: each file is asked for once, a failure is asked for again next time, at most 300 are kept |
+| U-RND-18 | PDF previews in the renderer: each page is asked for once, a failure is asked for again next time, at most 1,000 are kept |
+| U-RND-19 | Merge pages: a file is one entry until its page count is known, then its pages take its place; a late or repeated count changes nothing |
+| U-RND-20 | Merge pages: a page moves anywhere, files are listed by their first page, a file moves as a block, a file without pages stays listed last, reset restores every page |
+| U-RND-21 | Merge pages become job inputs: one per run of pages (`3,1-2`), no page list for a whole file; `wholeFiles` ignores the arrangement; main's guard accepts them |
 
 ### 6.25 Updates — `src/shared/update.ts`, `src/main/update/`
 
@@ -771,7 +775,9 @@ every route's conversion five times instead of twice.
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 | I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
 | I-PDF-24 | A multi-page tiff whose pages differ in size and colour → pdf: one pdf page per tiff page, in order, each with its own size; the same among other images |
-| I-PDF-25 | The preview of a pdf is its first page as a 256 px JPEG with the page count; a locked or truncated pdf has none |
+| I-PDF-25 | A preview is the page asked for as a 320 px JPEG with the page count, also when pages of several files are asked for at once or the file is replaced in between; a page past the end, a locked or a truncated pdf has none |
+| I-PDF-26 | Merge with page lists: pages of several files alternate in any order with their size and text; an image two pages share is stored once although they are apart; `inputBytes` counts a file once |
+| I-PDF-27 | Merge with page lists: nothing of a page that was left out is in the result although links and form fields lead there; a page may be used twice; a page past the end fails with `shape-mismatch` and the file's path |
 
 ### 7.6 Office (LibreOffice)
 
@@ -926,7 +932,11 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
 | E-PDF-06 | A merge with a password-protected pdf fails with a message that names that file and appears once |
-| E-PDF-07 | Merge shows each pdf's first page and page count, which move with the file; a locked pdf shows "No preview"; a path the user did not add is refused; Split shows none |
+| E-PDF-07 | With "Show and arrange pages" on, Merge shows a picture of every page of each pdf and the page counts; a locked pdf is one card with "No preview"; a path the user did not add is refused; Split shows none |
+| E-PDF-08 | Pages dragged into any order across files, with a mark where the page will go and without lighting up the drop area; the order survives a visit to another screen and the merged pdf follows it |
+| E-PDF-09 | Pages moved and removed by keyboard: the focus stays with the page, the move is announced; the remove button; Reset pages; Start is disabled when only one file has pages left |
+| E-PDF-10 | "Show and arrange pages" is off at first: no pages are shown and whole files are merged, also after an arrangement was made; switching it on again brings the arrangement back |
+| E-PDF-11 | A page moved by keyboard to the other end of a long grid is scrolled into view |
 | E-ENG-01 | With `DUCKVERT_TEST_LO=missing`, starting a docx → pdf shows the dialog with size and source; the row shows "waiting" |
 | E-ENG-02 | "Not now" fails the office row with the "LibreOffice is required" message; an image row in the same batch finishes |
 | E-ENG-03 | "Choose existing install…" with a valid path runs the job; with an invalid path shows an error and keeps the dialog |

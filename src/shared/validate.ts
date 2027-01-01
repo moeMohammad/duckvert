@@ -118,7 +118,9 @@ const CATEGORIES = ['image', 'video', 'audio', 'document', 'pdf', 'markup', 'dat
 const OPS = ['convert', 'compress', 'merge', 'split'] as const;
 /** Above any list a person builds: "Cancel all" names every unfinished job on its screen. */
 const MAX_IDS = 100_000;
-const MAX_INPUTS = 5_000;
+/** Merge lists a file once per run of its pages: two long scans merged page by page need many. */
+const MAX_INPUTS = 20_000;
+const MAX_PAGES_TEXT = 100_000;
 
 const id: Guard<string> = (value, path = 'id') =>
   typeof value === 'string' && value.length > 0 && value.length <= 100 && /^[\w-]+$/.test(value)
@@ -129,6 +131,18 @@ const formatId: Guard<string> = (value, path = 'format') =>
   typeof value === 'string' && /^[a-z0-9]{1,10}$/.test(value)
     ? pass(value)
     : fail(`${path} must be a format id`);
+
+const pageList: Guard<string> = (value, path = 'pages') =>
+  typeof value === 'string' && value.length <= MAX_PAGES_TEXT && /^[\d\s,-]+$/.test(value)
+    ? pass(value)
+    : fail(`${path} must be a list of pages`);
+
+const pageNumber: Guard<number> = (value, path = 'page') =>
+  Number.isSafeInteger(value) && (value as number) >= 1
+    ? pass(value as number)
+    : fail(`${path} must be a page number`);
+
+const jobInput = object({ path: absolutePath, format: formatId, pages: pageList }, ['pages']);
 
 /** Option values: a flat object of strings, numbers, booleans and nulls. Checked in depth later. */
 export const optionValues: Guard<Record<string, string | number | boolean | null>> = (
@@ -158,7 +172,7 @@ export const optionValues: Guard<Record<string, string | number | boolean | null
 
 export const jobSpec = object({
   op: oneOf(OPS),
-  inputs: arrayOf(object({ path: absolutePath, format: formatId }), MAX_INPUTS, 1),
+  inputs: arrayOf(jobInput, MAX_INPUTS, 1),
   to: formatId,
   options: optionValues,
   outputDir: nullable(absolutePath),
@@ -185,7 +199,7 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'files:inspect': object({ paths: arrayOf(absolutePath, MAX_PATHS, 1) }),
   'files:pick': object({ multiple: boolean, category: oneOf(CATEGORIES) }, ['category']),
   'dialog:pickFolder': noPayload,
-  'pdf:preview': object({ path: absolutePath }),
+  'pdf:preview': object({ path: absolutePath, page: pageNumber }),
   'jobs:enqueue': object({ specs: arrayOf(jobSpec, MAX_SPECS, 1) }),
   'jobs:cancel': object({ ids: arrayOf(id, MAX_IDS) }),
   'jobs:retry': object({ ids: arrayOf(id, MAX_IDS) }),

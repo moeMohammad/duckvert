@@ -95,7 +95,7 @@ Jobs wait in one of three lanes, each with its own limit:
 | `light` | Images, audio, PDF, data, and markup routes that do not use LibreOffice | half the cores, between 1 and 4 | Short, mostly single-threaded jobs |
 | `office` | Any route that runs LibreOffice: Office documents, anything → DOCX | 1 | One LibreOffice instance per profile; conversions are serial |
 
-PDF previews in the Merge list are not jobs: they run in one extra worker outside the lanes, so
+The pictures of pages in Merge are not jobs: they run in one extra worker outside the lanes, so
 they never hold up a conversion and a bad PDF cannot take the window down.
 
 Each running job has its own worker process. Idle workers are reused for the next job in

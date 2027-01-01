@@ -68,6 +68,11 @@ export class ConvertError extends Error {
 export interface JobInput {
   path: string;
   format: string;
+  /**
+   * Merge of PDFs only: the pages to take, in this order ("3, 1-2"). Absent = every page. The same
+   * file may be listed more than once, so pages of several files can alternate.
+   */
+  pages?: string;
 }
 
 export interface JobSpec {

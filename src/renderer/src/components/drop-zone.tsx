@@ -19,6 +19,8 @@ export function DropZone({
       className={`drop-zone${over ? ' drop-over' : ''}${compact ? ' drop-compact' : ''}`}
       aria-label="Files"
       onDragOver={(e) => {
+        // A row or page being moved inside a list is not something to add.
+        if (!e.dataTransfer.types.includes('Files')) return;
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         setOver(true);

@@ -110,10 +110,24 @@ export const UI = {
     toggle: 'Show “Convert with Duckvert” when right-clicking files',
     checking: 'Checking…',
   },
-  preview: {
-    firstPage: (name: string) => `First page of ${name}`,
-    pages: (n: number) => (n === 1 ? '1 page' : `${n.toLocaleString()} pages`),
-    none: 'No preview',
+  pages: {
+    toggle: 'Show and arrange pages',
+    title: 'Pages',
+    help: 'Drag pages into any order, or remove the ones you do not need. With the keyboard: arrow keys choose a page, Alt and an arrow key move it, Delete removes it.',
+    reset: 'Reset pages',
+    noPreview: 'No preview',
+    short: (page: number | null) => (page === null ? 'All pages' : `Page ${page.toLocaleString()}`),
+    label: (name: string, page: number | null) =>
+      page === null ? `All pages of ${name}` : `Page ${page.toLocaleString()} of ${name}`,
+    position: (label: string, at: number, total: number) =>
+      `${label}, ${at.toLocaleString()} of ${total.toLocaleString()} in the merged PDF`,
+    count: (used: number, all: number) => {
+      const pages = all === 1 ? '1 page' : `${all.toLocaleString()} pages`;
+      return used === all ? pages : `${used.toLocaleString()} of ${pages}`;
+    },
+    moved: (label: string, at: number, total: number) =>
+      `${label} moved to ${at.toLocaleString()} of ${total.toLocaleString()}`,
+    removed: (label: string) => `${label} removed`,
   },
   status: {
     queued: 'Waiting',

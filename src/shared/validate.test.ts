@@ -89,3 +89,25 @@ test('U-VAL-06 __proto__ and constructor keys do not alter prototypes', () => {
   assert.ok(ok.ok);
   if (ok.ok) assert.equal(Object.getPrototypeOf(ok.value), Object.prototype);
 });
+
+test('U-VAL-07 a page list holds only numbers, ranges and commas, and a page number is a positive integer', () => {
+  const merge = (pages: unknown) =>
+    validateRequest('jobs:enqueue', {
+      specs: [
+        {
+          op: 'merge',
+          inputs: [{ path: '/a.pdf', format: 'pdf', pages }],
+          to: 'pdf',
+          options: {},
+          outputDir: null,
+        },
+      ],
+    }).ok;
+  for (const good of ['1', '3,1-2', '10-']) assert.ok(merge(good), good);
+  for (const bad of ['', 'one', '1;2', 5, null, '1,'.repeat(60_000)]) {
+    assert.equal(merge(bad), false, String(bad).slice(0, 20));
+  }
+  const preview = (page: unknown) => validateRequest('pdf:preview', { path: '/a.pdf', page }).ok;
+  assert.ok(preview(1));
+  for (const bad of [0, -1, 1.5, Number.NaN, '1', null]) assert.equal(preview(bad), false);
+});

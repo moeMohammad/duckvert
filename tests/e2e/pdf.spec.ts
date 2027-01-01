@@ -111,28 +111,54 @@ test('E-PDF-06 a failed merge names the file that caused it, once', async () => 
   );
 });
 
-test('E-PDF-07 Merge shows the first page and page count of each PDF, and "No preview" for a locked one', async () => {
+const arrange = () => run.page.getByRole('checkbox', { name: 'Show and arrange pages' });
+const pageCards = () => run.page.getByRole('list', { name: 'Pages' }).getByRole('listitem');
+/** The cards as "name page", in order. */
+const pageOrder = () =>
+  pageCards().evaluateAll((cards) =>
+    cards.map((c) => {
+      const text = (selector: string) => c.querySelector(selector)?.textContent ?? '';
+      return `${text('.page-file')} ${text('.page-number').replace('Page ', '')}`;
+    }),
+  );
+const mergedPages = async () => {
+  await run.page.getByRole('button', { name: 'Start' }).click();
+  await expect(results()).toContainText('Done', { timeout: 20_000 });
+  const p = await probePdf(join(dir, readdirSync(dir).find((f) => f.includes('merged')) ?? ''));
+  return Array.from({ length: p.pages }, (_, i) => /page (\d)/.exec(p.text(i))?.[1]);
+};
+
+test('E-PDF-07 Merge shows every page of each PDF when asked to, and "No preview" for a locked one', async () => {
   await add([
     copy('text.pdf', 'one.pdf'),
     copy('mixed.pdf', 'five.pdf'),
     copy('encrypted.pdf', 'locked.pdf'),
   ]);
+  await arrange().check();
+  await expect(pageCards()).toHaveCount(7);
+  await expect
+    .poll(pageOrder)
+    .toEqual(['one.pdf 1', ...[1, 2, 3, 4, 5].map((n) => `five.pdf ${n}`), 'locked.pdf All pages']);
+  const pictures = run.page.locator('.page-thumbnail img');
+  await expect(pictures).toHaveCount(6, { timeout: 20_000 });
+  const shown = await pictures.evaluateAll((all) =>
+    all.map((e) => {
+      const { src, naturalWidth, naturalHeight } = e as HTMLImageElement;
+      return { src, longest: Math.max(naturalWidth, naturalHeight) };
+    }),
+  );
+  // The first one looks like page 1 of the other file; those five all differ.
+  expect(new Set(shown.slice(1).map((s) => s.src)).size).toBe(5);
+  expect(shown.every((s) => s.longest === 320)).toBe(true);
+  await expect(pageCards().last()).toContainText('No preview');
   const row = (name: string) =>
     run.page.getByRole('list', { name: 'Files' }).getByRole('listitem').filter({ hasText: name });
-  const picture = row('five.pdf').getByRole('img', { name: 'First page of five.pdf' });
-  await expect(picture).toBeVisible({ timeout: 20_000 });
-  expect(await picture.evaluate((e: HTMLImageElement) => e.naturalHeight)).toBe(256);
   await expect(row('five.pdf')).toContainText('5 pages');
   await expect(row('one.pdf')).toContainText('1 page');
-  await expect(row('locked.pdf')).toContainText('No preview');
-  // The picture moves with its file.
-  await run.page.getByRole('button', { name: 'Move five.pdf up' }).click();
-  const first = run.page.getByRole('list', { name: 'Files' }).getByRole('listitem').first();
-  await expect(first.getByRole('img', { name: 'First page of five.pdf' })).toBeVisible();
   // A page that took no files from the user cannot ask for a preview of one.
   const refused = await run.page.evaluate(
     (path) =>
-      (globalThis as unknown as { api: Api }).api.pdfPreview({ path }).then(
+      (globalThis as unknown as { api: Api }).api.pdfPreview({ path, page: 1 }).then(
         () => 'answered',
         (e: Error) => e.message,
       ),
@@ -143,5 +169,114 @@ test('E-PDF-07 Merge shows the first page and page count of each PDF, and "No pr
   await run.page.getByRole('button', { name: 'Split' }).click();
   await add([copy('text.pdf', 'split.pdf')]);
   await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('split.pdf');
-  await expect(run.page.locator('.pdf-thumbnail')).toHaveCount(0);
+  await expect(run.page.locator('.page-thumbnail')).toHaveCount(0);
+});
+
+test('E-PDF-08 pages are dragged into any order across files; the merged PDF follows', async () => {
+  await add([copy('mixed.pdf', 'five.pdf'), copy('text.pdf', 'one.pdf')]);
+  await arrange().check();
+  await expect(pageCards()).toHaveCount(6);
+  const drag = async (from: number, to: number, side: 'before' | 'after') => {
+    const target = pageCards().nth(to);
+    const box = await target.boundingBox();
+    await pageCards()
+      .nth(from)
+      .dragTo(target, {
+        targetPosition: { x: (box?.width ?? 0) * (side === 'before' ? 0.2 : 0.8), y: 60 },
+      });
+  };
+  // A page on its way does not light up the area that takes dropped files.
+  await pageCards().nth(0).hover();
+  await run.page.mouse.down();
+  const over = await pageCards().nth(3).boundingBox();
+  await run.page.mouse.move((over?.x ?? 0) + 20, (over?.y ?? 0) + 60, { steps: 8 });
+  await expect(run.page.locator('.page-drop-before, .page-drop-after')).toHaveCount(1);
+  await expect(run.page.locator('.drop-over')).toHaveCount(0);
+  await run.page.keyboard.press('Escape');
+  await run.page.mouse.up();
+  await expect(run.page.locator('.page-dragged')).toHaveCount(0);
+  // one.pdf between pages 2 and 3 of the other file, then page 5 to the front, page 1 to the end.
+  await drag(5, 2, 'before');
+  await drag(5, 0, 'before');
+  await drag(1, 5, 'after');
+  await expect
+    .poll(pageOrder)
+    .toEqual(['five.pdf 5', 'five.pdf 2', 'one.pdf 1', 'five.pdf 3', 'five.pdf 4', 'five.pdf 1']);
+  // The order is still there after a visit to another screen.
+  await run.page.getByRole('button', { name: 'Compress' }).click();
+  await run.page.getByRole('button', { name: 'PDF tools' }).click();
+  expect((await pageOrder())[2]).toBe('one.pdf 1');
+  expect(await mergedPages()).toEqual(['5', '2', '1', '3', '4', '1']);
+});
+
+test('E-PDF-09 pages are moved and removed by keyboard; Reset pages brings them back', async () => {
+  await add([copy('mixed.pdf', 'five.pdf'), copy('text.pdf', 'one.pdf')]);
+  await arrange().check();
+  await expect(pageCards()).toHaveCount(6);
+  const reset = run.page.getByRole('button', { name: 'Reset pages' });
+  await expect(reset).toHaveCount(0);
+  const press = (key: string) => run.page.keyboard.press(key);
+  const focused = () => run.page.evaluate(() => document.activeElement?.getAttribute('aria-label'));
+  await pageCards().first().getByRole('button', { name: 'Page 1 of five.pdf, 1 of 6' }).focus();
+  await press('End');
+  await press('Alt+ArrowLeft');
+  await press('Alt+ArrowLeft');
+  expect((await pageOrder())[3]).toBe('one.pdf 1');
+  // The focus stays with the page that moved.
+  expect(await focused()).toContain('Page 1 of one.pdf, 4 of 6');
+  await expect(run.page.locator('[aria-live="polite"]')).toContainText('moved to 4 of 6');
+  await press('Home');
+  await press('ArrowRight');
+  await press('Delete');
+  await expect(pageCards()).toHaveCount(5);
+  expect(await focused()).toContain('Page 3 of five.pdf, 2 of 5');
+  await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('4 of 5 pages');
+  await reset.click();
+  await expect(pageCards()).toHaveCount(6);
+  await expect(reset).toHaveCount(0);
+  // The remove button does the same; without a page of one file there is nothing to merge.
+  await pageCards().last().hover();
+  await run.page.getByRole('button', { name: 'Remove Page 1 of one.pdf' }).click();
+  await expect(run.page.getByRole('button', { name: 'Start' })).toBeDisabled();
+  await reset.click();
+  await pageCards().nth(3).hover();
+  await run.page.getByRole('button', { name: 'Remove Page 4 of five.pdf' }).click();
+  expect(await mergedPages()).toEqual(['1', '2', '3', '5', '1']);
+});
+
+test('E-PDF-10 without "Show and arrange pages" whole files are merged, whatever was arranged before', async () => {
+  await add([copy('mixed.pdf', 'five.pdf'), copy('text.pdf', 'one.pdf')]);
+  const files = run.page.getByRole('list', { name: 'Files' });
+  await expect(arrange()).not.toBeChecked();
+  await expect(files).toContainText('5 pages');
+  await expect(pageCards()).toHaveCount(0);
+  await arrange().check();
+  await run.page.getByRole('button', { name: /^Page 1 of five.pdf,/ }).focus();
+  await run.page.keyboard.press('Delete');
+  await run.page.keyboard.press('Alt+End');
+  const arranged = ['five.pdf 3', 'five.pdf 4', 'five.pdf 5', 'one.pdf 1', 'five.pdf 2'];
+  await expect.poll(pageOrder).toEqual(arranged);
+  await arrange().uncheck();
+  await expect(pageCards()).toHaveCount(0);
+  await expect(files).not.toContainText('of 5 pages');
+  expect(await mergedPages()).toEqual(['1', '2', '3', '4', '5', '1']);
+  // The arrangement is still there when it is wanted again.
+  await arrange().check();
+  expect(await pageOrder()).toEqual(arranged);
+});
+
+test('E-PDF-11 a page moved by keyboard out of view is followed', async () => {
+  await add(['a', 'b', 'c', 'd', 'e'].map((n) => copy('mixed.pdf', `${n}.pdf`)));
+  await arrange().check();
+  await expect(pageCards()).toHaveCount(25);
+  await pageCards()
+    .first()
+    .getByRole('button', { name: /^Page 1/ })
+    .focus();
+  await expect(pageCards().last()).not.toBeInViewport();
+  await run.page.keyboard.press('Alt+End');
+  await expect.poll(async () => (await pageOrder()).at(-1)).toBe('a.pdf 1');
+  await expect(pageCards().last()).toBeInViewport({ ratio: 0.9 });
+  await run.page.keyboard.press('Alt+Home');
+  await expect(pageCards().first()).toBeInViewport({ ratio: 0.9 });
 });

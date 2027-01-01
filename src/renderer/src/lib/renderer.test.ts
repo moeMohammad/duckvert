@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DESCRIPTORS } from '../../../converters/descriptors.ts';
 import { expandRoute } from '../../../converters/types.ts';
+import type { FileInfo } from '../../../shared/files.ts';
 import { ERROR_CODES, type Job, type JobEvent, WARNING_CODES } from '../../../shared/jobs.ts';
 import { isVisible, visibleValues } from '../../../shared/options.ts';
 import { routeKey } from '../../../shared/settings.ts';
+import { validateRequest } from '../../../shared/validate.ts';
 import { createFilesStore } from '../stores/files.ts';
 import { applyJobEvents, createJobsStore } from '../stores/jobs.ts';
 import { formatBytes, parseSize, savedPercent, sizeText } from './format.ts';
+import * as mergePages from './merge-pages.ts';
 import { ERROR_MESSAGES, failureText, WARNING_MESSAGES } from './messages.ts';
 import { commonTargets, fieldsFor, initialOptions, targetsFor } from './routes.ts';
 import { createStore } from './store.ts';
@@ -273,31 +276,119 @@ test('U-RND-13 reorder: up, down, to an index; out-of-range indices change nothi
   assert.deepEqual(moveItem(l, 1, 3), ['a', 'c', 'd', 'b']);
 });
 
-test('U-RND-18 PDF previews: each file is asked for once, failures are retried, the oldest are dropped', async () => {
+test('U-RND-18 PDF previews: each page is asked for once, failures are retried, the oldest are dropped', async () => {
   const { createPreviewCache, MAX_PREVIEWS } = await import('./pdf-previews.ts');
   const asked: string[] = [];
-  const get = createPreviewCache(async ({ path }) => {
-    asked.push(path);
+  const get = createPreviewCache(async ({ path, page }) => {
+    asked.push(`${path}#${page}`);
     if (path === '/throws.pdf') throw new Error('refused');
     return path === '/bad.pdf' ? null : { pages: 1, image: 'data:image/jpeg;base64,' };
   });
   const file = (path: string, bytes = 1) => ({ path, bytes });
-  assert.deepEqual(await Promise.all([get(file('/a.pdf')), get(file('/a.pdf'))]), [
-    await get(file('/a.pdf')),
-    await get(file('/a.pdf')),
-  ]);
-  assert.deepEqual(asked, ['/a.pdf']);
-  await get(file('/a.pdf', 2));
-  assert.equal(asked.length, 2, 'a file whose size changed is asked for again');
+  const [first, same] = await Promise.all([get(file('/a.pdf'), 1), get(file('/a.pdf'), 1)]);
+  assert.equal(first, same);
+  await get(file('/a.pdf'), 2);
+  assert.deepEqual(asked, ['/a.pdf#1', '/a.pdf#2']);
+  await get(file('/a.pdf', 2), 1);
+  assert.equal(asked.length, 3, 'a file whose size changed is asked for again');
   for (const path of ['/bad.pdf', '/throws.pdf']) {
-    assert.equal(await get(file(path)), null);
-    assert.equal(await get(file(path)), null);
-    assert.equal(asked.filter((p) => p === path).length, 2);
+    assert.equal(await get(file(path), 1), null);
+    assert.equal(await get(file(path), 1), null);
+    assert.equal(asked.filter((p) => p === `${path}#1`).length, 2);
   }
-  for (let i = 0; i < MAX_PREVIEWS; i++) await get(file(`/${i}.pdf`));
+  for (let i = 1; i <= MAX_PREVIEWS; i++) await get(file('/long.pdf'), i);
   const before = asked.length;
-  await get(file(`/${MAX_PREVIEWS - 1}.pdf`));
+  await get(file('/long.pdf'), MAX_PREVIEWS);
   assert.equal(asked.length, before);
-  await get(file('/a.pdf'));
+  await get(file('/a.pdf'), 1);
   assert.equal(asked.length, before + 1);
+});
+
+/** a.pdf has 3 pages, b.pdf 2, and the page count of locked.pdf is never known. */
+function mergeList() {
+  const pdf = (name: string): FileInfo => ({
+    path: `/${name}`,
+    name,
+    bytes: 1,
+    format: 'pdf',
+    category: 'pdf',
+  });
+  let m = mergePages.addFiles(mergePages.EMPTY_MERGE, [pdf('a.pdf'), pdf('b.pdf')]);
+  m = mergePages.addFiles(m, [pdf('b.pdf'), pdf('locked.pdf')]);
+  // Page counts arrive in any order.
+  m = mergePages.setPageCount(m, '/b.pdf', 2);
+  return mergePages.setPageCount(m, '/a.pdf', 3);
+}
+const pageList = (m: mergePages.MergeList) =>
+  m.pages.map((p) => `${p.path[1]}${p.page ?? ''}`).join(' ');
+const fileList = (m: mergePages.MergeList) => m.files.map((f) => f.name[0]).join('');
+
+test('U-RND-19 merge pages: a file stands for itself until its page count is known, then its pages take its place', () => {
+  const m = mergeList();
+  assert.equal(pageList(m), 'a1 a2 a3 b1 b2 l');
+  assert.equal(mergePages.isChanged(m), false);
+  // A count that arrives twice, or for a file that is gone, changes nothing.
+  assert.equal(mergePages.setPageCount(m, '/a.pdf', 9), m);
+  const gone = mergePages.removeFile(m, '/locked.pdf');
+  assert.equal(mergePages.setPageCount(gone, '/locked.pdf', 4), gone);
+  assert.equal(pageList(gone), 'a1 a2 a3 b1 b2');
+});
+
+test('U-RND-20 merge pages: a page goes anywhere, a file moves as a block, removing and resetting', () => {
+  const m = mergeList();
+  const mixed = mergePages.movePage(mergePages.movePage(m, 3, 0), 3, 5);
+  assert.equal(pageList(mixed), 'b1 a1 a2 b2 l a3');
+  assert.equal(fileList(mixed), 'bal', 'files are listed by their first page');
+  assert.equal(mergePages.isChanged(mixed), true);
+  // Down: behind the last page of the next file. Up: in front of the first page of the previous.
+  assert.equal(pageList(mergePages.moveFile(mixed, 0, 1)), 'a1 a2 l a3 b1 b2');
+  assert.equal(pageList(mergePages.moveFile(mixed, 2, 1)), 'b1 l a1 a2 b2 a3');
+  assert.equal(pageList(mergePages.moveFile(m, 2, 0)), 'l a1 a2 a3 b1 b2');
+  assert.equal(pageList(mergePages.moveFile(m, 0, -1)), pageList(m));
+
+  let fewer = mergePages.removePage(mergePages.removePage(mixed, 0), 2);
+  assert.equal(pageList(fewer), 'a1 a2 l a3');
+  assert.equal(fileList(fewer), 'alb', 'a file without pages stays listed, last');
+  assert.deepEqual(
+    [...mergePages.pagesUsed(fewer)],
+    [
+      ['/a.pdf', 3],
+      ['/locked.pdf', 1],
+    ],
+  );
+  assert.equal(pageList(mergePages.moveFile(fewer, 2, 0)), pageList(fewer));
+  assert.equal(pageList(mergePages.moveFile(fewer, 0, 2)), pageList(fewer));
+  fewer = mergePages.resetPages(fewer);
+  assert.equal(pageList(fewer), 'a1 a2 a3 l b1 b2');
+  assert.equal(mergePages.isChanged(fewer), false);
+});
+
+test('U-RND-21 merge pages become job inputs: one per run of pages, without a page list for whole files, which is also how they go when pages are not arranged', () => {
+  const inputs = (m: mergePages.MergeList) =>
+    mergePages.mergeInputs(m).map((i) => `${i.path} ${i.pages ?? 'all'}`);
+  const m = mergeList();
+  const whole = mergePages.wholeFiles(mergePages.removePage(mergePages.movePage(m, 3, 0), 2));
+  assert.deepEqual(whole, [
+    { path: '/b.pdf', format: 'pdf' },
+    { path: '/a.pdf', format: 'pdf' },
+    { path: '/locked.pdf', format: 'pdf' },
+  ]);
+  assert.deepEqual(inputs(m), ['/a.pdf all', '/b.pdf all', '/locked.pdf all']);
+  assert.deepEqual(inputs(mergePages.movePage(m, 3, 2)), [
+    '/a.pdf 1-2',
+    '/b.pdf 1',
+    '/a.pdf 3',
+    '/b.pdf 2',
+    '/locked.pdf all',
+  ]);
+  assert.deepEqual(inputs(mergePages.movePage(m, 2, 0)).slice(0, 1), ['/a.pdf 3,1-2']);
+  assert.deepEqual(inputs(mergePages.removePage(m, 1)).slice(0, 1), ['/a.pdf 1,3']);
+  // What main will accept.
+  for (const list of [m, mergePages.movePage(m, 2, 0)]) {
+    const spec = { op: 'merge', to: 'pdf', options: {}, outputDir: null };
+    const r = validateRequest('jobs:enqueue', {
+      specs: [{ ...spec, inputs: mergePages.mergeInputs(list) }],
+    });
+    assert.ok(r.ok);
+  }
 });

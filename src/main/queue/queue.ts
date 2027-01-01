@@ -363,14 +363,12 @@ export function createQueue(deps: QueueDeps): Queue {
       );
     }
     let inputBytes = 0;
-    for (const input of spec.inputs) {
+    // Merge may list a file several times, for different pages.
+    for (const path of new Set(spec.inputs.map((i) => i.path))) {
       try {
-        inputBytes += await deps.statBytes(input.path);
+        inputBytes += await deps.statBytes(path);
       } catch {
-        throw new ConvertError(
-          'input-unreadable',
-          `The file ${basename(input.path)} could not be read.`,
-        );
+        throw new ConvertError('input-unreadable', `The file ${basename(path)} could not be read.`);
       }
     }
     if (formats.length === 1 && formats[0]) {

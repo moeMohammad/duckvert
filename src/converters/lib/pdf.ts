@@ -1,7 +1,7 @@
 // Shared PDF plumbing: pdf-lib for structure, pdfium (WebAssembly) for rendering and text.
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { PDFDocument, PDFInvalidObject } from '@cantoo/pdf-lib';
+import { PDFDocument, PDFInvalidObject, PDFNull, PDFRef } from '@cantoo/pdf-lib';
 import type { PDFiumDocument, PDFiumLibrary } from '@hyzyla/pdfium';
 import { ConvertError } from '../../shared/jobs.ts';
 
@@ -114,6 +114,34 @@ async function openPdfiumBytes(bytes: Uint8Array): Promise<PDFiumDocument> {
 export async function openPdfium(path: string): Promise<PDFiumDocument> {
   const bytes = await readPdfBytes(path);
   return openPdfiumBytes(bytes);
+}
+
+/**
+ * copyPages follows every reference, so a link (or a form field shared with another page) would
+ * bring whole pages into a file that must not hold them. This blanks the source's pages and their
+ * annotations; the function it returns puts back the given pages (0-based) for one copy, then
+ * blanks them again.
+ */
+export function isolatePages(src: PDFDocument) {
+  const { context } = src;
+  const pages = src.getPages().map((page) => {
+    const annots = page.node.Annots()?.asArray() ?? [];
+    return [page.ref, ...annots.filter((a) => a instanceof PDFRef)].map(
+      (ref) => [ref, context.lookup(ref) ?? PDFNull] as const,
+    );
+  });
+  const blank = (page: number) => {
+    for (const [ref] of pages[page] ?? []) context.assign(ref, PDFNull);
+  };
+  pages.forEach((_, i) => {
+    blank(i);
+  });
+  return async <T>(group: number[], copy: () => Promise<T>): Promise<T> => {
+    for (const i of group) for (const [ref, object] of pages[i] ?? []) context.assign(ref, object);
+    const result = await copy();
+    group.forEach(blank);
+    return result;
+  };
 }
 
 /** PDFs the app printed itself, one after the other. (Merging users' files is `pdf-merge`.) */

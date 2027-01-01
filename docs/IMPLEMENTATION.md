@@ -262,7 +262,7 @@ export interface ResolvedRoute { op: Op; from: string[]; to: string }
 
 export interface RunRequest {
   op: Op;
-  inputs: { path: string; format: string }[];  // absolute paths
+  inputs: JobInput[];                           // absolute paths
   to: string;
   options: Record<string, OptionValue>;        // validated, defaults filled
   stagingDir: string;                           // write outputs here, nowhere else
@@ -366,9 +366,15 @@ document and keep it current.
 ## 7. Jobs — `src/shared/jobs.ts`
 
 ```ts
+export interface JobInput {
+  path: string;
+  format: string;
+  pages?: string;                // merge of PDFs only: '3,1-2', in this order; absent = all pages
+}
+
 export interface JobSpec {
   op: Op;
-  inputs: { path: string; format: string }[];
+  inputs: JobInput[];
   to: string;
   options: Record<string, OptionValue>;
   outputDir: string | null;      // null = next to the first input
@@ -401,6 +407,13 @@ export type JobEvent =
   | { type: 'updated'; id: string; patch: Partial<Job> }
   | { type: 'removed'; id: string };
 ```
+
+A merge that arranges pages lists a file once per run of its pages, so pages of several files can
+alternate: `[{ a, pages: '1-2' }, { b, pages: '1' }, { a, pages: '3' }]` (at most 20,000 inputs).
+`inputBytes` and the worker's input check count such a file once. `pdf-merge` reads each file once
+and copies all its wanted pages in one call, so fonts and images the pages share are stored once.
+When pages are left out it first blanks them with `isolatePages` (`lib/pdf.ts`, shared with
+`pdf-split`), because links would otherwise pull their content into the result.
 
 The renderer maps `ErrorCode` to user-facing text in one place (`renderer/src/lib/messages.ts`).
 `error.log` holds the last 200 lines the runner logged. `error.file` is the path of the input that
@@ -437,7 +450,7 @@ Workers are created with `utilityProcess.fork()` from a second entry of the main
 | worker → main | `{ type: 'result', jobId, ok: true, outputs, warnings, skipped? }` |
 | worker → main | `{ type: 'result', jobId, ok: false, error: { code, message, file? } }` |
 | main → worker | `{ type: 'cancel', jobId }` |
-| main → worker | `{ type: 'preview', id, path }` (preview worker only) |
+| main → worker | `{ type: 'preview', id, path, page }` (preview worker only) |
 | worker → main | `{ type: 'preview-result', id, ok: true, pages, image }` or `{ …, ok: false }` |
 
 Cancel sequence:
@@ -465,10 +478,11 @@ Settled at M1:
   run by full path (`%SystemRoot%\System32\taskkill.exe`) so a file in the current folder
   cannot stand in for it. PIDs ≤ 1 are never killed.
 - PDF previews (`src/main/host/pdf-preview.ts`) are not jobs. They have one worker of their own,
-  outside the lanes, started for the first preview and stopped after 60 s idle. It takes one file
-  at a time, renders page 1 at 256 px (`src/converters/lib/pdf-preview.ts`) and sends the JPEG back
-  in the message; nothing is written to disk. A file that takes over 30 s, or ends the worker, has
-  no preview, and the next file gets a new worker.
+  outside the lanes, started for the first preview and stopped after 60 s idle. It takes one
+  page at a time, renders it at 320 px (`src/converters/lib/pdf-preview.ts`) and sends the JPEG back
+  in the message; nothing is written to disk. The last file stays open in the worker until another
+  one is asked for or it changes on disk, so its other pages do not read it again. A page that
+  takes over 30 s, or ends the worker, has no preview, and the next one gets a new worker.
 - Children get a cleaned environment: every `ELECTRON_*` and `NODE_*` variable is removed.
 
 ## 9. Staging, commit and naming — `src/main/queue/staging.ts`, `commit.ts`, `src/shared/naming.ts`
@@ -886,7 +900,7 @@ Request/response (`ipcRenderer.invoke`):
 | `files:inspect` | `{ paths: string[] }` | `{ files: FileInfo[]; truncated: boolean }` (folders expanded, at most 5,000 files) |
 | `files:pick` | `{ multiple: boolean; category?: Category }` | same as `files:inspect` |
 | `dialog:pickFolder` | — | `string \| null` |
-| `pdf:preview` | `{ path: string }` | `{ pages: number; image: string } \| null` (first page as a `data:image/jpeg` URL; null when there is none) |
+| `pdf:preview` | `{ path: string; page: number }` (from 1) | `{ pages: number; image: string } \| null` (page count, and that page as a `data:image/jpeg` URL; null when there is none) |
 | `jobs:enqueue` | `{ specs: JobSpec[] }` | `{ ids: string[]; rejected: { index: number; code: ErrorCode; message: string }[] }` |
 | `jobs:cancel` | `{ ids: string[] }` | — |
 | `jobs:retry` | `{ ids: string[] }` | `{ ids: string[] }` |
@@ -1043,7 +1057,7 @@ Settled at M7:
 app.tsx                  layout: sidebar, screen, engine dialog host
 screens/                 convert.tsx, compress.tsx, pdf-tools.tsx, settings.tsx
 components/              batch (shared by Convert and Compress), drop-zone, file-row, target-select, option-form, job-row,
-                         size-input, engine-dialog, reorder-list, virtual-list, icons, pdf-thumbnail
+                         size-input, engine-dialog, reorder-list, virtual-list, icons, page-grid, page-thumbnail
 stores/                  files.ts, jobs.ts, settings.ts, engines.ts   (built on lib/store.ts)
 lib/                     api.ts (typed window.api), store.ts, messages.ts, routes.ts, format.ts
 styles/                  tokens.css (colours, spacing, type), base.css, one CSS file per component
@@ -1056,8 +1070,16 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 - A row is a file before Start and a job after; `job-row` shows progress, output size,
   saved percentage, warnings and actions.
 - Lists longer than 200 rows are virtualised.
-- `pdf-thumbnail` (Merge only) asks for a preview when its row first scrolls into view;
-  `lib/pdf-previews.ts` keeps the last 300.
+- Merge keeps its files and their pages in one `MergeList` (`lib/merge-pages.ts`, pure functions). A
+  file is one entry with `page: null` until the preview of its first page brings the page count, then
+  its pages take that place. `mergeInputs` turns the list into job inputs; a file whose pages are all
+  there and in order goes without `pages`.
+- `page-grid` shows the pages as cards: drag and drop, and one Tab stop with arrow keys, Alt + arrows
+  to move, Delete to remove; moves are announced. Cards are memoised and `content-visibility: auto`
+  skips pictures out of view; 2,000 pages were tried and stay fluid.
+- `page-thumbnail` asks for its picture once it has been in view for 100 ms, so that scrolling past
+  pages does not queue them all; `lib/pdf-previews.ts` keeps the last 1,000.
+- `drop-zone` reacts only to dragged files, not to rows or pages being moved.
 - Theme follows `settings.theme` via a class on `<html>`; colours are CSS variables in `styles/tokens.css`.
 - Dialogs use `<dialog>`, dropdowns use `<select>`, menus and tooltips use the Popover API. No component library.
 - All user-facing strings live in `lib/messages.ts`.

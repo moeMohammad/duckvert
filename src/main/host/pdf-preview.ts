@@ -1,17 +1,20 @@
-// First-page pictures for the Merge list. PDFs are untrusted, so they are opened in a worker of
+// Pictures of the pages in Merge. PDFs are untrusted, so they are opened in a worker of
 // their own, apart from the job lanes: a preview never delays a conversion, and a file that
-// crashes or hangs pdfium costs its own preview only. One file at a time.
+// crashes or hangs pdfium costs its own preview only. One page at a time.
 import type { PdfPreview } from '../../shared/ipc.ts';
 import type { WorkerProcess } from '../queue/worker-pool.ts';
 
 export const PREVIEW_TIMEOUT_MS = 30_000;
 export const PREVIEW_IDLE_MS = 60_000;
-/** Far above a 256 px JPEG; anything larger did not come from our code. */
+/** Far above a 320 px JPEG; anything larger did not come from our code. */
 const MAX_IMAGE_BYTES = 1024 * 1024;
 
 export interface PdfPreviews {
-  /** null when the file has no preview: damaged, needs a password, or too slow. */
-  get(path: string): Promise<PdfPreview | null>;
+  /**
+   * One page (1-based) and the page count. null when there is no preview: the file is damaged,
+   * needs a password or is too slow, or it has no such page.
+   */
+  get(path: string, page: number): Promise<PdfPreview | null>;
   shutdown(): void;
 }
 
@@ -77,7 +80,7 @@ export function createPdfPreviews(deps: PdfPreviewDeps): PdfPreviews {
     return worker;
   };
 
-  const run = (path: string): Promise<PdfPreview | null> => {
+  const run = (path: string, page: number): Promise<PdfPreview | null> => {
     if (closed) return Promise.resolve(null);
     if (idle) clearTimeout(idle);
     idle = null;
@@ -86,7 +89,7 @@ export function createPdfPreviews(deps: PdfPreviewDeps): PdfPreviews {
     const id = nextId++;
     return new Promise((resolve) => {
       const timer = setTimeout(() => {
-        deps.log?.warn('a PDF preview took too long', { path });
+        deps.log?.warn('a PDF preview took too long', { path, page });
         stop();
       }, PREVIEW_TIMEOUT_MS);
       worker.answer = (m) => {
@@ -97,14 +100,14 @@ export function createPdfPreviews(deps: PdfPreviewDeps): PdfPreviews {
         resolve(m === null ? null : toPreview(m));
       };
       void worker.ready.then(() => {
-        if (worker.answer) worker.proc.postMessage({ type: 'preview', id, path });
+        if (worker.answer) worker.proc.postMessage({ type: 'preview', id, path, page });
       });
     });
   };
 
   return {
-    get(path) {
-      const result = last.then(() => run(path));
+    get(path, page) {
+      const result = last.then(() => run(path, page));
       last = result;
       return result;
     },

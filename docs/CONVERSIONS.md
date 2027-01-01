@@ -236,7 +236,7 @@ Options:
 | Tool | Options (default) |
 |---|---|
 | Images to PDF | Page size: fit image, A4, Letter (fit image). Orientation: auto. Margin in mm (0). Image quality for non-JPEG sources (90) |
-| Merge | Input order |
+| Merge | Input order. "Show and arrange pages" (off): the pages to take from each file, in any order |
 | Split | Mode: ranges such as `1-3, 7, 10-`; every N pages; one file per page |
 | PDF to images | Format (png), DPI (150; range 72–600), page range (all), quality for jpg/webp (85) |
 
@@ -250,8 +250,15 @@ Behaviour:
   unchanged unless their EXIF orientation needs applying or they are CMYK. Images with
   transparency keep it (PNG with a soft mask); other images are embedded as JPEG at the
   quality option.
-- **Merge** names the result after the first file with `-merged`. The list shows each PDF's first
-  page and page count; a file that is damaged or needs a password shows "No preview".
+- **Merge** names the result after the first file with `-merged`. It takes whole files in list
+  order, unless "Show and arrange pages" is on. That shows a picture of every page of every file;
+  pages can be put in any order, across files, or removed, by mouse or keyboard. A file that is
+  damaged or needs a password is one card with "No preview". Moving a file moves all its pages
+  together. "Reset pages" puts every page back, file by file. With the option switched off again the
+  files are merged whole; the arrangement comes back with the option, unless the files were
+  reordered in between. Pages of at least two files are needed.
+- A merged file holds nothing of the pages that were left out: links to them stop working, as in
+  Split. A page that no longer exists when the job runs makes it fail, naming the file.
 - When one file makes **Merge** or **Images to PDF** fail, the message names that file.
 - **Split** writes one file per group into a folder named after the source
   (`<name>-001.pdf`, …). Ranges may overlap and may be open (`10-`); a range past the last page

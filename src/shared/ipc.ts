@@ -26,8 +26,9 @@ export interface IntegrationStatus {
   detail: string;
 }
 
-/** The first page of a PDF, for the Merge list. */
+/** One page of a PDF, for Merge. */
 export interface PdfPreview {
+  /** How many pages the file has. */
   pages: number;
   /** A `data:image/jpeg` URL. */
   image: string;
@@ -46,8 +47,8 @@ export interface IpcInvokeMap {
   'files:inspect': { request: { paths: string[] }; response: InspectResult };
   'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
   'dialog:pickFolder': { request: undefined; response: string | null };
-  /** Null when there is no preview (damaged file, password). Only for files the user added. */
-  'pdf:preview': { request: { path: string }; response: PdfPreview | null };
+  /** `page` is 1-based. Null when there is no preview (damaged file, password). Only for files the user added. */
+  'pdf:preview': { request: { path: string; page: number }; response: PdfPreview | null };
   'jobs:enqueue': { request: { specs: JobSpec[] }; response: EnqueueResponse };
   'jobs:cancel': { request: { ids: string[] }; response: undefined };
   'jobs:retry': { request: { ids: string[] }; response: { ids: string[] } };

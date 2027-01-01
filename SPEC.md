@@ -79,7 +79,7 @@ optimised.
 
 | Tool | Input → output | Controls |
 |---|---|---|
-| Merge | Several PDFs → one PDF | Drag to reorder; each file shows a picture of its first page and its page count |
+| Merge | Several PDFs → one PDF | Drag files to reorder them; each shows its page count. "Show and arrange pages" (off at first) shows a picture of every page of every file: pages can be dragged into any order, across files, or left out |
 | Split | One PDF → several PDFs | Page ranges, every N pages, or one file per page |
 | Images to PDF | Several images → one PDF | Drag to reorder, page size (fit image, A4, Letter), margin |
 | PDF to images | One PDF → one image per page | Format, DPI, page range |

@@ -16,7 +16,7 @@ export interface HandlerDeps {
     pickFiles(options: { multiple: boolean; category?: Category }): Promise<string[]>;
     pickFolder(): Promise<string | null>;
   };
-  previews: { get(path: string): Promise<PdfPreview | null> };
+  previews: { get(path: string, page: number): Promise<PdfPreview | null> };
   settings: {
     get(): Settings;
     set(patch: unknown): Promise<{ ok: true; value: Settings } | { ok: false; error: string }>;
@@ -91,9 +91,9 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       return remember(await deps.inspect(paths));
     },
     'dialog:pickFolder': () => deps.dialogs.pickFolder(),
-    'pdf:preview': ({ path }) => {
+    'pdf:preview': ({ path, page }) => {
       requireKnown(path);
-      return deps.previews.get(path);
+      return deps.previews.get(path, page);
     },
     'jobs:enqueue': ({ specs }) => deps.queue.enqueue(specs),
     'jobs:cancel': ({ ids }) => {

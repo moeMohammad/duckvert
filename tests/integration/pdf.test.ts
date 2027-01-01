@@ -1,6 +1,13 @@
 // I-PDF: images → PDF, merge, split, PDF → images and text, and the PDF error cases.
 import assert from 'node:assert/strict';
-import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
@@ -249,7 +256,8 @@ test('I-PDF-07 split by ranges, every N pages and one per page', async (t) => {
   );
 });
 
-test('I-PDF-23 a part holds nothing of the pages its links and form fields lead to', async (t) => {
+/** Four pages that link to each other and share a form field; each draws a marker of its own. */
+async function linkedPdf(t: Ctx): Promise<string> {
   const doc = await PDFDocument.create();
   const pages = [1, 2, 3, 4].map(() => doc.addPage([200, 200]));
   const { context } = doc;
@@ -290,17 +298,23 @@ test('I-PDF-23 a part holds nothing of the pages its links and form fields lead 
   });
   const src = join(await tempDir(t), 'linked.pdf');
   writeFileSync(src, await doc.save());
+  return src;
+}
 
-  const markers = async (path: string) => {
-    const part = await PDFDocument.load(readFileSync(path));
-    const found = new Set<string>();
-    for (const [, object] of part.context.enumerateIndirectObjects()) {
-      if (!(object instanceof PDFRawStream)) continue;
-      const text = Buffer.from(decodePDFRawStream(object).decode()).toString('latin1');
-      for (const m of text.match(/(MARKER|WIDGET)-\d/g) ?? []) found.add(m);
-    }
-    return [...found].sort();
-  };
+/** The page contents and form boxes a file holds, wherever in it they are. */
+async function markers(path: string): Promise<string[]> {
+  const part = await PDFDocument.load(readFileSync(path));
+  const found = new Set<string>();
+  for (const [, object] of part.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue;
+    const text = Buffer.from(decodePDFRawStream(object).decode()).toString('latin1');
+    for (const m of text.match(/(MARKER|WIDGET)-\d/g) ?? []) found.add(m);
+  }
+  return [...found].sort();
+}
+
+test('I-PDF-23 a part holds nothing of the pages its links and form fields lead to', async (t) => {
+  const src = await linkedPdf(t);
   const single = await job(t, 'split', [[src, 'pdf']], 'pdf', { mode: 'single' });
   ok(single.job);
   assert.deepEqual(
@@ -314,6 +328,87 @@ test('I-PDF-23 a part holds nothing of the pages its links and form fields lead 
     ['MARKER-1', 'MARKER-2', 'WIDGET-1', 'WIDGET-2'],
     ['MARKER-2', 'WIDGET-2'],
   ]);
+});
+
+/** Merge with a page list per input; the same name may be listed again. */
+async function mergePages(t: Ctx, inputs: [string, string?][]) {
+  const dir = await tempDir(t);
+  const list = inputs.map(([name, pages]) => {
+    const path = join(dir, basename(name));
+    if (!existsSync(path)) copyFileSync(isAbsolute(name) ? name : fixture(name), path);
+    return { path, format: 'pdf', ...(pages === undefined ? {} : { pages }) };
+  });
+  const j = await runJob(
+    { op: 'merge', inputs: list, to: 'pdf', options: {}, outputDir: null },
+    dir,
+  );
+  return { job: j, out: j.outputs[0]?.path ?? '' };
+}
+
+test("I-PDF-26 merge takes the pages of several files in any order, and stores a file's shared content once", async (t) => {
+  const { job: j, out } = await mergePages(t, [
+    ['mixed.pdf', '5,1-2'],
+    ['form.pdf', '2'],
+    ['mixed.pdf', '4'],
+    ['text.pdf'],
+    ['mixed.pdf', '3'],
+  ]);
+  ok(j);
+  assert.match(basename(out), /^mixed-merged/);
+  const p = await probePdf(out);
+  const source = await probePdf(fixture('mixed.pdf'));
+  const form = await probePdf(fixture('form.pdf'));
+  assert.equal(p.pages, 7);
+  for (const [at, from] of [
+    [0, 5],
+    [1, 1],
+    [2, 2],
+    [4, 4],
+    [6, 3],
+  ] as const) {
+    assert.match(p.text(at), new RegExp(`fixture page ${from}\\b`), `page ${at + 1}`);
+    assert.ok(near(p.sizes[at]?.width ?? 0, source.sizes[from - 1]?.width ?? -1), `size ${at}`);
+  }
+  assert.equal(p.text(3), form.text(1));
+  assert.match(p.text(5), /fixture page 1\b/);
+  // A file counts once towards the size shown for the job.
+  const distinct = [...new Set(j.spec.inputs.map((i) => i.path))];
+  assert.equal(
+    j.inputBytes,
+    distinct.reduce((n, path) => n + statSync(path).size, 0),
+  );
+
+  // A picture that both pages draw is not stored again because the pages come apart.
+  const doc = await PDFDocument.create();
+  const picture = await doc.embedJpg(readFileSync(fixture('photo.jpg')));
+  for (let i = 0; i < 2; i++)
+    doc.addPage([200, 200]).drawImage(picture, { width: 200, height: 200 });
+  const shared = join(await tempDir(t), 'shared.pdf');
+  writeFileSync(shared, await doc.save());
+  const apart = await mergePages(t, [[shared, '2'], ['text.pdf'], [shared, '1']]);
+  ok(apart.job);
+  assert.equal(imageStreams(await PDFDocument.load(readFileSync(apart.out))).length, 1);
+});
+
+test('I-PDF-27 merge: pages left out leave nothing behind, a page may be used twice, and a page that does not exist fails', async (t) => {
+  const src = await linkedPdf(t);
+  const some = await mergePages(t, [[src, '3'], ['text.pdf'], [src, '2']]);
+  ok(some.job);
+  assert.equal((await probePdf(some.out)).pages, 3);
+  assert.deepEqual(await markers(some.out), ['MARKER-2', 'MARKER-3', 'WIDGET-2', 'WIDGET-3']);
+
+  const twice = await mergePages(t, [['mixed.pdf', '2'], ['text.pdf'], ['mixed.pdf', '1-2']]);
+  ok(twice.job);
+  const p = await probePdf(twice.out);
+  assert.deepEqual(
+    [0, 1, 2, 3].map((i) => /page (\d)/.exec(p.text(i))?.[1]),
+    ['2', '1', '1', '2'],
+  );
+
+  const missing = await mergePages(t, [['text.pdf'], ['mixed.pdf', '6']]);
+  assert.equal(missing.job.error?.code, 'shape-mismatch');
+  assert.equal(missing.job.error?.file, missing.job.spec.inputs[1]?.path);
+  assert.equal(missing.out, '');
 });
 
 test('I-PDF-08 an open-ended range and overlapping ranges', async (t) => {
@@ -588,8 +683,8 @@ test('I-PDF-18 compress leaves the CMYK image untouched and still produces a val
   assert.ok(j.skipped === 'already-optimal' || (j.outputs[0]?.bytes ?? 0) < bytes.length);
 });
 
-test('I-PDF-25 the preview of a PDF is its first page as a small JPEG with the page count', async () => {
-  const p = await previewPdf(fixture('mixed.pdf'));
+test('I-PDF-25 a preview is the page asked for as a small JPEG, with the page count', async (t) => {
+  const p = await previewPdf(fixture('mixed.pdf'), 1);
   assert.equal(p.pages, 5);
   const meta = await sharp(p.image).metadata();
   assert.equal(meta.format, 'jpeg');
@@ -598,6 +693,27 @@ test('I-PDF-25 the preview of a PDF is its first page as a small JPEG with the p
   // The page has a white background with dark text on it.
   const { channels } = await sharp(p.image).stats();
   assert.ok((channels[0]?.max ?? 0) > 240 && (channels[0]?.min ?? 255) < 128);
-  await assert.rejects(previewPdf(fixture('encrypted.pdf')));
-  await assert.rejects(previewPdf(fixture('truncated.pdf')));
+  await assert.rejects(previewPdf(fixture('encrypted.pdf'), 1));
+  await assert.rejects(previewPdf(fixture('truncated.pdf'), 1));
+  // Each page is its own picture, whatever was asked for before or at the same time.
+  const dir = await tempDir(t);
+  const colours = ['#ff0000', '#00ff00', '#0000ff'];
+  const scan = join(dir, 'scan.tiff');
+  writeFileSync(scan, await multiPageTiff(colours.map((c) => [40, 30, c])));
+  const { out } = await job(t, 'convert', [[scan, 'tiff']], 'pdf');
+  const strongest = async (page: number) => {
+    const { channels } = await sharp((await previewPdf(out, page)).image).stats();
+    return channels.findIndex((c) => c.mean > 128);
+  };
+  const [blue, other, red, green] = await Promise.all([
+    strongest(3),
+    previewPdf(fixture('text.pdf'), 1),
+    strongest(1),
+    strongest(2),
+  ]);
+  assert.deepEqual([red, green, blue, other.pages], [0, 1, 2, 1]);
+  await assert.rejects(previewPdf(out, 4));
+  // A file that is replaced while it is open shows its new pages.
+  copyFileSync(fixture('text.pdf'), out);
+  assert.equal((await previewPdf(out, 1)).pages, 1);
 });

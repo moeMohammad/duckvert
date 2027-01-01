@@ -178,9 +178,9 @@ test('U-IPC-03 shell and preview requests refuse paths that are not known inputs
   await dispatch('files:inspect', { paths: [given] }, true);
   assert.ok((await dispatch('shell:showInFolder', { path: given }, true)).ok);
   assert.deepEqual(opened, [given]);
-  const refused = await dispatch('pdf:preview', { path: secret }, true);
+  const refused = await dispatch('pdf:preview', { path: secret, page: 1 }, true);
   assert.deepEqual(refused.ok ? null : refused.error.code, 'forbidden');
-  assert.ok((await dispatch('pdf:preview', { path: given }, true)).ok);
+  assert.ok((await dispatch('pdf:preview', { path: given, page: 1 }, true)).ok);
   assert.deepEqual(previewed, [given]);
 });
 

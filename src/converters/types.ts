@@ -1,6 +1,6 @@
 // The converter contract (IMPLEMENTATION.md section 5). Descriptors are pure data and are
 // imported by main and the renderer; runners are imported by the worker only.
-import type { Arity, Lane, Op, Warning } from '../shared/jobs.ts';
+import type { Arity, JobInput, Lane, Op, Warning } from '../shared/jobs.ts';
 import type { OptionField, OptionValue } from '../shared/options.ts';
 
 export type { Arity, Lane, Op };
@@ -43,7 +43,7 @@ export interface PageSetup {
 export interface RunRequest {
   op: Op;
   /** Absolute paths. */
-  inputs: { path: string; format: string }[];
+  inputs: JobInput[];
   to: string;
   /** Validated, defaults filled. */
   options: Record<string, OptionValue>;
@@ -152,11 +152,13 @@ export interface HostResultMessage {
   ok: boolean;
   error?: string;
 }
-/** Render the first page of a PDF (lib/pdf-preview.ts). Not a job: nothing is written. */
+/** Render one page of a PDF (lib/pdf-preview.ts). Not a job: nothing is written. */
 export interface PreviewMessage {
   type: 'preview';
   id: number;
   path: string;
+  /** 1-based. */
+  page: number;
 }
 export type MainToWorker = RunMessage | CancelMessage | HostResultMessage | PreviewMessage;
 

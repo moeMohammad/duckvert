@@ -8,9 +8,25 @@ import { parseRanges } from '../../../shared/pages.ts';
 import { DropZone } from '../components/drop-zone.tsx';
 import { Icon } from '../components/icons.tsx';
 import { OptionForm } from '../components/option-form.tsx';
-import { PdfThumbnail } from '../components/pdf-thumbnail.tsx';
+import { PageGrid } from '../components/page-grid.tsx';
+import { loadPreview } from '../components/page-thumbnail.tsx';
 import { api } from '../lib/api.ts';
 import { formatBytes } from '../lib/format.ts';
+import {
+  addFiles,
+  EMPTY_MERGE,
+  isChanged,
+  type MergeList,
+  mergeInputs,
+  moveFile,
+  movePage,
+  pagesUsed,
+  removeFile,
+  removePage,
+  resetPages,
+  setPageCount,
+  wholeFiles,
+} from '../lib/merge-pages.ts';
 import { failureText, UI } from '../lib/messages.ts';
 import { moveItem } from '../lib/reorder.ts';
 import { fieldsFor, initialOptions } from '../lib/routes.ts';
@@ -32,7 +48,11 @@ const selectJobs = (s: ReturnType<typeof jobs.get>) => s;
 
 interface PdfToolsState {
   tool: Tool;
-  lists: Record<Tool, FileInfo[]>;
+  /** Merge has a list of pages as well, in `merge`. */
+  lists: Record<Exclude<Tool, 'merge'>, FileInfo[]>;
+  merge: MergeList;
+  /** Merge shows its pages and follows their order. Off: the files are merged as they are. */
+  arrange: boolean;
   values: Record<string, OptionValues>;
   imageFormat: string;
   started: string[];
@@ -41,7 +61,9 @@ interface PdfToolsState {
 // Outside the component, so the lists survive a visit to another screen.
 const pdfTools = createStore<PdfToolsState>({
   tool: 'merge',
-  lists: { merge: [], split: [], images: [], 'pdf-images': [] },
+  lists: { split: [], images: [], 'pdf-images': [] },
+  merge: EMPTY_MERGE,
+  arrange: false,
   values: {},
   imageFormat: 'png',
   started: [],
@@ -58,6 +80,8 @@ function setter<K extends keyof PdfToolsState>(key: K) {
 }
 const setTool = setter('tool');
 const setLists = setter('lists');
+const setMerge = setter('merge');
+const setArrange = setter('arrange');
 const setValues = setter('values');
 const setImageFormat = setter('imageFormat');
 const setStarted = setter('started');
@@ -84,16 +108,28 @@ function routeFor(
   }
 }
 
+/** Lists the PDFs at once; their pages take the place of each file when its page count is known. */
+function addToMerge(added: FileInfo[]): void {
+  setMerge((m) => addFiles(m, added));
+  for (const file of added) {
+    void loadPreview(file, 1).then((first) => {
+      if (first) setMerge((m) => setPageCount(m, file.path, first.pages));
+    });
+  }
+}
+
 function FileList({
   files,
   ordered,
-  thumbnails,
-  onChange,
+  note,
+  onMove,
+  onRemove,
 }: {
   files: FileInfo[];
   ordered: boolean;
-  thumbnails: boolean;
-  onChange(files: FileInfo[]): void;
+  note?(file: FileInfo): string;
+  onMove(from: number, to: number): void;
+  onRemove(file: FileInfo): void;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
   return (
@@ -110,15 +146,15 @@ function FileList({
             if (drag === null) return;
             e.preventDefault();
             e.stopPropagation();
-            onChange(moveItem(files, drag, i));
+            onMove(drag, i);
             setDrag(null);
           }}
         >
-          {thumbnails && <PdfThumbnail file={f} />}
           <span className="file-name" title={f.path}>
             {ordered ? `${i + 1}. ` : ''}
             {f.name}
           </span>
+          {note && <span className="muted">{note(f)}</span>}
           <span className="muted">{formatBytes(f.bytes)}</span>
           {ordered && (
             <>
@@ -127,7 +163,7 @@ function FileList({
                 className="icon-button"
                 aria-label={`Move ${f.name} up`}
                 disabled={i === 0}
-                onClick={() => onChange(moveItem(files, i, 'up'))}
+                onClick={() => onMove(i, i - 1)}
               >
                 <Icon name="up" />
               </button>
@@ -136,7 +172,7 @@ function FileList({
                 className="icon-button"
                 aria-label={`Move ${f.name} down`}
                 disabled={i === files.length - 1}
-                onClick={() => onChange(moveItem(files, i, 'down'))}
+                onClick={() => onMove(i, i + 1)}
               >
                 <Icon name="down" />
               </button>
@@ -146,7 +182,7 @@ function FileList({
             type="button"
             className="icon-button"
             aria-label={`${UI.remove} ${f.name}`}
-            onClick={() => onChange(files.filter((x) => x !== f))}
+            onClick={() => onRemove(f)}
           >
             <Icon name="x" />
           </button>
@@ -158,7 +194,9 @@ function FileList({
 
 function JobLine({ job }: { job: Job }) {
   const out = job.outputs[0];
-  const name = job.spec.inputs.map((i) => i.path.split(/[\\/]/).pop()).join(', ');
+  // A merge may list a file several times, for different pages.
+  const paths = [...new Set(job.spec.inputs.map((i) => i.path))];
+  const name = paths.map((p) => p.split(/[\\/]/).pop()).join(', ');
   return (
     <li className="job-line">
       <span className="file-name" title={name}>
@@ -188,11 +226,15 @@ function JobLine({ job }: { job: Job }) {
 }
 
 export function PdfToolsScreen() {
-  const { tool, lists, values, imageFormat, started } = useStore(pdfTools, selectPdfTools);
+  const { tool, lists, merge, arrange, values, imageFormat, started } = useStore(
+    pdfTools,
+    selectPdfTools,
+  );
   const [error, setError] = useState<string | null>(null);
   const jobMap = useStore(jobs, selectJobs);
   const meta = TOOLS.find((t) => t.id === tool) ?? (TOOLS[0] as (typeof TOOLS)[number]);
-  const files = lists[tool];
+  const files = tool === 'merge' ? merge.files : lists[tool];
+  const used = useMemo(() => pagesUsed(merge), [merge]);
   const route = routeFor(tool, files, imageFormat);
   const fromKey = route.from.join('|');
   const fields = useMemo(
@@ -211,11 +253,15 @@ export function PdfToolsScreen() {
   const rangeError = parsed === null || parsed.ok ? null : parsed.error;
 
   const wrongKind = files.filter((f) => f.category !== meta.category);
-  const enough = tool === 'merge' ? files.length >= 2 : files.length >= 1;
+  const enough = tool === 'merge' ? (arrange ? used.size : files.length) >= 2 : files.length >= 1;
   const canStart = enough && wrongKind.length === 0 && rangeError === null;
 
   const add = async (result: { files: FileInfo[] }) => {
     const usable = result.files.filter((f) => f.format !== null);
+    if (tool === 'merge') {
+      addToMerge(usable);
+      return;
+    }
     setLists((l) => ({
       ...l,
       [tool]: [...l[tool], ...usable.filter((f) => !l[tool].some((x) => x.path === f.path))],
@@ -227,10 +273,13 @@ export function PdfToolsScreen() {
     const options = visibleValues(fields, current);
     const outputDir = defaultOutputDir(settings.get());
     // Merge and images to PDF make one job of all files; the other tools one job per file.
-    const groups = tool === 'merge' || tool === 'images' ? [files] : files.map((f) => [f]);
-    const specs: JobSpec[] = groups.map((group) => ({
+    const all = files.map((f) => ({ path: f.path, format: f.format ?? '' }));
+    let groups = all.map((input) => [input]);
+    if (tool === 'merge') groups = [arrange ? mergeInputs(merge) : wholeFiles(merge)];
+    else if (tool === 'images') groups = [all];
+    const specs: JobSpec[] = groups.map((inputs) => ({
       op: route.op,
-      inputs: group.map((f) => ({ path: f.path, format: f.format ?? '' })),
+      inputs,
       to: route.to,
       options,
       outputDir,
@@ -263,6 +312,21 @@ export function PdfToolsScreen() {
         >
           <Icon name="plus" /> {UI.addFiles}
         </button>
+        {tool === 'merge' && files.length > 0 && (
+          <label className="inline">
+            <input
+              type="checkbox"
+              checked={arrange}
+              onChange={(e) => setArrange(e.target.checked)}
+            />
+            {UI.pages.toggle}
+          </label>
+        )}
+        {tool === 'merge' && arrange && isChanged(merge) && (
+          <button type="button" onClick={() => setMerge(resetPages)}>
+            {UI.pages.reset}
+          </button>
+        )}
         {tool === 'pdf-images' && (
           <label className="inline">
             Image format{' '}
@@ -278,12 +342,38 @@ export function PdfToolsScreen() {
         compact={files.length > 0}
         onPaths={async (paths) => add(await api.filesInspect({ paths }))}
       >
-        {files.length > 0 && (
+        {files.length > 0 && tool === 'merge' && (
+          <div className={arrange ? 'merge-lists' : 'merge-lists merge-whole'}>
+            <FileList
+              files={files}
+              ordered
+              note={(f) => {
+                const all = merge.counts[f.path];
+                if (all === undefined) return '';
+                return UI.pages.count(arrange ? (used.get(f.path) ?? 0) : all, all);
+              }}
+              onMove={(from, to) =>
+                // An arrangement that is out of sight would make a file land somewhere unexpected.
+                setMerge((m) => moveFile(arrange ? m : resetPages(m), from, to))
+              }
+              onRemove={(f) => setMerge((m) => removeFile(m, f.path))}
+            />
+            {arrange && (
+              <PageGrid
+                pages={merge.pages}
+                files={files}
+                onMove={(from, to) => setMerge((m) => movePage(m, from, to))}
+                onRemove={(index) => setMerge((m) => removePage(m, index))}
+              />
+            )}
+          </div>
+        )}
+        {files.length > 0 && tool !== 'merge' && (
           <FileList
             files={files}
             ordered={meta.ordered}
-            thumbnails={tool === 'merge'}
-            onChange={(f) => setLists((l) => ({ ...l, [tool]: f }))}
+            onMove={(from, to) => setLists((l) => ({ ...l, [tool]: moveItem(l[tool], from, to) }))}
+            onRemove={(f) => setLists((l) => ({ ...l, [tool]: l[tool].filter((x) => x !== f) }))}
           />
         )}
       </DropZone>
@@ -313,8 +403,10 @@ export function PdfToolsScreen() {
         <button type="button" className="primary" disabled={!canStart} onClick={() => void start()}>
           <Icon name="play" /> {UI.start}
         </button>
-        {tool === 'merge' && files.length < 2 && (
-          <span className="muted">Add at least two PDFs.</span>
+        {tool === 'merge' && !enough && (
+          <span className="muted">
+            {files.length < 2 ? 'Add at least two PDFs.' : 'Keep pages of at least two PDFs.'}
+          </span>
         )}
       </div>
       {error && <p className="field-error">{error}</p>}

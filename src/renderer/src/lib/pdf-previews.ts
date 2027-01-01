@@ -1,19 +1,19 @@
-// First-page pictures of the PDFs in the Merge list, asked for once per file.
+// Pictures of the pages in Merge, asked for once per page.
 import type { FileInfo } from '../../../shared/files.ts';
 import type { PdfPreview } from '../../../shared/ipc.ts';
 
-type Load = (request: { path: string }) => Promise<PdfPreview | null>;
+type Load = (request: { path: string; page: number }) => Promise<PdfPreview | null>;
 
-/** About 10 KB each. The oldest go first; one that is needed again is rendered again. */
-export const MAX_PREVIEWS = 300;
+/** About 15 KB each. The oldest go first; one that is needed again is rendered again. */
+export const MAX_PREVIEWS = 1000;
 
 export function createPreviewCache(load: Load) {
   const cache = new Map<string, Promise<PdfPreview | null>>();
-  return (file: Pick<FileInfo, 'path' | 'bytes'>): Promise<PdfPreview | null> => {
-    const key = `${file.bytes}:${file.path}`;
+  return (file: Pick<FileInfo, 'path' | 'bytes'>, page: number): Promise<PdfPreview | null> => {
+    const key = `${page}:${file.bytes}:${file.path}`;
     const known = cache.get(key);
     if (known) return known;
-    const preview = load({ path: file.path }).catch(() => null);
+    const preview = load({ path: file.path, page }).catch(() => null);
     cache.set(key, preview);
     for (const old of cache.keys()) {
       if (cache.size <= MAX_PREVIEWS) break;
