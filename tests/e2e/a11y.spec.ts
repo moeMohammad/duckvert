@@ -307,6 +307,9 @@ test('E-UI-02 each screen looks as recorded, light and dark, empty and with file
         await run.page.getByRole('button', { name: 'Settings' }).click();
         await run.page.getByLabel('Theme').selectOption(theme);
         await run.page.getByRole('button', { name: screen, exact: true }).click();
+        // The pictures of the PDFs arrive a moment after the list.
+        if (filled && screen === 'PDF tools')
+          await expect(run.page.locator('.pdf-thumbnail img')).toHaveCount(2);
         await expect(run.page).toHaveScreenshot(
           `${screen.replace(' ', '-').toLowerCase()}-${theme}-${filled ? 'files' : 'empty'}.png`,
           { maxDiffPixelRatio: 0.01, animations: 'disabled' },

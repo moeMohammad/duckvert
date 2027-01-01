@@ -2,6 +2,7 @@ import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import type { Api } from '../../src/shared/ipc.ts';
 import { GENERATED_FIXTURES_DIR } from '../helpers/paths.ts';
 import { probePdf } from '../helpers/probes.ts';
 import { addFiles, type Launched, launch } from './app.ts';
@@ -108,4 +109,39 @@ test('E-PDF-06 a failed merge names the file that caused it, once', async () => 
     'locked.pdf: This PDF is protected by a password. Remove the password and try again.',
     { timeout: 20_000 },
   );
+});
+
+test('E-PDF-07 Merge shows the first page and page count of each PDF, and "No preview" for a locked one', async () => {
+  await add([
+    copy('text.pdf', 'one.pdf'),
+    copy('mixed.pdf', 'five.pdf'),
+    copy('encrypted.pdf', 'locked.pdf'),
+  ]);
+  const row = (name: string) =>
+    run.page.getByRole('list', { name: 'Files' }).getByRole('listitem').filter({ hasText: name });
+  const picture = row('five.pdf').getByRole('img', { name: 'First page of five.pdf' });
+  await expect(picture).toBeVisible({ timeout: 20_000 });
+  expect(await picture.evaluate((e: HTMLImageElement) => e.naturalHeight)).toBe(256);
+  await expect(row('five.pdf')).toContainText('5 pages');
+  await expect(row('one.pdf')).toContainText('1 page');
+  await expect(row('locked.pdf')).toContainText('No preview');
+  // The picture moves with its file.
+  await run.page.getByRole('button', { name: 'Move five.pdf up' }).click();
+  const first = run.page.getByRole('list', { name: 'Files' }).getByRole('listitem').first();
+  await expect(first.getByRole('img', { name: 'First page of five.pdf' })).toBeVisible();
+  // A page that took no files from the user cannot ask for a preview of one.
+  const refused = await run.page.evaluate(
+    (path) =>
+      (globalThis as unknown as { api: Api }).api.pdfPreview({ path }).then(
+        () => 'answered',
+        (e: Error) => e.message,
+      ),
+    join(GENERATED_FIXTURES_DIR, 'text.pdf'),
+  );
+  expect(refused).toContain('can only open files it was given');
+  // Only Merge shows them.
+  await run.page.getByRole('button', { name: 'Split' }).click();
+  await add([copy('text.pdf', 'split.pdf')]);
+  await expect(run.page.getByRole('list', { name: 'Files' })).toContainText('split.pdf');
+  await expect(run.page.locator('.pdf-thumbnail')).toHaveCount(0);
 });

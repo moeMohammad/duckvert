@@ -272,3 +272,32 @@ test('U-RND-13 reorder: up, down, to an index; out-of-range indices change nothi
   assert.deepEqual(moveItem(l, -1, 0), l);
   assert.deepEqual(moveItem(l, 1, 3), ['a', 'c', 'd', 'b']);
 });
+
+test('U-RND-18 PDF previews: each file is asked for once, failures are retried, the oldest are dropped', async () => {
+  const { createPreviewCache, MAX_PREVIEWS } = await import('./pdf-previews.ts');
+  const asked: string[] = [];
+  const get = createPreviewCache(async ({ path }) => {
+    asked.push(path);
+    if (path === '/throws.pdf') throw new Error('refused');
+    return path === '/bad.pdf' ? null : { pages: 1, image: 'data:image/jpeg;base64,' };
+  });
+  const file = (path: string, bytes = 1) => ({ path, bytes });
+  assert.deepEqual(await Promise.all([get(file('/a.pdf')), get(file('/a.pdf'))]), [
+    await get(file('/a.pdf')),
+    await get(file('/a.pdf')),
+  ]);
+  assert.deepEqual(asked, ['/a.pdf']);
+  await get(file('/a.pdf', 2));
+  assert.equal(asked.length, 2, 'a file whose size changed is asked for again');
+  for (const path of ['/bad.pdf', '/throws.pdf']) {
+    assert.equal(await get(file(path)), null);
+    assert.equal(await get(file(path)), null);
+    assert.equal(asked.filter((p) => p === path).length, 2);
+  }
+  for (let i = 0; i < MAX_PREVIEWS; i++) await get(file(`/${i}.pdf`));
+  const before = asked.length;
+  await get(file(`/${MAX_PREVIEWS - 1}.pdf`));
+  assert.equal(asked.length, before);
+  await get(file('/a.pdf'));
+  assert.equal(asked.length, before + 1);
+});

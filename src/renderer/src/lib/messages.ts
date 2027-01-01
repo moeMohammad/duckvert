@@ -110,6 +110,11 @@ export const UI = {
     toggle: 'Show “Convert with Duckvert” when right-clicking files',
     checking: 'Checking…',
   },
+  preview: {
+    firstPage: (name: string) => `First page of ${name}`,
+    pages: (n: number) => (n === 1 ? '1 page' : `${n.toLocaleString()} pages`),
+    none: 'No preview',
+  },
   status: {
     queued: 'Waiting',
     'waiting-engine': 'Waiting for LibreOffice',

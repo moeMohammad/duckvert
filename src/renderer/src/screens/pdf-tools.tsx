@@ -8,6 +8,7 @@ import { parseRanges } from '../../../shared/pages.ts';
 import { DropZone } from '../components/drop-zone.tsx';
 import { Icon } from '../components/icons.tsx';
 import { OptionForm } from '../components/option-form.tsx';
+import { PdfThumbnail } from '../components/pdf-thumbnail.tsx';
 import { api } from '../lib/api.ts';
 import { formatBytes } from '../lib/format.ts';
 import { failureText, UI } from '../lib/messages.ts';
@@ -86,10 +87,12 @@ function routeFor(
 function FileList({
   files,
   ordered,
+  thumbnails,
   onChange,
 }: {
   files: FileInfo[];
   ordered: boolean;
+  thumbnails: boolean;
   onChange(files: FileInfo[]): void;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
@@ -111,6 +114,7 @@ function FileList({
             setDrag(null);
           }}
         >
+          {thumbnails && <PdfThumbnail file={f} />}
           <span className="file-name" title={f.path}>
             {ordered ? `${i + 1}. ` : ''}
             {f.name}
@@ -278,6 +282,7 @@ export function PdfToolsScreen() {
           <FileList
             files={files}
             ordered={meta.ordered}
+            thumbnails={tool === 'merge'}
             onChange={(f) => setLists((l) => ({ ...l, [tool]: f }))}
           />
         )}

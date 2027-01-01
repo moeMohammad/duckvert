@@ -243,3 +243,27 @@ test('U-WRK-16 a runner that cannot write because the disk is full fails with di
     assert.equal(r.error.code, 'disk-full');
   }
 });
+
+test('U-WRK-17 a preview request is answered with the same id; any failure is ok: false', async () => {
+  const posted: WorkerToMain[] = [];
+  const image = new Uint8Array([1]);
+  const loop = createWorkerLoop({
+    runners: [],
+    post: (m) => posted.push(m),
+    exit: () => {},
+    preview: async (path) => {
+      if (path !== INPUT) throw new Error('unexpected');
+      return { pages: 2, image };
+    },
+  });
+  loop.handle({ type: 'preview', id: 7, path: INPUT });
+  loop.handle({ type: 'preview', id: 8, path: `${INPUT}.missing` });
+  while (posted.length < 2) await new Promise((r) => setImmediate(r));
+  assert.deepEqual(
+    posted.sort((a, b) => ('id' in a && 'id' in b ? a.id - b.id : 0)),
+    [
+      { type: 'preview-result', id: 7, ok: true, pages: 2, image },
+      { type: 'preview-result', id: 8, ok: false },
+    ],
+  );
+});

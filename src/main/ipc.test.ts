@@ -25,6 +25,7 @@ function fakeDeps(overrides: Partial<HandlerDeps> = {}): HandlerDeps {
       truncated: false,
     }),
     dialogs: { pickFiles: async () => [], pickFolder: async () => null },
+    previews: { get: async () => null },
     settings: {
       get: () => defaultSettings(),
       set: async () => ({ ok: true, value: defaultSettings() }),
@@ -148,8 +149,9 @@ test('U-IPC-07 requests from a frame other than the main frame are refused', asy
   assert.equal(unknown.ok, false);
 });
 
-test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs', async () => {
+test('U-IPC-03 shell and preview requests refuse paths that are not known inputs or outputs', async () => {
   const opened: string[] = [];
+  const previewed: string[] = [];
   const handlers = createHandlers(
     fakeDeps({
       shell: {
@@ -159,6 +161,12 @@ test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs'
           return '';
         },
         openLibreOfficeDownloadPage: async () => {},
+      },
+      previews: {
+        get: async (p) => {
+          previewed.push(p);
+          return null;
+        },
       },
     }),
   );
@@ -170,6 +178,10 @@ test('U-IPC-03 shell requests refuse paths that are not known inputs or outputs'
   await dispatch('files:inspect', { paths: [given] }, true);
   assert.ok((await dispatch('shell:showInFolder', { path: given }, true)).ok);
   assert.deepEqual(opened, [given]);
+  const refused = await dispatch('pdf:preview', { path: secret }, true);
+  assert.deepEqual(refused.ok ? null : refused.error.code, 'forbidden');
+  assert.ok((await dispatch('pdf:preview', { path: given }, true)).ok);
+  assert.deepEqual(previewed, [given]);
 });
 
 test('U-IPC-05 settings:set refuses invalid settings with the reason', async () => {

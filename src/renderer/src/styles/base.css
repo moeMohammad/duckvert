@@ -493,6 +493,33 @@ ul.list,
   cursor: grab;
 }
 
+.pdf-thumbnail {
+  flex: none;
+  width: 72px;
+  margin: 0;
+  text-align: center;
+
+  & .pdf-thumbnail-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 88px;
+    color: var(--text-muted);
+  }
+
+  & img {
+    max-width: 100%;
+    max-height: 100%;
+    border: 1px solid var(--border);
+  }
+
+  & figcaption {
+    /* Holds its line while the preview loads, so rows do not jump. */
+    min-height: 1.5em;
+    white-space: nowrap;
+  }
+}
+
 .tool-options,
 .compress-settings {
   border: 1px solid var(--border);

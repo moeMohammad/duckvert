@@ -132,7 +132,7 @@ duckvert/
 │  │  ├─ registry.ts         route → descriptor lookup
 │  │  ├─ queue/              queue.ts, worker-pool.ts, staging.ts, commit.ts
 │  │  ├─ engines/            ffmpeg.ts, libreoffice/{locate,install,lock,platform-*}.ts
-│  │  ├─ host/              print-to-pdf.ts, print-window.ts, print-call.ts
+│  │  ├─ host/              print-to-pdf.ts, print-window.ts, print-call.ts, pdf-preview.ts
 │  │  ├─ shell-integration/  index.ts, windows.ts, macos.ts, linux.ts
 │  │  ├─ update/             release.ts, updater.ts, platform-update.ts, service.ts (section 23)
 │  │  └─ settings-store.ts
@@ -437,6 +437,8 @@ Workers are created with `utilityProcess.fork()` from a second entry of the main
 | worker → main | `{ type: 'result', jobId, ok: true, outputs, warnings, skipped? }` |
 | worker → main | `{ type: 'result', jobId, ok: false, error: { code, message, file? } }` |
 | main → worker | `{ type: 'cancel', jobId }` |
+| main → worker | `{ type: 'preview', id, path }` (preview worker only) |
+| worker → main | `{ type: 'preview-result', id, ok: true, pages, image }` or `{ …, ok: false }` |
 
 Cancel sequence:
 
@@ -462,6 +464,11 @@ Settled at M1:
 - POSIX tree-kill uses `SIGKILL` on the process group straight away. On Windows `taskkill` is
   run by full path (`%SystemRoot%\System32\taskkill.exe`) so a file in the current folder
   cannot stand in for it. PIDs ≤ 1 are never killed.
+- PDF previews (`src/main/host/pdf-preview.ts`) are not jobs. They have one worker of their own,
+  outside the lanes, started for the first preview and stopped after 60 s idle. It takes one file
+  at a time, renders page 1 at 256 px (`src/converters/lib/pdf-preview.ts`) and sends the JPEG back
+  in the message; nothing is written to disk. A file that takes over 30 s, or ends the worker, has
+  no preview, and the next file gets a new worker.
 - Children get a cleaned environment: every `ELECTRON_*` and `NODE_*` variable is removed.
 
 ## 9. Staging, commit and naming — `src/main/queue/staging.ts`, `commit.ts`, `src/shared/naming.ts`
@@ -879,6 +886,7 @@ Request/response (`ipcRenderer.invoke`):
 | `files:inspect` | `{ paths: string[] }` | `{ files: FileInfo[]; truncated: boolean }` (folders expanded, at most 5,000 files) |
 | `files:pick` | `{ multiple: boolean; category?: Category }` | same as `files:inspect` |
 | `dialog:pickFolder` | — | `string \| null` |
+| `pdf:preview` | `{ path: string }` | `{ pages: number; image: string } \| null` (first page as a `data:image/jpeg` URL; null when there is none) |
 | `jobs:enqueue` | `{ specs: JobSpec[] }` | `{ ids: string[]; rejected: { index: number; code: ErrorCode; message: string }[] }` |
 | `jobs:cancel` | `{ ids: string[] }` | — |
 | `jobs:retry` | `{ ids: string[] }` | `{ ids: string[] }` |
@@ -931,8 +939,8 @@ export interface FileInfo {
   services, and dispatched by `createDispatcher` in `src/main/ipc.ts`, so both can be tested
   without Electron. A request whose sender is not the main window's main frame is refused
   with code `forbidden` (U-IPC-07).
-- Main validates every request with a guard from `src/shared/validate.ts` before acting. `shell:*` accept only
-  paths that are job outputs or inputs known to main.
+- Main validates every request with a guard from `src/shared/validate.ts` before acting. `shell:*` and
+  `pdf:preview` accept only paths that are job outputs or inputs known to main.
 
 ## 15. Settings — `src/shared/settings.ts`, `src/main/settings-store.ts`
 
@@ -1035,7 +1043,7 @@ Settled at M7:
 app.tsx                  layout: sidebar, screen, engine dialog host
 screens/                 convert.tsx, compress.tsx, pdf-tools.tsx, settings.tsx
 components/              batch (shared by Convert and Compress), drop-zone, file-row, target-select, option-form, job-row,
-                         size-input, engine-dialog, reorder-list, virtual-list, icons
+                         size-input, engine-dialog, reorder-list, virtual-list, icons, pdf-thumbnail
 stores/                  files.ts, jobs.ts, settings.ts, engines.ts   (built on lib/store.ts)
 lib/                     api.ts (typed window.api), store.ts, messages.ts, routes.ts, format.ts
 styles/                  tokens.css (colours, spacing, type), base.css, one CSS file per component
@@ -1048,6 +1056,8 @@ styles/                  tokens.css (colours, spacing, type), base.css, one CSS 
 - A row is a file before Start and a job after; `job-row` shows progress, output size,
   saved percentage, warnings and actions.
 - Lists longer than 200 rows are virtualised.
+- `pdf-thumbnail` (Merge only) asks for a preview when its row first scrolls into view;
+  `lib/pdf-previews.ts` keeps the last 300.
 - Theme follows `settings.theme` via a class on `<html>`; colours are CSS variables in `styles/tokens.css`.
 - Dialogs use `<dialog>`, dropdowns use `<select>`, menus and tooltips use the Popover API. No component library.
 - All user-facing strings live in `lib/messages.ts`.

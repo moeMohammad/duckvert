@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import type { EngineStatus } from '../shared/engines.ts';
 import type { Category } from '../shared/formats.ts';
-import type { AboutInfo, InspectResult, IntegrationStatus } from '../shared/ipc.ts';
+import type { AboutInfo, InspectResult, IntegrationStatus, PdfPreview } from '../shared/ipc.ts';
 import type { Settings } from '../shared/settings.ts';
 import type { UpdateStatus } from '../shared/update.ts';
 import { type Handlers, IpcRefusal } from './ipc.ts';
@@ -16,6 +16,7 @@ export interface HandlerDeps {
     pickFiles(options: { multiple: boolean; category?: Category }): Promise<string[]>;
     pickFolder(): Promise<string | null>;
   };
+  previews: { get(path: string): Promise<PdfPreview | null> };
   settings: {
     get(): Settings;
     set(patch: unknown): Promise<{ ok: true; value: Settings } | { ok: false; error: string }>;
@@ -69,7 +70,7 @@ export function createReceivedPaths(): ReceivedPaths {
 }
 
 export function createHandlers(deps: HandlerDeps): Handlers {
-  // shell:* may open paths the user gave us and job outputs, nothing else.
+  // shell:* and pdf:preview may open paths the user gave us and job outputs, nothing else.
   const remember = (result: InspectResult) => deps.received.add(result);
   const known = (path: string): boolean => {
     const p = resolve(path);
@@ -90,6 +91,10 @@ export function createHandlers(deps: HandlerDeps): Handlers {
       return remember(await deps.inspect(paths));
     },
     'dialog:pickFolder': () => deps.dialogs.pickFolder(),
+    'pdf:preview': ({ path }) => {
+      requireKnown(path);
+      return deps.previews.get(path);
+    },
     'jobs:enqueue': ({ specs }) => deps.queue.enqueue(specs),
     'jobs:cancel': ({ ids }) => {
       deps.queue.cancel(ids);

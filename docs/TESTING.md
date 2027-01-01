@@ -307,6 +307,7 @@ All with `fakeWorker` and mock timers.
 | U-WRK-14 | A cancel that arrives while a runner's module is loading ends the job as `cancelled` and the runner never starts |
 | U-WRK-15 | Importing `runners.ts` does not load sharp; loading the image runner does |
 | U-WRK-16 | `ENOSPC` or `EDQUOT` thrown by a runner's own write gives `disk-full` |
+| U-WRK-17 | The worker answers a `preview` request with the same `id`; a missing file or any other failure gives `ok: false` |
 
 ### 6.10 Staging and commit — `staging.ts`, `commit.ts`
 
@@ -538,6 +539,9 @@ With a fake encoder whose output size is a known function of its settings.
 | U-PRT-04 | A page that never finishes loading times out and fails the call |
 | U-PRT-05 | Page setup options map to `printToPDF` arguments |
 | U-PRT-06 | Main checks each print call against the running job (`src/main/host/print-call.ts`): the page must be the job's input or a file in staging, the PDF must be a `.pdf` in staging, the page setup must be valid; the allowed folders are the page's folder plus, for a staged page, the source's folder. A name that only starts with two dots is inside. Anything else is refused |
+| U-PVW-01 | PDF previews (`src/main/host/pdf-preview.ts`): one file at a time, one worker reused and stopped after 60 s idle; the answer is a page count and a `data:image/jpeg` URL |
+| U-PVW-02 | A file that hangs for 30 s or crashes the worker gives no preview; the next file gets a new worker |
+| U-PVW-03 | A malformed, oversized or mismatched answer gives no preview; shutting down ends the waiting ones and starts nothing new |
 
 ### 6.21 Markup rendering — `src/converters/markup/render.ts`
 
@@ -571,7 +575,7 @@ With a fake encoder whose output size is a known function of its settings.
 |---|---|
 | U-IPC-01 | Every channel in `IpcInvokeMap` has a handler, and every handler has a channel |
 | U-IPC-02 | Every handler rejects an invalid payload without calling its implementation |
-| U-IPC-03 | `shell:openPath` and `shell:showInFolder` refuse a path that is not a known input or output |
+| U-IPC-03 | `shell:openPath`, `shell:showInFolder` and `pdf:preview` refuse a path that is not a known input or output |
 | U-IPC-04 | `engines:libreoffice:setPath` refuses a path that is not an existing file |
 | U-IPC-05 | `settings:set` refuses invalid settings with `invalid-settings` and the reason |
 | U-IPC-06 | A handler that throws returns a structured error to the renderer and logs it; main keeps running |
@@ -608,6 +612,7 @@ With a fake encoder whose output size is a known function of its settings.
 | U-RND-15 | Last-used options are applied to a new row for the same route and not for another route |
 | U-RND-16 | Jobs store applies a burst of `jobs:event`s as one batch, 100 ms later: one copy of the map and one notification for 2,000 events; a batch that changes nothing keeps the same state |
 | U-RND-17 | A failure's text shows the plain message once; the converter's reason is added only when it differs, and the name of the failed file comes first when it is known |
+| U-RND-18 | PDF previews in the renderer: each file is asked for once, a failure is asked for again next time, at most 300 are kept |
 
 ### 6.25 Updates — `src/shared/update.ts`, `src/main/update/`
 
@@ -766,6 +771,7 @@ every route's conversion five times instead of twice.
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 | I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
 | I-PDF-24 | A multi-page tiff whose pages differ in size and colour → pdf: one pdf page per tiff page, in order, each with its own size; the same among other images |
+| I-PDF-25 | The preview of a pdf is its first page as a 256 px JPEG with the page count; a locked or truncated pdf has none |
 
 ### 7.6 Office (LibreOffice)
 
@@ -920,6 +926,7 @@ stubbed file dialog. Controls are located by role and accessible name, never by 
 | E-PDF-04 | PDF to images with DPI and page range; outputs land in a folder named after the source |
 | E-PDF-05 | The PDF tools lists and the Compress settings are still there after visiting another screen |
 | E-PDF-06 | A merge with a password-protected pdf fails with a message that names that file and appears once |
+| E-PDF-07 | Merge shows each pdf's first page and page count, which move with the file; a locked pdf shows "No preview"; a path the user did not add is refused; Split shows none |
 | E-ENG-01 | With `DUCKVERT_TEST_LO=missing`, starting a docx → pdf shows the dialog with size and source; the row shows "waiting" |
 | E-ENG-02 | "Not now" fails the office row with the "LibreOffice is required" message; an image row in the same batch finishes |
 | E-ENG-03 | "Choose existing install…" with a valid path runs the job; with an invalid path shows an error and keeps the dialog |

@@ -7,6 +7,7 @@ import type {
   ConverterRunner,
   MainToWorker,
   PageSetup,
+  PdfPreviewData,
   RunContext,
   RunMessage,
   WorkerResult,
@@ -18,6 +19,7 @@ export interface LoopDeps {
   runners: readonly ConverterRunner[];
   post(message: WorkerToMain): void;
   exit(code: number): void;
+  preview?(path: string): Promise<PdfPreviewData>;
 }
 
 export interface WorkerLoop {
@@ -215,6 +217,20 @@ export function createWorkerLoop(deps: LoopDeps): WorkerLoop {
           });
           // Give engine kills (already sent synchronously by abort) a moment, then leave.
           setTimeout(() => deps.exit(0), 50);
+          return;
+        }
+        case 'preview': {
+          const { id, path } = msg;
+          const render = async () => {
+            if (!deps.preview) throw new Error('No previews here.');
+            await checkInputs([{ path }]);
+            return deps.preview(path);
+          };
+          render().then(
+            (data) => deps.post({ type: 'preview-result', id, ok: true, ...data }),
+            // Whatever is wrong with the file is reported when it is merged.
+            () => deps.post({ type: 'preview-result', id, ok: false }),
+          );
           return;
         }
         case 'host-result': {

@@ -185,6 +185,7 @@ export const REQUEST_GUARDS: { [C in InvokeChannel]: Guard<IpcRequest<C>> } = {
   'files:inspect': object({ paths: arrayOf(absolutePath, MAX_PATHS, 1) }),
   'files:pick': object({ multiple: boolean, category: oneOf(CATEGORIES) }, ['category']),
   'dialog:pickFolder': noPayload,
+  'pdf:preview': object({ path: absolutePath }),
   'jobs:enqueue': object({ specs: arrayOf(jobSpec, MAX_SPECS, 1) }),
   'jobs:cancel': object({ ids: arrayOf(id, MAX_IDS) }),
   'jobs:retry': object({ ids: arrayOf(id, MAX_IDS) }),

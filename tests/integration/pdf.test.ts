@@ -5,6 +5,7 @@ import { basename, isAbsolute, join } from 'node:path';
 import { test } from 'node:test';
 import { decodePDFRawStream, PDFDocument, PDFName, PDFRawStream } from '@cantoo/pdf-lib';
 import sharp from 'sharp';
+import { PREVIEW_PX, previewPdf } from '../../src/converters/lib/pdf-preview.ts';
 import type { JobSpec } from '../../src/shared/jobs.ts';
 import type { OptionValue } from '../../src/shared/options.ts';
 import { fixture } from '../helpers/fixtures.ts';
@@ -585,4 +586,18 @@ test('I-PDF-18 compress leaves the CMYK image untouched and still produces a val
   const { job: j } = await job(t, 'compress', [['cmyk.pdf', 'pdf']], 'pdf', { level: 'strong' });
   assert.equal(j.status, 'done');
   assert.ok(j.skipped === 'already-optimal' || (j.outputs[0]?.bytes ?? 0) < bytes.length);
+});
+
+test('I-PDF-25 the preview of a PDF is its first page as a small JPEG with the page count', async () => {
+  const p = await previewPdf(fixture('mixed.pdf'));
+  assert.equal(p.pages, 5);
+  const meta = await sharp(p.image).metadata();
+  assert.equal(meta.format, 'jpeg');
+  assert.equal(meta.height, PREVIEW_PX);
+  assert.ok(Math.abs((meta.width ?? 0) - (PREVIEW_PX * 595.28) / 841.89) <= 1, `${meta.width}`);
+  // The page has a white background with dark text on it.
+  const { channels } = await sharp(p.image).stats();
+  assert.ok((channels[0]?.max ?? 0) > 240 && (channels[0]?.min ?? 255) < 128);
+  await assert.rejects(previewPdf(fixture('encrypted.pdf')));
+  await assert.rejects(previewPdf(fixture('truncated.pdf')));
 });

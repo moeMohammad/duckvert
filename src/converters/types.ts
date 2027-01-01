@@ -152,7 +152,19 @@ export interface HostResultMessage {
   ok: boolean;
   error?: string;
 }
-export type MainToWorker = RunMessage | CancelMessage | HostResultMessage;
+/** Render the first page of a PDF (lib/pdf-preview.ts). Not a job: nothing is written. */
+export interface PreviewMessage {
+  type: 'preview';
+  id: number;
+  path: string;
+}
+export type MainToWorker = RunMessage | CancelMessage | HostResultMessage | PreviewMessage;
+
+export interface PdfPreviewData {
+  pages: number;
+  /** JPEG. */
+  image: Uint8Array;
+}
 
 export type WorkerResult =
   | {
@@ -170,4 +182,6 @@ export type WorkerToMain =
   | { type: 'progress'; jobId: string; fraction: number | null; note?: string }
   | { type: 'log'; jobId: string; line: string }
   | { type: 'host-call'; callId: number; method: string; args: unknown[] }
-  | ({ type: 'result'; jobId: string } & WorkerResult);
+  | ({ type: 'result'; jobId: string } & WorkerResult)
+  | ({ type: 'preview-result'; id: number; ok: true } & PdfPreviewData)
+  | { type: 'preview-result'; id: number; ok: false };

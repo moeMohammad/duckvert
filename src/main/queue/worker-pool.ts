@@ -71,7 +71,10 @@ export const IDLE_MS = 60_000;
 export const READY_TIMEOUT_MS = 10_000;
 export const CANCEL_TIMEOUT_MS = 2_000;
 
-function isWorkerMessage(m: unknown): m is WorkerToMain {
+/** What a worker running jobs may send; previews have a worker of their own (pdf-preview.ts). */
+type JobMessage = Exclude<WorkerToMain, { type: 'preview-result' }>;
+
+function isWorkerMessage(m: unknown): m is JobMessage {
   if (typeof m !== 'object' || m === null) return false;
   const msg = m as Record<string, unknown>;
   switch (msg.type) {

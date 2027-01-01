@@ -26,6 +26,13 @@ export interface IntegrationStatus {
   detail: string;
 }
 
+/** The first page of a PDF, for the Merge list. */
+export interface PdfPreview {
+  pages: number;
+  /** A `data:image/jpeg` URL. */
+  image: string;
+}
+
 export interface AboutInfo {
   version: string;
   electron: string;
@@ -39,6 +46,8 @@ export interface IpcInvokeMap {
   'files:inspect': { request: { paths: string[] }; response: InspectResult };
   'files:pick': { request: { multiple: boolean; category?: Category }; response: InspectResult };
   'dialog:pickFolder': { request: undefined; response: string | null };
+  /** Null when there is no preview (damaged file, password). Only for files the user added. */
+  'pdf:preview': { request: { path: string }; response: PdfPreview | null };
   'jobs:enqueue': { request: { specs: JobSpec[] }; response: EnqueueResponse };
   'jobs:cancel': { request: { ids: string[] }; response: undefined };
   'jobs:retry': { request: { ids: string[] }; response: { ids: string[] } };
@@ -90,6 +99,7 @@ const invokeChannels: Record<InvokeChannel, true> = {
   'files:inspect': true,
   'files:pick': true,
   'dialog:pickFolder': true,
+  'pdf:preview': true,
   'jobs:enqueue': true,
   'jobs:cancel': true,
   'jobs:retry': true,

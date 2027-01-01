@@ -11,6 +11,7 @@ const loop = createWorkerLoop({
   runners: RUNNERS,
   post: (message) => port.postMessage(message),
   exit: (code) => process.exit(code),
+  preview: async (path) => (await import('../converters/lib/pdf-preview.ts')).previewPdf(path),
 });
 
 port.on('message', (event) => loop.handle(event.data));

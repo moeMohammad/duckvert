@@ -250,7 +250,8 @@ Behaviour:
   unchanged unless their EXIF orientation needs applying or they are CMYK. Images with
   transparency keep it (PNG with a soft mask); other images are embedded as JPEG at the
   quality option.
-- **Merge** names the result after the first file with `-merged`.
+- **Merge** names the result after the first file with `-merged`. The list shows each PDF's first
+  page and page count; a file that is damaged or needs a password shows "No preview".
 - When one file makes **Merge** or **Images to PDF** fail, the message names that file.
 - **Split** writes one file per group into a folder named after the source
   (`<name>-001.pdf`, …). Ranges may overlap and may be open (`10-`); a range past the last page

@@ -29,6 +29,7 @@ import { createLibreOfficeManager } from './engines/libreoffice/manager.ts';
 import { registryInstallPath } from './engines/libreoffice/platform-win.ts';
 import { parseLibreOfficeLock } from './engines/lock.ts';
 import { createHandlers, createReceivedPaths } from './handlers.ts';
+import { createPdfPreviews } from './host/pdf-preview.ts';
 import { createPrintHost } from './host/print-to-pdf.ts';
 import { createPrintWindow, preparePrintRenderer } from './host/print-window.ts';
 import { inspectPaths } from './inspect.ts';
@@ -112,9 +113,9 @@ function send<E extends keyof IpcEventMap>(channel: E, payload: IpcEventMap[E]):
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, payload);
 }
 
-function forkWorker(lane: Lane): WorkerProcess {
+function forkWorker(name: Lane | 'preview'): WorkerProcess {
   const child = utilityProcess.fork(join(import.meta.dirname, 'worker.js'), [], {
-    serviceName: `Duckvert ${lane} worker`,
+    serviceName: `Duckvert ${name} worker`,
     stdio: 'pipe',
   });
   child.stdout?.on('data', (d: Buffer) => log.debug(`worker: ${d.toString().trim()}`));
@@ -188,6 +189,8 @@ async function start(): Promise<void> {
     log,
     host: printHost,
   });
+
+  const previews = createPdfPreviews({ fork: () => forkWorker('preview'), log });
 
   const lockPath = hooks.lockFile ?? join(app.getAppPath(), 'engines.lock.json');
   const platformKey = `${process.platform}-${process.arch}`;
@@ -325,6 +328,7 @@ async function start(): Promise<void> {
         return r.canceled ? null : (r.filePaths[0] ?? null);
       },
     },
+    previews,
     settings,
     shell: {
       showInFolder: (p) => shell.showItemInFolder(p),
@@ -417,6 +421,7 @@ async function start(): Promise<void> {
     settings.saveNowIfPending();
     updateService.dispose();
     pool.shutdown();
+    previews.shutdown();
   });
   app.on('activate', () => {
     if (!mainWindow) createWindow();
