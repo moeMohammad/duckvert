@@ -762,6 +762,7 @@ every route's conversion five times instead of twice.
 | I-PDF-20 | Every pdf the app writes re-opens in pdfium and, when LibreOffice is present, in LibreOffice |
 | I-PDF-21 | A pdf that is encrypted with restrictions only (empty open password) merges, splits, compresses, renders and gives its text; the pdfs written are not encrypted, Compress keeps the title, and it renders the same as the unencrypted original |
 | I-PDF-22 | When one of several inputs fails (merge: password-protected or truncated pdf; images to pdf: unreadable image), the job's error carries that input's path |
+| I-PDF-24 | A multi-page tiff whose pages differ in size and colour → pdf: one pdf page per tiff page, in order, each with its own size; the same among other images |
 
 ### 7.6 Office (LibreOffice)
 

@@ -87,7 +87,7 @@ Behaviour:
 - EXIF orientation is always applied to pixels.
 - Colour profiles are converted to sRGB unless the target keeps the embedded profile (jpg, png, tiff, webp, avif keep it).
 - Animated GIF ↔ animated WebP keeps all frames. Any other target takes the first frame and adds a warning.
-- Multi-page TIFF takes the first page and adds a warning.
+- Multi-page TIFF takes the first page and adds a warning. (TIFF → PDF keeps every page, see section 6.)
 - Transparency becomes the background colour for jpg and bmp only; the others keep it.
 - CMYK sources are converted to sRGB (their profile is not kept).
 - Images larger than 16,383 × 16,383 pixels are refused with "too large" before decoding.
@@ -242,7 +242,8 @@ Options:
 
 Behaviour:
 
-- **Images to PDF.** One page per image, in the order given. "Fit the image" makes the page the
+- **Images to PDF.** One page per image, in the order given; a multi-page TIFF gives one page for
+  each of its pages, sized on its own. "Fit the image" makes the page the
   image's size at its stored DPI (72 DPI when it has none, so 1 pixel = 1 point), plus the
   margin. A4 and Letter scale the image to fit inside the margins (up or down), centred;
   "Automatic" orientation turns the page landscape for a wide image. JPEGs are embedded

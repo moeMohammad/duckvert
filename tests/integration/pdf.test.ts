@@ -34,6 +34,47 @@ async function job(
 
 const near = (a: number, b: number, tol = 0.5) => Math.abs(a - b) <= tol;
 
+/**
+ * An uncompressed RGB TIFF with one solid-colour page per entry. Written by hand because sharp
+ * only writes pages of one size.
+ */
+async function multiPageTiff(pages: [number, number, string][]): Promise<Buffer> {
+  const parts: Buffer[] = [Buffer.from([0x49, 0x49, 42, 0, 0, 0, 0, 0])];
+  let offset = 8;
+  // Where the offset of the next page's directory goes: first the file header, then each page.
+  let link: [Buffer, number] = [parts[0] as Buffer, 4];
+  for (const [width, height, colour] of pages) {
+    const pixels = await sharp({ create: { width, height, channels: 3, background: colour } })
+      .raw()
+      .toBuffer();
+    const bits = Buffer.from([8, 0, 8, 0, 8, 0]);
+    const entries: [tag: number, type: 3 | 4, count: number, value: number][] = [
+      [256, 4, 1, width],
+      [257, 4, 1, height],
+      [258, 3, 3, offset + pixels.length],
+      [259, 3, 1, 1],
+      [262, 3, 1, 2],
+      [273, 4, 1, offset],
+      [277, 3, 1, 3],
+      [278, 4, 1, height],
+      [279, 4, 1, pixels.length],
+    ];
+    const ifd = Buffer.alloc(2 + entries.length * 12 + 4);
+    ifd.writeUInt16LE(entries.length, 0);
+    for (const [i, [tag, type, count, value]] of entries.entries()) {
+      ifd.writeUInt16LE(tag, 2 + i * 12);
+      ifd.writeUInt16LE(type, 4 + i * 12);
+      ifd.writeUInt32LE(count, 6 + i * 12);
+      ifd.writeUInt32LE(value, 10 + i * 12);
+    }
+    link[0].writeUInt32LE(offset + pixels.length + bits.length, link[1]);
+    link = [ifd, ifd.length - 4];
+    parts.push(pixels, bits, ifd);
+    offset += pixels.length + bits.length + ifd.length;
+  }
+  return Buffer.concat(parts);
+}
+
 const IMAGES: [string, string][] = [
   ['gradient.png', 'png'],
   ['gradient.jpg', 'jpg'],
@@ -95,6 +136,50 @@ test('I-PDF-02 several images → one PDF in input order, mixed formats', async 
   const p = await probePdf(out);
   assert.equal(p.pages, 3);
   assert.ok(near(p.sizes[1]?.width ?? 0, 1));
+});
+
+test('I-PDF-24 every page of a multi-page TIFF becomes a PDF page, alone and among other images', async (t) => {
+  const dir = await tempDir(t);
+  // Pages that differ in size and colour, so a repeated first page or a wrong order shows.
+  const pages: [number, number, string][] = [
+    [40, 30, '#ff0000'],
+    [30, 50, '#00ff00'],
+    [60, 20, '#0000ff'],
+  ];
+  const src = join(dir, 'scan.tiff');
+  writeFileSync(src, await multiPageTiff(pages));
+  const { job: j, out } = await job(t, 'convert', [[src, 'tiff']], 'pdf');
+  ok(j);
+  const p = await probePdf(out);
+  assert.deepEqual(
+    p.sizes.map((s) => [Math.round(s.width), Math.round(s.height)]),
+    pages.map(([w, h]) => [w, h]),
+  );
+  const shots = await job(t, 'convert', [[out, 'pdf']], 'png', { dpi: 72 });
+  ok(shots.job);
+  for (const [i, [, , colour]] of pages.entries()) {
+    const { dominant } = await sharp(readFileSync(shots.job.outputs[i]?.path ?? '')).stats();
+    const strongest = (['r', 'g', 'b'] as const).filter((c) => dominant[c] > 128);
+    assert.deepEqual(strongest, [
+      ['r', 'g', 'b'][['#ff0000', '#00ff00', '#0000ff'].indexOf(colour)],
+    ]);
+  }
+
+  const mixed = await job(
+    t,
+    'merge',
+    [
+      ['pixel.png', 'png'],
+      [src, 'tiff'],
+      ['gradient.jpg', 'jpg'],
+    ],
+    'pdf',
+  );
+  ok(mixed.job);
+  assert.deepEqual(
+    (await probePdf(mixed.out)).sizes.map((s) => Math.round(s.width)),
+    [1, 40, 30, 60, 64],
+  );
 });
 
 test('I-PDF-03 a JPEG is embedded without re-encoding', async (t) => {
