@@ -1,12 +1,13 @@
 // Data conversions among csv, tsv, json, yaml, xml and xlsx (CONVERSIONS.md section 9).
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseAllDocuments, stringify } from 'yaml';
 import { ConvertError, type Warning } from '../../shared/jobs.ts';
 import { sanitizeSegment } from '../../shared/naming.ts';
 import { str } from '../lib/media-run.ts';
 import { decodeText } from '../lib/text.ts';
-import type { ConverterRunner, RunRequest } from '../types.ts';
+import { MARGINS_MM } from '../markup/descriptor.ts';
+import type { ConverterRunner, PageSetup, RunContext, RunRequest, RunResult } from '../types.ts';
 import { type CsvDelimiter, parseCsv, writeCsv } from './csv.ts';
 import { TABULAR } from './descriptor.ts';
 import {
@@ -18,12 +19,14 @@ import {
   tableToTree,
   treeToTable,
 } from './shapes.ts';
+import { columnNeeds, layoutTable, type Orientation, partsOf, tablePage } from './table-page.ts';
 import { readXlsx, writeXlsx } from './xlsx.ts';
 import { readXml, writeXml } from './xml.ts';
 
 export { decodeText };
 
 export const MAX_DATA_BYTES = 200 * 1024 * 1024;
+export const MAX_PDF_CELLS = 500_000;
 
 type Source =
   | { kind: 'tables'; tables: NamedTable[]; many: boolean }
@@ -184,12 +187,20 @@ export function parseYaml(text: string): unknown {
   return values.length === 1 ? values[0] : values;
 }
 
+async function checkSize(path: string): Promise<void> {
+  if ((await stat(path)).size > MAX_DATA_BYTES)
+    throw new ConvertError('too-large', 'Data files over 200 MB are not supported.');
+}
+
+function delimiterFor(format: string, o: RunRequest['options']): CsvDelimiter | 'auto' {
+  const d = str(o.delimiter, 'auto');
+  return format === 'tsv' || d === 'tab' ? '\t' : (d as CsvDelimiter | 'auto');
+}
+
 async function read(req: RunRequest, warnings: Warning[]): Promise<Source> {
   const first = req.inputs[0];
   if (!first) throw new ConvertError('internal', 'No input.');
-  const size = (await stat(first.path)).size;
-  if (size > MAX_DATA_BYTES)
-    throw new ConvertError('too-large', 'Data files over 200 MB are not supported.');
+  await checkSize(first.path);
   const o = req.options;
   const header = o.header !== false;
   if (first.format === 'xlsx') {
@@ -207,9 +218,7 @@ async function read(req: RunRequest, warnings: Warning[]): Promise<Source> {
   switch (first.format) {
     case 'csv':
     case 'tsv': {
-      const d = str(o.delimiter, 'auto');
-      const delimiter =
-        first.format === 'tsv' ? '\t' : d === 'tab' ? '\t' : (d as CsvDelimiter | 'auto');
+      const delimiter = delimiterFor(first.format, o);
       const r = parseCsv(text, { delimiter, header, detectTypes: o.detectTypes !== false });
       warnings.push(...r.warnings);
       return {
@@ -249,11 +258,88 @@ function asTree(src: Source): unknown {
   return tableToTree(src.tables[0] ?? { header: null, rows: [] });
 }
 
-async function run(
-  req: RunRequest,
-): Promise<{ outputs: string[]; warnings: Warning[]; keepNames?: boolean }> {
+/** CSV → PDF: the table as a page, printed by main's print window. No LibreOffice. */
+async function toPdf(req: RunRequest, ctx: RunContext, path: string): Promise<RunResult> {
+  await checkSize(path);
+  const o = req.options;
+  const warnings: Warning[] = [];
+  const text = decodeText(await readFile(path), warnings);
+  // The values are shown, not computed with: they stay exactly as written (1.50, 007), and the
+  // header keeps its empty and repeated names.
+  const parsed = parseCsv(text, {
+    delimiter: delimiterFor('csv', o),
+    header: false,
+    detectTypes: false,
+  });
+  warnings.push(...parsed.warnings);
+  const rows = parsed.table.rows.map((r) => r.map((cell) => (cell === null ? '' : String(cell))));
+  if (rows.length === 0) throw new ConvertError('input-corrupt', 'The file has no rows.');
+  const cells = rows.length * (rows[0]?.length ?? 0);
+  if (cells > MAX_PDF_CELLS)
+    throw new ConvertError(
+      'too-large',
+      `This table has ${cells.toLocaleString('en')} cells; a PDF can take ${MAX_PDF_CELLS.toLocaleString('en')}.`,
+    );
+  const pageSize = str(o.pageSize, 'A4') as PageSetup['pageSize'];
+  const marginMm = MARGINS_MM[str(o.margins, 'narrow')] ?? 10;
+  const layout = layoutTable(columnNeeds(rows, o.header !== false), {
+    pageSize,
+    marginMm,
+    orientation: str(o.orientation, 'auto') as Orientation,
+  });
+  const base = req.baseName || 'data';
+  const out = join(req.stagingDir, `${base}.pdf`);
+  const header = o.header === false ? null : (rows[0] ?? null);
+  const body = header ? rows.slice(1) : rows;
+  const prints = layout.bands.flatMap((band) =>
+    partsOf(body, band.columns).map(([start, end]) => ({ band, start, end })),
+  );
+  const print = async (i: number, target: string) => {
+    const job = prints[i];
+    if (!job) throw new ConvertError('internal', 'No such part.');
+    const page = join(req.stagingDir, 'duckvert-page.html');
+    await writeFile(
+      page,
+      tablePage(body.slice(job.start, job.end), job.band, {
+        title: base,
+        header,
+        fontPt: layout.fontPt,
+      }),
+    );
+    try {
+      await ctx.host.printToPdf(page, target, {
+        pageSize,
+        marginMm,
+        landscape: layout.landscape,
+        printBackground: true,
+      });
+    } finally {
+      await rm(page, { force: true });
+    }
+    ctx.progress((i + 1) / prints.length);
+  };
+  if (prints.length === 1) {
+    await print(0, out);
+    return { outputs: [out], warnings };
+  }
+  // pdf-lib is loaded only for a table that needs joining.
+  const { joinPdfs } = await import('../lib/pdf.ts');
+  const parts: string[] = [];
+  for (let i = 0; i < prints.length; i++) {
+    if (ctx.signal.aborted) throw new ConvertError('cancelled');
+    const part = join(req.stagingDir, `part-${i}.pdf`);
+    await print(i, part);
+    parts.push(part);
+  }
+  await writeFile(out, await joinPdfs(parts, base));
+  for (const part of parts) await rm(part, { force: true });
+  return { outputs: [out], warnings };
+}
+
+async function run(req: RunRequest, ctx: RunContext): Promise<RunResult> {
   const first = req.inputs[0];
   if (!first) throw new ConvertError('internal', 'No input.');
+  if (req.to === 'pdf') return toPdf(req, ctx, first.path);
   const warnings: Warning[] = [];
   const src = await read(req, warnings);
   const o = req.options;
@@ -326,6 +412,6 @@ export const dataRunner: ConverterRunner = {
   id: 'data',
   run: (req, ctx) => {
     ctx.progress(null);
-    return run(req);
+    return run(req, ctx);
   },
 };

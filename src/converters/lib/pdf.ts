@@ -116,6 +116,17 @@ export async function openPdfium(path: string): Promise<PDFiumDocument> {
   return openPdfiumBytes(bytes);
 }
 
+/** PDFs the app printed itself, one after the other. (Merging users' files is `pdf-merge`.) */
+export async function joinPdfs(paths: readonly string[], title: string): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  out.setTitle(title);
+  for (const path of paths) {
+    const part = await parsePdf(await readPdfBytes(path));
+    for (const page of await out.copyPages(part, part.getPageIndices())) out.addPage(page);
+  }
+  return savePdf(out);
+}
+
 export async function savePdf(doc: PDFDocument): Promise<Uint8Array> {
   return doc.save({ useObjectStreams: true, updateFieldAppearances: false });
 }

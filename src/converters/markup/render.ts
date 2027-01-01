@@ -1,6 +1,7 @@
 // Markdown → HTML with markdown-it, plus the page around it. Raw HTML in Markdown is escaped
 // (markdown-it `html: false`), so a <script> in the source is shown as text and never runs.
 import MarkdownIt, { type StateCore } from 'markdown-it';
+import { escapeHtml, OUTPUT_CSP, SANS_FONTS } from '../lib/html.ts';
 
 export interface MarkdownOptions {
   /** Tables, strikethrough, bare links and task lists. */
@@ -37,7 +38,7 @@ export function renderMarkdown(text: string, o: MarkdownOptions): string {
 
 /** Readable defaults, close to how code hosts show Markdown, and sensible on paper. */
 export const STYLESHEET = `:root { color-scheme: light; }
-body { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Arabic", "Noto Sans CJK SC", sans-serif; color: #1f2328; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: break-word; }
+body { font: 16px/1.6 ${SANS_FONTS}; color: #1f2328; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; overflow-wrap: break-word; }
 h1, h2 { border-bottom: 1px solid #d1d9e0; padding-bottom: .3em; }
 h1, h2, h3, h4 { line-height: 1.25; margin: 1.5em 0 .6em; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace; font-size: .9em; }
@@ -54,17 +55,6 @@ li.task-list-item { list-style: none; }
 li.task-list-item input { margin: 0 .4em 0 -1.4em; }
 @media print { body { margin: 0; max-width: none; } pre { white-space: pre-wrap; } }
 `;
-
-/**
- * Scripts can never run in the page Duckvert writes, even if a browser opens it: the policy
- * allows images and inline styles only.
- */
-export const OUTPUT_CSP =
-  "default-src 'none'; img-src * data: file:; style-src 'unsafe-inline'; font-src data: file:";
-
-export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-}
 
 export function htmlDocument(
   body: string,

@@ -15,6 +15,7 @@ import {
   parseYaml,
 } from './run.ts';
 import { firstRepeated, tableToTree, treeToTable } from './shapes.ts';
+import { columnNeeds, layoutTable, partsOf, tablePage } from './table-page.ts';
 import { readXml, writeXml } from './xml.ts';
 
 const ctx = testContext();
@@ -292,4 +293,74 @@ test('U-DAT-17 files over the size limit fail with too-large before being read',
     ),
     (e) => e instanceof ConvertError && e.code === 'too-large',
   );
+});
+
+const A4 = { pageSize: 'A4', marginMm: 10, orientation: 'auto' } as const;
+const A4_TEXT_PT = [538.3, 785.3] as const;
+const total = (list: number[]) => list.reduce((a, b) => a + b, 0);
+
+test('U-DAT-18 csv → pdf layout: font, orientation and widths fit the page; a table too wide for it continues with the first column repeated', () => {
+  const layout = (rows: string[][], page: Parameters<typeof layoutTable>[1] = A4) =>
+    layoutTable(columnNeeds(rows, true), page);
+
+  const small = layout([
+    ['id', 'city'],
+    ['1', 'London'],
+  ]);
+  assert.deepEqual([small.landscape, small.fontPt, small.bands.length], [false, 10, 1]);
+  assert.ok(total(small.bands[0]?.widths ?? []) < 200, 'a small table is not stretched');
+
+  // Long text takes the rest of the page; the short column keeps the width of its line.
+  const long = layout([
+    ['city', 'note'],
+    ['New York', 'many words '.repeat(50)],
+  ]);
+  const [city = 0, note = 0] = long.bands[0]?.widths ?? [];
+  assert.ok(city >= 8 * 0.6 * 10, `${city}`);
+  assert.ok(Math.abs(city + note - A4_TEXT_PT[0]) < 1, `${city} + ${note}`);
+
+  const columns = (n: number) => [Array.from({ length: n }, (_, i) => `column_${i}`)];
+  const turned = layout(columns(11));
+  assert.deepEqual([turned.landscape, turned.bands.length], [true, 1]);
+  assert.equal(layout(columns(11), { ...A4, orientation: 'portrait' }).landscape, false);
+
+  const wide = layout(columns(45));
+  assert.ok(wide.bands.length > 1);
+  assert.ok(wide.bands.every((b) => b.columns[0] === 0));
+  assert.deepEqual(
+    wide.bands.flatMap((b) => b.columns.slice(1)),
+    Array.from({ length: 44 }, (_, i) => i + 1),
+  );
+  for (const b of wide.bands) assert.ok(total(b.widths) <= A4_TEXT_PT[1] + 1);
+});
+
+test('U-DAT-19 csv → pdf page: text is escaped and kept as written, numbers align right, no scripts', () => {
+  const band = { columns: [0, 1], widths: [50, 50] };
+  const html = tablePage([['<script>alert(1)</script>', '1.50']], band, {
+    title: 'a & b',
+    header: ['name', ''],
+    fontPt: 10,
+  });
+  assert.doesNotMatch(html, /<script/i);
+  assert.match(html, /<td>&#60;script&#62;/);
+  assert.match(html, /<td class="n">1\.50<\/td>/);
+  assert.match(html, /<thead><tr><th scope="col">name<\/th><th scope="col"><\/th><\/tr><\/thead>/);
+  assert.match(html, /default-src 'none'/);
+});
+
+test('U-DAT-20 csv → pdf parts: every row is in exactly one part, and a part stays small', () => {
+  const rows = Array.from({ length: 5_000 }, (_, i) => [String(i), 'x', 'y', 'z', 'w']);
+  const parts = partsOf(rows, [0, 1, 2, 3, 4]);
+  assert.ok(parts.length > 1);
+  assert.equal(parts[0]?.[0], 0);
+  assert.equal(parts.at(-1)?.[1], rows.length);
+  for (let i = 1; i < parts.length; i++) assert.equal(parts[i]?.[0], parts[i - 1]?.[1]);
+  for (const [start, end] of parts) assert.ok((end - start) * 5 <= 20_000);
+  // One huge row is a part of its own; a table with only a header still prints once.
+  assert.deepEqual(partsOf([['a'], ['b'.repeat(2_000_000)], ['c']], [0]), [
+    [0, 1],
+    [1, 2],
+    [2, 3],
+  ]);
+  assert.deepEqual(partsOf([], [0]), [[0, 0]]);
 });

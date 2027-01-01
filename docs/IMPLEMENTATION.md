@@ -122,7 +122,7 @@ duckvert/
 │  │  ├─ types.ts            ConverterDescriptor, ConverterRunner, RunRequest, RunContext
 │  │  ├─ descriptors.ts      all descriptors (imported by main and renderer)
 │  │  ├─ runners.ts          all runners, each loaded by its first job (imported by the worker only)
-│  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge, zip, text
+│  │  ├─ lib/                spawn, ffmpeg args and progress, size-target, ico, bridge, zip, text, html, pdf
 │  │  └─ <id>/               descriptor.ts, run.ts, *.test.ts — one folder per converter
 │  ├─ main/
 │  │  ├─ index.ts            lifecycle, single-instance lock, window
@@ -347,7 +347,7 @@ unit test expands every route of every descriptor and fails on a duplicate `(op,
 | `pdf-to-text` | pdf → txt | light | pdfium |
 | `office` | office families; pdf → docx | office | LibreOffice |
 | `markup` | md, html → html, pdf, docx | light; office for docx routes | markdown-it, host print, LibreOffice |
-| `data` | csv, tsv, json, yaml, xml, xlsx | light | own CSV, ZIP and XLSX code; yaml; fast-xml-parser |
+| `data` | csv, tsv, json, yaml, xml, xlsx; csv → pdf | light | own CSV, ZIP and XLSX code; yaml; fast-xml-parser; host print (csv → pdf) |
 
 ### 6.1 In-house ZIP and XLSX
 
@@ -772,6 +772,12 @@ Settled at M5:
   otherwise `window-all-closed` would not fire and the app would not quit.
 - Markup → DOCX writes the page through `offlineHtml` (`src/converters/markup/render.ts`)
   before LibreOffice opens it, and LibreOffice's profile blocks its network access (section 11).
+- CSV → PDF uses the same window. `src/converters/data/table-page.ts` works out the font,
+  orientation and column widths itself (`table-layout: fixed`) and writes the page. Chromium's time
+  to print one table grows much faster than its length (50,000 cells took a few seconds, 500,000
+  failed after 55 s), and no CSS changed that, so a table is printed in parts of at most 20,000
+  cells or 1,000,000 characters, one `printToPdf` call each, joined by `joinPdfs`
+  (`src/converters/lib/pdf.ts`). 500,000 cells then take about 20 s.
 - Integration tests print with this same code in a helper Electron process
   (`tests/helpers/print-host.ts`); see TESTING.md.
 

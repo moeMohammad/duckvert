@@ -135,7 +135,7 @@ in a lock file in the repository, so the app can only fetch what was reviewed.
 Printing to PDF needs a browser window, which only main can create. Workers call a host
 service in main over the worker channel. Main loads the HTML in a hidden window with
 scripts off, no preload, a separate session and every non-local request blocked, then
-prints it.
+prints it. Markdown, HTML and CSV → PDF all use it.
 
 ## 6. Getting files into the app
 

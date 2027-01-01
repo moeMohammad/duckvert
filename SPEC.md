@@ -106,7 +106,7 @@ Summary only. [docs/CONVERSIONS.md](docs/CONVERSIONS.md) is authoritative.
 | Office | DOC, DOCX, ODT, RTF, TXT, XLS, XLSX, ODS, PPT, PPTX, ODP | PDF, and other formats in the same family |
 | PDF | PDF | PNG, JPEG, WebP, DOCX, TXT, PDF (merge, split, compress) |
 | Markup | Markdown, HTML | HTML, PDF, DOCX |
-| Data | CSV, TSV, JSON, YAML, XML, XLSX | CSV, TSV, JSON, YAML, XML, XLSX |
+| Data | CSV, TSV, JSON, YAML, XML, XLSX | CSV, TSV, JSON, YAML, XML, XLSX, and PDF from CSV |
 
 ## 6. Max file size
 

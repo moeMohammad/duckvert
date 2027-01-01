@@ -1,4 +1,5 @@
 import type { OptionField } from '../../shared/options.ts';
+import { marginsField, PAGE_SIZE_FIELD } from '../markup/descriptor.ts';
 import type { ConverterDescriptor } from '../types.ts';
 
 export const DATA_FORMATS = ['csv', 'tsv', 'json', 'yaml', 'xml', 'xlsx'];
@@ -25,7 +26,8 @@ export function dataFields(from: string, to: string): OptionField[] {
       default: 'auto',
     });
   }
-  if (from === 'csv' || from === 'tsv') {
+  // A PDF shows every value as it is written in the file, so there is nothing to detect.
+  if ((from === 'csv' || from === 'tsv') && to !== 'pdf') {
     f.push({
       key: 'detectTypes',
       label: 'Detect numbers and true/false',
@@ -78,6 +80,23 @@ export function dataFields(from: string, to: string): OptionField[] {
       default: false,
     });
   }
+  if (to === 'pdf')
+    f.push(
+      PAGE_SIZE_FIELD,
+      {
+        key: 'orientation',
+        label: 'Orientation',
+        kind: 'enum',
+        choices: [
+          { value: 'auto', label: 'Automatic' },
+          { value: 'portrait', label: 'Portrait' },
+          { value: 'landscape', label: 'Landscape' },
+        ],
+        default: 'auto',
+        help: 'Automatic turns the page for a wide table.',
+      },
+      marginsField('narrow'),
+    );
   if (TREE.includes(to))
     f.push({
       key: 'indent',
@@ -101,6 +120,9 @@ export function dataFields(from: string, to: string): OptionField[] {
 export const dataDescriptor: ConverterDescriptor = {
   id: 'data',
   lane: 'light',
-  routes: [{ op: 'convert', from: DATA_FORMATS, to: DATA_FORMATS, arity: 'one-to-one' }],
+  routes: [
+    { op: 'convert', from: DATA_FORMATS, to: DATA_FORMATS, arity: 'one-to-one' },
+    { op: 'convert', from: ['csv'], to: ['pdf'], arity: 'one-to-one' },
+  ],
   options: (route) => dataFields(route.from[0] ?? '', route.to),
 };

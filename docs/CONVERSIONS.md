@@ -335,10 +335,11 @@ Details:
 
 ## 9. Data — converter `data`, lane `light`
 
-Every pair among csv, tsv, json, yaml, xml and xlsx.
+Every pair among csv, tsv, json, yaml, xml and xlsx, and csv → pdf.
 
 Engines: the app's own CSV/TSV parser, the app's own XLSX reader and writer, built-in JSON,
-`yaml`, `fast-xml-parser`. None of these routes needs LibreOffice.
+`yaml`, `fast-xml-parser`, and Chromium print-to-PDF for csv → pdf. None of these routes needs
+LibreOffice.
 
 Two shapes exist: **tabular** (csv, tsv, xlsx) and **tree** (json, yaml, xml).
 
@@ -355,7 +356,10 @@ Options:
 |---|---|---|
 | First row is a header | csv, tsv, xlsx input | on |
 | Delimiter | csv | auto-detect in, `,` out |
-| Detect numbers and booleans | csv, tsv input | on (values with leading zeros or more than 15 digits stay text). XLSX cells already carry their type |
+| Page size: A4, Letter, Legal, A3, A5 | pdf output | A4 |
+| Orientation: automatic, portrait, landscape | pdf output | automatic |
+| Margins: none 0 mm, narrow 10 mm, normal 20 mm, wide 30 mm | pdf output | narrow |
+| Detect numbers and booleans | csv, tsv input (not for pdf) | on (values with leading zeros or more than 15 digits stay text). XLSX cells already carry their type |
 | Sheet | xlsx input | first; or "all sheets" |
 | Indent | json, yaml, xml output | 2 spaces |
 | Root and row element names | xml output | `rows`, `row` |
@@ -376,6 +380,19 @@ values are type-detected too (`"3"` is a number); numbers follow
 `-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?` with at most 15 significant digits (`.5`, `-007`, `1e400`
 stay text); ragged rows are padded to the widest row; CSV and TSV output use CRLF line
 endings. Formula-like values (`=`, `+`, `-`, `@` at the start) are written as they are.
+
+**CSV → PDF** prints the rows as a table:
+
+- Values appear exactly as written (`1.50`, `007`); numbers are aligned right. Empty and repeated
+  column names stay as they are. The header row is repeated on every page; with "First row is a
+  header" off, it is an ordinary row.
+- The type is 10 pt, or as small as 7 pt when that keeps short values on one line. "Automatic"
+  orientation turns the page for a table that is too wide for portrait.
+- Columns that still do not fit continue on further pages, as in a spreadsheet program: all rows
+  for the first group of columns, then all rows for the next, each with the first column repeated.
+- At most 500,000 cells (about 20 seconds and 2,000 pages); more fails with "too large". A file
+  with no rows fails as `input-corrupt`. Long tables are printed in parts of 20,000 cells, so a
+  page can end early where a part ends.
 
 XML attributes map to keys prefixed `@_`, and element text to `#text`. Element and attribute
 values that are exactly a number (the CSV rule above) or `true`/`false` are typed; anything

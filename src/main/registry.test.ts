@@ -48,6 +48,7 @@ const SAMPLES: [Op, string[], string, string][] = [
   ['convert', ['html'], 'pdf', 'markup'],
   ['convert', ['md'], 'docx', 'markup'],
   ['convert', ['csv'], 'json', 'data'],
+  ['convert', ['csv'], 'pdf', 'data'],
   ['convert', ['xlsx'], 'csv', 'data'],
   ['convert', ['yaml'], 'xlsx', 'data'],
 ];

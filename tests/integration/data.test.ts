@@ -1,6 +1,6 @@
 // I-DAT: the data converter through the real queue and worker loop.
 import assert from 'node:assert/strict';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { test } from 'node:test';
 import { parseCsv } from '../../src/converters/data/csv.ts';
@@ -12,6 +12,7 @@ import { writeZip } from '../../src/converters/lib/zip.ts';
 import type { Job } from '../../src/shared/jobs.ts';
 import { NO_LIBREOFFICE, testSoffice } from '../helpers/libreoffice.ts';
 import { listTree } from '../helpers/list-tree.ts';
+import { probePdf } from '../helpers/probes.ts';
 import { runJob, spec } from '../helpers/run-job.ts';
 import { tempDir } from '../helpers/temp.ts';
 
@@ -219,4 +220,60 @@ test('I-DAT-06 the zip-bomb .xlsx fails fast with too-large', async (t) => {
   assert.equal(job.error?.code, 'too-large');
   assert.ok(Date.now() - started < 5000, `took ${Date.now() - started} ms`);
   assert.deepEqual(await listTree(dir), ['bomb.xlsx']);
+});
+
+test('I-DAT-07 csv → pdf without LibreOffice: every value is in the text as written, with the chosen page', async (t) => {
+  const dir = await tempDir(t);
+  const src = join(dir, 'prices.csv');
+  writeFileSync(
+    src,
+    'code,price,city\r\n007,1.50,"New York, NY"\r\n2,-20,<b>Paris</b>\r\n3,1000000,北京\r\n',
+  );
+  const engines = { soffice: join(dir, 'no-such-soffice') };
+  const libreoffice = { available: async () => null, requestInstall: () => {} };
+  const job = await runJob(spec(src, 'csv', 'pdf'), dir, { engines, libreoffice });
+  const pdf = await probePdf(done(job)[0] ?? '');
+  assert.equal(pdf.pages, 1);
+  for (const text of ['code', '007', '1.50', 'New York, NY', '<b>Paris</b>', '1000000', '北京'])
+    assert.ok(pdf.allText().includes(text), `${text} missing from ${pdf.allText()}`);
+  assert.deepEqual(job.warnings, []);
+
+  const options = { pageSize: 'Letter', orientation: 'landscape', delimiter: ';' };
+  const other = await runJob(spec(src, 'csv', 'pdf', { options }), dir);
+  const size = (await probePdf(done(other)[0] ?? '')).sizes[0];
+  assert.ok(Math.abs((size?.width ?? 0) - 792) <= 1 && Math.abs((size?.height ?? 0) - 612) <= 1);
+});
+
+test('I-DAT-08 a long csv is printed in parts and joined: every row once, in order, the header on every page', async (t) => {
+  const dir = await tempDir(t);
+  const src = join(dir, 'long.csv');
+  const rows = Array.from({ length: 7_000 }, (_, i) => `row${i},a,b,c`);
+  writeFileSync(src, ['heading,x,y,z', ...rows].join('\n'));
+  const job = await runJob(spec(src, 'csv', 'pdf'), dir);
+  const pdf = await probePdf(done(job)[0] ?? '');
+  // pdfium puts every letter of a nearly empty page (the end of a part) on a line of its own.
+  const text = pdf.allText().replace(/\s+/g, '');
+  assert.deepEqual(
+    [...text.matchAll(/row(\d+)/g)].map((m) => Number(m[1])),
+    rows.map((_, i) => i),
+  );
+  assert.equal(text.match(/heading/g)?.length, pdf.pages);
+  assert.deepEqual(
+    readdirSync(dir)
+      .filter((f) => !f.startsWith('journal-'))
+      .sort(),
+    ['long.csv', 'long.pdf'],
+  );
+});
+
+test('I-DAT-09 csv → pdf refuses a table with too many cells and one with no rows', async (t) => {
+  const dir = await tempDir(t);
+  const big = join(dir, 'big.csv');
+  writeFileSync(big, `${','.repeat(999)}\n`.repeat(501));
+  const tooLarge = await runJob(spec(big, 'csv', 'pdf'), dir);
+  assert.equal(tooLarge.error?.code, 'too-large');
+  assert.match(tooLarge.error?.message ?? '', /501,000 cells/);
+  const blank = join(dir, 'blank.csv');
+  writeFileSync(blank, '\n\n');
+  assert.equal((await runJob(spec(blank, 'csv', 'pdf'), dir)).error?.code, 'input-corrupt');
 });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { htmlDocument, OUTPUT_CSP, offlineHtml, renderMarkdown } from './render.ts';
+import { OUTPUT_CSP } from '../lib/html.ts';
+import { htmlDocument, offlineHtml, renderMarkdown } from './render.ts';
 import { pageSetup } from './run.ts';
 
 test('U-MRK-01 task lists become disabled checkboxes; GitHub extensions can be turned off', () => {

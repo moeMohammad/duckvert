@@ -500,6 +500,9 @@ assigned in that order, plus:
 | U-DAT-15 | Round trips are lossless for the fixtures: csv→json→csv, json→yaml→json, json→xml→json (for XML-safe data), csv→xlsx→csv |
 | U-DAT-16 | Byte-order marks on input for csv, json and xml are accepted; a Latin-1 file produces a warning about encoding rather than silent garbage |
 | U-DAT-17 | Files over the size limit fail with `too-large` before being read into memory |
+| U-DAT-18 | csv → pdf layout: a small table keeps its size in 10 pt portrait; long text takes the rest of the page; many columns turn the page; more than fit continue on further pages with the first column repeated, every other column exactly once; no page's widths exceed the paper |
+| U-DAT-19 | csv → pdf page: markup in a cell is escaped, numbers keep their spelling and align right, the header is a `<thead>`, the policy allows no scripts |
+| U-DAT-20 | csv → pdf parts: every row is in exactly one part, parts stay under 20,000 cells, one huge row is a part of its own, a table with no body rows still gives one part |
 
 ### 6.19 Size targeting — `src/converters/lib/size-target.ts`
 
@@ -809,6 +812,9 @@ every route's conversion five times instead of twice.
 | I-DAT-04 | The xlsx made from csv opens in LibreOffice (when present) with its values |
 | I-DAT-05 | A `shape-mismatch` from JSON and one from XML surface as failed jobs with the explanation in the message (U-DAT-05 covers the shapes) |
 | I-DAT-06 | The zip-bomb `.xlsx` fails fast with `too-large` |
+| I-DAT-07 | csv → pdf with no LibreOffice: every value is in the text layer exactly as written (`007`, `1.50`, Chinese, `<b>`); page size and orientation options |
+| I-DAT-08 | A 7,000-row csv → pdf is printed in parts and joined: every row once and in order, the header on every page, nothing left behind |
+| I-DAT-09 | csv → pdf: over 500,000 cells fails with `too-large`, a file with only blank lines with `input-corrupt` |
 
 ### 7.9 Compress and size targets
 
